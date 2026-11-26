@@ -21,6 +21,12 @@ import {
     FaBell,
     FaCheck,
     FaPlus,
+    FaUndo,
+    FaClock,
+    FaPhoneAlt,
+    FaCheckSquare,
+    FaLock,
+    FaStickyNote,
 } from 'react-icons/fa';
 
 function getTodayLocal() {
@@ -42,6 +48,9 @@ const AgendaWorkspace = () => {
     const { user } = useAuth();
     const { showNotification } = useNotification();
     const quickInputRef = useRef(null);
+    const searchInputRef = useRef(null);
+    const mobileSearchInputRef = useRef(null);
+    const undoTimerRef = useRef(null);
     const dayRequestSeqRef = useRef(0);
 
     const [selectedDate, setSelectedDate] = useState(getTodayLocal);
@@ -71,6 +80,12 @@ const AgendaWorkspace = () => {
     // Search state
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState(null);
+    const [searchPagesResults, setSearchPagesResults] = useState([]);
+    const [searchStatusFilter, setSearchStatusFilter] = useState('');
+    const [searchDateRange, setSearchDateRange] = useState('all');
+
+    // 8-second soft-delete Undo banner state
+    const [undoDeleteState, setUndoDeleteState] = useState(null);
 
     // Contact history drawer state
     const [contactDrawer, setContactDrawer] = useState(null); // { cardId, displayName, card, entries }
@@ -81,8 +96,12 @@ const AgendaWorkspace = () => {
     // Refs to prevent stale blur-save or out-of-order responses from overwriting newly selected date/owner
     const selectedDateRef = useRef(selectedDate);
     const effectiveOwnerIdRef = useRef(effectiveOwnerId);
+    const showNotificationRef = useRef(showNotification);
+    const tRef = useRef(t);
     selectedDateRef.current = selectedDate;
     effectiveOwnerIdRef.current = effectiveOwnerId;
+    showNotificationRef.current = showNotification;
+    tRef.current = t;
 
     const buildHeadersForOwner = useCallback(
         (targetOwnerId) => {
@@ -98,6 +117,22 @@ const AgendaWorkspace = () => {
     useEffect(() => {
         setVersionConflict(null);
     }, [selectedDate, effectiveOwnerId]);
+
+    useEffect(() => {
+        if (undoTimerRef.current) {
+            clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = null;
+        }
+        setUndoDeleteState(null);
+    }, [effectiveOwnerId]);
+
+    useEffect(() => {
+        return () => {
+            if (undoTimerRef.current) {
+                clearTimeout(undoTimerRef.current);
+            }
+        };
+    }, []);
 
     const fetchDailyPage = useCallback(async () => {
         const seq = ++dayRequestSeqRef.current;
@@ -125,14 +160,17 @@ const AgendaWorkspace = () => {
                 if (err.response?.status === 403 && activeOwnerId !== null) {
                     setActiveOwnerId(null);
                 }
-                showNotification(t('agenda.loadDayError', 'Ajanda sayfası yüklenemedi.'), 'error');
+                showNotificationRef.current(
+                    tRef.current('agenda.loadDayError', 'Ajanda sayfası yüklenemedi.'),
+                    'error',
+                );
             }
         } finally {
             if (seq === dayRequestSeqRef.current) {
                 setIsDayLoading(false);
             }
         }
-    }, [selectedDate, effectiveOwnerId, activeOwnerId, buildHeadersForOwner, showNotification, t]);
+    }, [selectedDate, effectiveOwnerId, activeOwnerId, buildHeadersForOwner]);
 
     const yearRequestSeqRef = useRef(0);
 
@@ -194,12 +232,31 @@ const AgendaWorkspace = () => {
         fetchFihristAndTags();
     }, [fetchDelegations, fetchFihristAndTags]);
 
-    // Input-safe & modal-safe keyboard navigation (← / → to flip pages, N to focus quick entry, Esc to close drawer)
+    // Input-safe & modal-safe keyboard navigation (Ctrl/Cmd+K for search, ← / → to flip pages, N to focus quick entry, Esc to close drawer/search)
     useEffect(() => {
         const handleKeyDown = (e) => {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+                if (showDelegationModal || showShareModal || showPrintModal) return;
+                e.preventDefault();
+                if (isMobile) {
+                    setShowMobileSearch(true);
+                    setTimeout(() => mobileSearchInputRef.current?.focus(), 20);
+                } else {
+                    searchInputRef.current?.focus();
+                    searchInputRef.current?.select?.();
+                }
+                return;
+            }
+
             if (e.key === 'Escape' && contactDrawer) {
                 e.preventDefault();
                 setContactDrawer(null);
+                return;
+            }
+            if (e.key === 'Escape' && searchResults !== null) {
+                e.preventDefault();
+                setSearchResults(null);
+                setSearchPagesResults([]);
                 return;
             }
 
@@ -232,7 +289,7 @@ const AgendaWorkspace = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [showDelegationModal, showShareModal, showPrintModal, contactDrawer]);
+    }, [showDelegationModal, showShareModal, showPrintModal, contactDrawer, isMobile, searchResults]);
 
     const handleCreateEntry = async (payload) => {
         const targetDate = selectedDate;
@@ -286,10 +343,27 @@ const AgendaWorkspace = () => {
     const handleDeleteEntry = async (entryId) => {
         const targetDate = selectedDate;
         const targetOwnerId = effectiveOwnerId;
+        const currentEntries = dayData?.entries || [];
+        const deletedEntry = currentEntries.find((e) => Number(e.id) === Number(entryId));
         try {
             await api.delete(`/api/agenda/entries/${entryId}`, {
                 headers: buildHeadersForOwner(targetOwnerId),
             });
+            if (undoTimerRef.current) {
+                clearTimeout(undoTimerRef.current);
+            }
+            setUndoDeleteState({
+                id: entryId,
+                content: deletedEntry?.content || '',
+                timeSlot: deletedEntry?.timeSlot || null,
+                date: targetDate,
+                ownerId: targetOwnerId,
+            });
+            undoTimerRef.current = setTimeout(() => {
+                setUndoDeleteState(null);
+                undoTimerRef.current = null;
+            }, 8000);
+
             if (
                 targetDate === selectedDateRef.current &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
@@ -302,6 +376,34 @@ const AgendaWorkspace = () => {
         } catch {
             showNotification(t('agenda.entryDeleteError', 'Bu kaydı silme yetkiniz yok.'), 'error');
             return false;
+        }
+    };
+
+    const handleRestoreDeletedEntry = async () => {
+        if (!undoDeleteState) return;
+        const { id: entryId, date: targetDate, ownerId: targetOwnerId } = undoDeleteState;
+        if (undoTimerRef.current) {
+            clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = null;
+        }
+        setUndoDeleteState(null);
+        try {
+            await api.post(
+                `/api/agenda/entries/${entryId}/restore`,
+                {},
+                { headers: buildHeadersForOwner(targetOwnerId) },
+            );
+            showNotification(t('agenda.entryRestoredSuccess', 'Silinen ajanda kaydı geri yüklendi.'), 'success');
+            if (
+                targetDate === selectedDateRef.current &&
+                Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
+            ) {
+                await Promise.all([fetchDailyPage(), fetchYearOverview()]);
+            } else {
+                fetchYearOverview();
+            }
+        } catch {
+            showNotification(t('agenda.entryRestoreError', 'Kayıt geri yüklenemedi.'), 'error');
         }
     };
 
@@ -383,20 +485,40 @@ const AgendaWorkspace = () => {
         }
     };
 
-    const handleSearch = async (e) => {
-        e.preventDefault();
-        if (!searchQuery.trim()) {
+    const executeSearch = async (queryText, statusVal = searchStatusFilter, rangeVal = searchDateRange) => {
+        if (!queryText.trim()) {
             setSearchResults(null);
+            setSearchPagesResults([]);
             return;
         }
         try {
-            const res = await api.get(`/api/agenda/search?q=${encodeURIComponent(searchQuery.trim())}`, {
+            const params = new URLSearchParams();
+            params.set('q', queryText.trim());
+            if (statusVal) {
+                params.set('status', statusVal);
+            }
+            if (rangeVal === 'month') {
+                const [yr, mo] = selectedDate.split('-').map(Number);
+                const lastDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+                params.set('fromDate', `${selectedDate.slice(0, 7)}-01`);
+                params.set('toDate', `${selectedDate.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`);
+            } else if (rangeVal === 'year') {
+                params.set('fromDate', `${selectedDate.slice(0, 4)}-01-01`);
+                params.set('toDate', `${selectedDate.slice(0, 4)}-12-31`);
+            }
+            const res = await api.get(`/api/agenda/search?${params.toString()}`, {
                 headers: buildHeadersForOwner(effectiveOwnerId),
             });
             setSearchResults(res.data.entries || []);
+            setSearchPagesResults(res.data.pages || []);
         } catch {
             showNotification(t('agenda.searchError', 'Arama yapılamadı.'), 'error');
         }
+    };
+
+    const handleSearch = async (e) => {
+        e.preventDefault();
+        await executeSearch(searchQuery, searchStatusFilter, searchDateRange);
     };
 
     const handleOpenContactHistory = async (cardId, displayName, card) => {
@@ -500,6 +622,21 @@ const AgendaWorkspace = () => {
         (i18n.language || 'tr').startsWith('tr') ? 'tr-TR' : 'en-US',
         { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' },
     );
+
+    const isTodaySelected = selectedDate === getTodayLocal();
+    const openTimedAppointments = activeEntries
+        .filter((e) => e.status === 'open' && (e.entryType === 'schedule' || Boolean(e.timeSlot)))
+        .sort((a, b) => String(a.timeSlot || '99:99').localeCompare(String(b.timeSlot || '99:99')));
+    const nowHhMm = new Date().toTimeString().slice(0, 5);
+    const nextAppointment =
+        openTimedAppointments.find((e) => !e.timeSlot || e.timeSlot >= nowHhMm) || openTimedAppointments[0] || null;
+    const openCallEntries = activeEntries.filter((e) => e.status === 'open' && e.entryType === 'call');
+    const openTaskEntries = activeEntries.filter(
+        (e) => e.status === 'open' && (e.entryType === 'task' || e.entryType === 'follow_up'),
+    );
+    const showMorningSummaryStrip =
+        isTodaySelected &&
+        (openTimedAppointments.length > 0 || openCallEntries.length > 0 || openTaskEntries.length > 0);
 
     return (
         <div style={{ maxWidth: '1380px', margin: '0 auto', padding: '18px 20px 60px' }}>
@@ -739,13 +876,17 @@ const AgendaWorkspace = () => {
                     ) : (
                         <form onSubmit={handleSearch} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                             <input
+                                ref={searchInputRef}
                                 type="search"
                                 value={searchQuery}
                                 onChange={(e) => {
                                     setSearchQuery(e.target.value);
-                                    if (!e.target.value.trim()) setSearchResults(null);
+                                    if (!e.target.value.trim()) {
+                                        setSearchResults(null);
+                                        setSearchPagesResults([]);
+                                    }
                                 }}
-                                placeholder={t('agenda.searchPlaceholder', 'Ajandada ara...')}
+                                placeholder={t('agenda.searchPlaceholderShortcut', 'Ajandada ara... (Ctrl+K)')}
                                 style={{
                                     padding: '7px 11px',
                                     borderRadius: '9px',
@@ -753,7 +894,7 @@ const AgendaWorkspace = () => {
                                     background: 'var(--bg-input)',
                                     color: 'var(--text-primary)',
                                     fontSize: '0.83rem',
-                                    width: '170px',
+                                    width: '185px',
                                 }}
                             />
                             <button
@@ -863,11 +1004,15 @@ const AgendaWorkspace = () => {
                         style={{ display: 'flex', width: '100%', alignItems: 'center', gap: '6px', marginTop: '4px' }}
                     >
                         <input
+                            ref={mobileSearchInputRef}
                             type="search"
                             value={searchQuery}
                             onChange={(e) => {
                                 setSearchQuery(e.target.value);
-                                if (!e.target.value.trim()) setSearchResults(null);
+                                if (!e.target.value.trim()) {
+                                    setSearchResults(null);
+                                    setSearchPagesResults([]);
+                                }
                             }}
                             placeholder={t('agenda.searchPlaceholder', 'Ajandada ara...')}
                             style={{
@@ -900,15 +1045,20 @@ const AgendaWorkspace = () => {
                 )}
             </header>
 
-            {/* Search Results Overlay Strip */}
+            {/* Search Results Overlay Strip (Entries + Right-Page Freeform/Private Notes + Filters) */}
             {searchResults !== null && (
                 <div
+                    role="region"
+                    aria-label={t('agenda.searchResultsTitle', 'Ajanda Arama Sonuçları')}
                     style={{
                         padding: '12px 16px',
                         marginBottom: '14px',
                         borderRadius: '12px',
                         background: 'var(--bg-card)',
                         border: '1px solid var(--accent-primary)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
                     }}
                 >
                     <div
@@ -916,26 +1066,82 @@ const AgendaWorkspace = () => {
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            marginBottom: '8px',
+                            flexWrap: 'wrap',
+                            gap: '8px',
                         }}
                     >
                         <strong style={{ fontSize: '0.86rem' }}>
-                            {t('agenda.searchResultsTitle', 'Ajanda Arama Sonuçları')} ({searchResults.length})
+                            {t('agenda.searchResultsTitle', 'Ajanda Arama Sonuçları')} (
+                            {searchResults.length + searchPagesResults.length})
                         </strong>
-                        <button
-                            type="button"
-                            onClick={() => setSearchResults(null)}
-                            style={{
-                                border: 'none',
-                                background: 'transparent',
-                                color: 'var(--text-secondary)',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            <FaTimes />
-                        </button>
+
+                        {/* Status & Date Range Filter Controls */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <select
+                                aria-label={t('agenda.searchStatusFilterAria', 'Arama Durum Filtresi')}
+                                value={searchStatusFilter}
+                                onChange={(e) => {
+                                    const nextStatus = e.target.value;
+                                    setSearchStatusFilter(nextStatus);
+                                    executeSearch(searchQuery, nextStatus, searchDateRange);
+                                }}
+                                style={{
+                                    padding: '4px 8px',
+                                    borderRadius: '7px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-input)',
+                                    color: 'var(--text-primary)',
+                                    fontSize: '0.76rem',
+                                }}
+                            >
+                                <option value="">{t('agenda.searchFilterAllStatuses', 'Tüm Durumlar')}</option>
+                                <option value="open">{t('agenda.searchFilterOpen', 'Sadece Açık')}</option>
+                                <option value="done">{t('agenda.searchFilterDone', 'Tamamlanan')}</option>
+                                <option value="migrated">{t('agenda.searchFilterMigrated', 'Devredilen')}</option>
+                            </select>
+
+                            <select
+                                aria-label={t('agenda.searchDateFilterAria', 'Arama Tarih Aralığı')}
+                                value={searchDateRange}
+                                onChange={(e) => {
+                                    const nextRange = e.target.value;
+                                    setSearchDateRange(nextRange);
+                                    executeSearch(searchQuery, searchStatusFilter, nextRange);
+                                }}
+                                style={{
+                                    padding: '4px 8px',
+                                    borderRadius: '7px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-input)',
+                                    color: 'var(--text-primary)',
+                                    fontSize: '0.76rem',
+                                }}
+                            >
+                                <option value="all">{t('agenda.searchRangeAll', 'Tüm Zamanlar')}</option>
+                                <option value="month">{t('agenda.searchRangeMonth', 'Seçili Ay')}</option>
+                                <option value="year">{t('agenda.searchRangeYear', 'Seçili Yıl')}</option>
+                            </select>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearchResults(null);
+                                    setSearchPagesResults([]);
+                                }}
+                                style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: 'var(--text-secondary)',
+                                    cursor: 'pointer',
+                                    padding: '4px',
+                                }}
+                            >
+                                <FaTimes />
+                            </button>
+                        </div>
                     </div>
-                    {searchResults.length === 0 ? (
+
+                    {searchResults.length === 0 && searchPagesResults.length === 0 ? (
                         <div style={{ fontSize: '0.82rem', color: 'var(--text-tertiary)' }}>
                             {t('agenda.noSearchResults', 'Eşleşen ajanda kaydı bulunamadı.')}
                         </div>
@@ -945,17 +1151,18 @@ const AgendaWorkspace = () => {
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: '6px',
-                                maxHeight: '220px',
+                                maxHeight: '240px',
                                 overflowY: 'auto',
                             }}
                         >
                             {searchResults.map((item) => (
                                 <button
-                                    key={item.id}
+                                    key={`entry-${item.id}`}
                                     type="button"
                                     onClick={() => {
                                         setSelectedDate(item.date);
                                         setSearchResults(null);
+                                        setSearchPagesResults([]);
                                     }}
                                     style={{
                                         display: 'flex',
@@ -969,6 +1176,7 @@ const AgendaWorkspace = () => {
                                         color: 'var(--text-primary)',
                                         cursor: 'pointer',
                                         fontSize: '0.84rem',
+                                        gap: '8px',
                                     }}
                                 >
                                     <span>
@@ -980,6 +1188,79 @@ const AgendaWorkspace = () => {
                                             fontSize: '0.75rem',
                                             color: 'var(--accent-primary)',
                                             fontWeight: 700,
+                                            flexShrink: 0,
+                                        }}
+                                    >
+                                        {t('agenda.goToPage', 'Sayfayı Aç →')}
+                                    </span>
+                                </button>
+                            ))}
+
+                            {searchPagesResults.map((pageItem) => (
+                                <button
+                                    key={`page-${pageItem.id || pageItem.date}`}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedDate(pageItem.date);
+                                        setSearchResults(null);
+                                        setSearchPagesResults([]);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        textAlign: 'left',
+                                        padding: '8px 10px',
+                                        borderRadius: '8px',
+                                        border: pageItem.hasPrivateMatch
+                                            ? '1px solid rgba(245, 158, 11, 0.45)'
+                                            : '1px solid var(--glass-border)',
+                                        background: 'var(--glass-bg)',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        fontSize: '0.83rem',
+                                        gap: '8px',
+                                    }}
+                                >
+                                    <span
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '6px',
+                                            flexWrap: 'wrap',
+                                        }}
+                                    >
+                                        <strong>{pageItem.date}</strong>
+                                        <span
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '4px',
+                                                padding: '1px 7px',
+                                                borderRadius: '999px',
+                                                background: pageItem.isPrivateMatch
+                                                    ? 'rgba(245, 158, 11, 0.18)'
+                                                    : 'var(--accent-primary-transparent)',
+                                                color: pageItem.isPrivateMatch
+                                                    ? 'var(--accent-warning)'
+                                                    : 'var(--accent-primary)',
+                                                fontSize: '0.72rem',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {pageItem.isPrivateMatch ? <FaLock size={9} /> : <FaStickyNote size={9} />}
+                                            {pageItem.isPrivateMatch
+                                                ? t('agenda.searchMatchedPrivatePad', 'Özel Karalama')
+                                                : t('agenda.searchMatchedNotepad', 'Sağ Sayfa Notu')}
+                                        </span>
+                                        <span style={{ color: 'var(--text-secondary)' }}>— {pageItem.snippet}</span>
+                                    </span>
+                                    <span
+                                        style={{
+                                            fontSize: '0.75rem',
+                                            color: 'var(--accent-primary)',
+                                            fontWeight: 700,
+                                            flexShrink: 0,
                                         }}
                                     >
                                         {t('agenda.goToPage', 'Sayfayı Aç →')}
@@ -991,6 +1272,73 @@ const AgendaWorkspace = () => {
                 </div>
             )}
 
+            {/* 8-Second Soft-Delete Undo Banner */}
+            {undoDeleteState && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        padding: '10px 14px',
+                        marginBottom: '12px',
+                        borderRadius: '12px',
+                        background: 'var(--bg-card)',
+                        border: '1px solid var(--accent-warning)',
+                        boxShadow: 'var(--glass-shadow)',
+                        fontSize: '0.84rem',
+                    }}
+                >
+                    <span style={{ color: 'var(--text-primary)' }}>
+                        🗑️ <strong>{t('agenda.entryDeletedToast', 'Kayıt silindi')}:</strong>{' '}
+                        {undoDeleteState.timeSlot ? `(${undoDeleteState.timeSlot}) ` : ''}
+                        {undoDeleteState.content}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                            type="button"
+                            onClick={handleRestoreDeletedEntry}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '6px 12px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                background: 'var(--accent-warning)',
+                                color: '#111827',
+                                fontWeight: 800,
+                                fontSize: '0.8rem',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaUndo size={11} />
+                            <span>{t('agenda.undoDeleteBtn', 'Geri Al')}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                                setUndoDeleteState(null);
+                            }}
+                            aria-label={t('agenda.dismissUndoAria', 'Kapat')}
+                            style={{
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'var(--text-tertiary)',
+                                cursor: 'pointer',
+                                padding: '4px',
+                            }}
+                        >
+                            <FaTimes size={12} />
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* 12-Month Binder Tabs & Day Strip (Compact 7-day strip on mobile) */}
             <MonthIndexTabs
                 selectedDate={selectedDate}
@@ -998,6 +1346,171 @@ const AgendaWorkspace = () => {
                 onSelectDate={setSelectedDate}
                 isMobile={isMobile}
             />
+
+            {/* P1: Single-Row Compact Morning Summary Cards (Next Appointment, Pending Calls, Open Tasks) */}
+            {showMorningSummaryStrip && (
+                <div
+                    role="region"
+                    aria-label={t('agenda.morningSummaryAria', 'Bugün Sabah Özeti')}
+                    style={{
+                        display: 'flex',
+                        flexWrap: isMobile ? 'nowrap' : 'wrap',
+                        overflowX: isMobile ? 'auto' : 'visible',
+                        gap: '8px',
+                        marginBottom: '12px',
+                        paddingBottom: isMobile ? '2px' : 0,
+                    }}
+                >
+                    {/* Card 1: Next Appointment */}
+                    <div
+                        style={{
+                            flex: isMobile ? '0 0 auto' : '1 1 220px',
+                            minWidth: isMobile ? '220px' : '0',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 12px',
+                            borderRadius: '11px',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--glass-border)',
+                            boxShadow: 'var(--glass-shadow)',
+                            fontSize: '0.8rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <FaClock size={13} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                        <strong style={{ color: 'var(--text-primary)', flexShrink: 0 }}>
+                            {t('agenda.summaryNextAppointment', 'Sıradaki Randevu')}:
+                        </strong>
+                        {nextAppointment ? (
+                            <span
+                                style={{
+                                    color: 'var(--text-secondary)',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                }}
+                            >
+                                {`${nextAppointment.timeSlot || '--:--'} • ${nextAppointment.content}`}
+                            </span>
+                        ) : (
+                            <span style={{ color: 'var(--text-tertiary)' }}>{t('agenda.summaryNone', 'Yok')}</span>
+                        )}
+                        <span
+                            style={{
+                                marginLeft: 'auto',
+                                padding: '1px 7px',
+                                borderRadius: '999px',
+                                background: 'var(--accent-primary-transparent)',
+                                color: 'var(--accent-primary)',
+                                fontWeight: 700,
+                                fontSize: '0.72rem',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {openTimedAppointments.length}
+                        </span>
+                    </div>
+
+                    {/* Card 2: Pending Phone / Callbacks */}
+                    <div
+                        style={{
+                            flex: isMobile ? '0 0 auto' : '1 1 200px',
+                            minWidth: isMobile ? '200px' : '0',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 12px',
+                            borderRadius: '11px',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--glass-border)',
+                            boxShadow: 'var(--glass-shadow)',
+                            fontSize: '0.8rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <FaPhoneAlt size={12} color="var(--accent-success)" style={{ flexShrink: 0 }} />
+                        <strong style={{ color: 'var(--text-primary)', flexShrink: 0 }}>
+                            {t('agenda.summaryPendingCalls', 'Geri Aramalar')}:
+                        </strong>
+                        <span
+                            style={{
+                                color: 'var(--text-secondary)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {openCallEntries[0]
+                                ? `• ${openCallEntries[0].content}`
+                                : t('agenda.summaryNoPendingCalls', 'Bekleyen arama yok')}
+                        </span>
+                        <span
+                            style={{
+                                marginLeft: 'auto',
+                                padding: '1px 7px',
+                                borderRadius: '999px',
+                                background: 'rgba(16, 185, 129, 0.16)',
+                                color: 'var(--accent-success)',
+                                fontWeight: 700,
+                                fontSize: '0.72rem',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {openCallEntries.length}
+                        </span>
+                    </div>
+
+                    {/* Card 3: Open Tasks & Follow-ups */}
+                    <div
+                        style={{
+                            flex: isMobile ? '0 0 auto' : '1 1 200px',
+                            minWidth: isMobile ? '200px' : '0',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 12px',
+                            borderRadius: '11px',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--glass-border)',
+                            boxShadow: 'var(--glass-shadow)',
+                            fontSize: '0.8rem',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <FaCheckSquare size={12} color="var(--accent-warning)" style={{ flexShrink: 0 }} />
+                        <strong style={{ color: 'var(--text-primary)', flexShrink: 0 }}>
+                            {t('agenda.summaryOpenTasks', 'Açık Görevler')}:
+                        </strong>
+                        <span
+                            style={{
+                                color: 'var(--text-secondary)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                            }}
+                        >
+                            {openTaskEntries[0]
+                                ? `• ${openTaskEntries[0].content}`
+                                : t('agenda.summaryNoOpenTasks', 'Açık görev yok')}
+                        </span>
+                        <span
+                            style={{
+                                marginLeft: 'auto',
+                                padding: '1px 7px',
+                                borderRadius: '999px',
+                                background: 'rgba(245, 158, 11, 0.16)',
+                                color: 'var(--accent-warning)',
+                                fontWeight: 700,
+                                fontSize: '0.72rem',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {openTaskEntries.length}
+                        </span>
+                    </div>
+                </div>
+            )}
 
             {/* P0-1: Due & Overdue Reminders Inbox Strip */}
             {dueReminders.length > 0 && (

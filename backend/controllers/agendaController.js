@@ -757,11 +757,68 @@ exports.deleteEntry = async (req, res) => {
             req,
         });
 
-        return res.json({ messageCode: 'AGENDA_ENTRY_DELETED' });
+        return res.json({ messageCode: 'AGENDA_ENTRY_DELETED', id: entryId });
     } catch (error) {
         if (t && !t.finished) await t.rollback();
         console.error('[AGENDA DELETE ENTRY ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_ENTRY_DELETE_FAILED' });
+    }
+};
+
+exports.restoreEntry = async (req, res) => {
+    const entryId = Number(req.params.id);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+        return res.status(400).json({ errorCode: 'INVALID_ENTRY_ID' });
+    }
+
+    const t = await sequelize.transaction();
+    try {
+        const { ownerId, actorUserId, isOwner } = req.agendaAccess;
+        const entry = await AgendaEntry.findOne({
+            where: {
+                id: entryId,
+                ownerId,
+                deletedAt: { [Op.ne]: null },
+            },
+            lock: t.LOCK.UPDATE,
+            transaction: t,
+        });
+
+        if (!entry || (!isOwner && entry.isPrivate)) {
+            await t.rollback();
+            return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
+        }
+
+        if (!isOwner && Number(entry.createdByUserId) !== Number(actorUserId)) {
+            await t.rollback();
+            return res.status(403).json({ errorCode: 'SUBSTITUTE_CANNOT_RESTORE_OWNER_ENTRY' });
+        }
+
+        entry.deletedAt = null;
+        entry.updatedByUserId = actorUserId;
+        await entry.save({ transaction: t });
+        await t.commit();
+
+        const fullEntry = await AgendaEntry.findOne({
+            where: {
+                id: entry.id,
+                ownerId,
+                deletedAt: null,
+            },
+            include: buildEntryIncludes(),
+        });
+
+        await logAction({
+            action: 'AGENDA_ENTRY_RESTORE',
+            details: `Silinen ajanda kaydı geri yüklendi (id=${entryId}, ownerId=${ownerId}, actorId=${actorUserId})`,
+            req,
+        });
+
+        return res.json(sanitizeEntryForAccess(fullEntry, req.agendaAccess));
+    } catch (error) {
+        if (t && !t.finished) await t.rollback();
+        console.error('[AGENDA RESTORE ENTRY ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_ENTRY_RESTORE_FAILED' });
     }
 };
 
@@ -948,27 +1005,33 @@ exports.searchAgenda = async (req, res) => {
             ...(isOwner ? {} : { isPrivate: false }),
         };
 
-        if (status && ['open', 'done', 'migrated', 'cancelled'].includes(status)) {
-            whereClause.status = status;
-        }
+        let dateFilter = null;
         if (fromDate && isValidDateString(fromDate) && toDate && isValidDateString(toDate)) {
-            whereClause.date = { [Op.between]: [fromDate, toDate] };
+            dateFilter = { [Op.between]: [fromDate, toDate] };
         } else if (fromDate && isValidDateString(fromDate)) {
-            whereClause.date = { [Op.gte]: fromDate };
+            dateFilter = { [Op.gte]: fromDate };
         } else if (toDate && isValidDateString(toDate)) {
-            whereClause.date = { [Op.lte]: toDate };
+            dateFilter = { [Op.lte]: toDate };
         }
 
-        if (q && String(q).trim()) {
-            const escaped = String(q)
-                .trim()
-                .slice(0, 100)
-                .replace(/[%_\\]/g, '\\$&');
+        if (dateFilter) {
+            whereClause.date = dateFilter;
+        }
+
+        const hasValidStatusFilter = Boolean(status && ['open', 'done', 'migrated', 'cancelled'].includes(status));
+        if (hasValidStatusFilter) {
+            whereClause.status = status;
+        }
+
+        const rawQuery = q ? String(q).trim().slice(0, 100) : '';
+        const escaped = rawQuery ? rawQuery.replace(/[%_\\]/g, '\\$&') : '';
+        if (escaped) {
             whereClause.content = { [Op.iLike]: `%${escaped}%` };
         }
 
         const include = buildEntryIncludes();
-        if (cardId && Number.isInteger(Number(cardId))) {
+        const hasCardFilter = Boolean(cardId && Number.isInteger(Number(cardId)));
+        if (hasCardFilter) {
             include[2] = {
                 ...include[2],
                 where: { cardId: Number(cardId) },
@@ -976,19 +1039,64 @@ exports.searchAgenda = async (req, res) => {
             };
         }
 
-        const entries = await AgendaEntry.findAll({
-            where: whereClause,
-            include,
-            order: [
-                ['date', 'DESC'],
-                ['timeSlot', 'ASC'],
-                ['id', 'DESC'],
-            ],
-            limit: 100,
+        const shouldSearchPageNotes = Boolean(escaped) && !hasCardFilter && !hasValidStatusFilter;
+
+        const [entries, matchedPages] = await Promise.all([
+            AgendaEntry.findAll({
+                where: whereClause,
+                include,
+                order: [
+                    ['date', 'DESC'],
+                    ['timeSlot', 'ASC'],
+                    ['id', 'DESC'],
+                ],
+                limit: 100,
+            }),
+            shouldSearchPageNotes
+                ? AgendaPage.findAll({
+                      attributes: ['id', 'date', 'freeformNotes', ...(isOwner ? ['privateNotes'] : [])],
+                      where: {
+                          ownerId,
+                          ...(dateFilter ? { date: dateFilter } : {}),
+                          [Op.or]: [
+                              { freeformNotes: { [Op.iLike]: `%${escaped}%` } },
+                              ...(isOwner ? [{ privateNotes: { [Op.iLike]: `%${escaped}%` } }] : []),
+                          ],
+                      },
+                      order: [['date', 'DESC']],
+                      limit: 50,
+                  })
+                : Promise.resolve([]),
+        ]);
+
+        const lowerQ = rawQuery.toLowerCase();
+        const buildSnippet = (text) => {
+            const str = String(text || '').trim();
+            if (!str) return '';
+            const idx = str.toLowerCase().indexOf(lowerQ);
+            if (idx === -1) return str.slice(0, 140);
+            const start = Math.max(0, idx - 45);
+            const end = Math.min(str.length, idx + rawQuery.length + 75);
+            return `${start > 0 ? '…' : ''}${str.slice(start, end).replace(/\s+/g, ' ')}${end < str.length ? '…' : ''}`;
+        };
+
+        const pages = matchedPages.map((p) => {
+            const freeformMatched = Boolean(p.freeformNotes && p.freeformNotes.toLowerCase().includes(lowerQ));
+            const privateMatched = Boolean(isOwner && p.privateNotes && p.privateNotes.toLowerCase().includes(lowerQ));
+            return {
+                id: p.id,
+                date: p.date,
+                matchedIn: freeformMatched && privateMatched ? 'both' : privateMatched ? 'private' : 'freeform',
+                isPrivateMatch: privateMatched && !freeformMatched,
+                hasPrivateMatch: privateMatched,
+                snippet: freeformMatched ? buildSnippet(p.freeformNotes) : buildSnippet(p.privateNotes),
+                ...(freeformMatched && privateMatched ? { privateSnippet: buildSnippet(p.privateNotes) } : {}),
+            };
         });
 
         return res.json({
             entries: entries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),
+            pages,
         });
     } catch (error) {
         console.error('[AGENDA SEARCH ERROR]', error);

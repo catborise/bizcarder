@@ -14,6 +14,7 @@ router.get('/export/pdf', resolveAgendaAccess('read'), agendaController.exportAg
 // Entries CRUD & roll-over migration
 router.post('/entries', resolveAgendaAccess('write'), agendaController.createEntry);
 router.post('/entries/migrate-unfinished', resolveAgendaAccess('write'), agendaController.migrateUnfinishedEntries);
+router.post('/entries/:id/restore', resolveAgendaAccess('write'), agendaController.restoreEntry);
 router.patch('/entries/:id', resolveAgendaAccess('write'), agendaController.updateEntry);
 router.delete('/entries/:id', resolveAgendaAccess('write'), agendaController.deleteEntry);
 

@@ -14,23 +14,28 @@ vi.mock('../../api/axios', () => ({
     API_URL: 'http://localhost:5000',
 }));
 
+const mockUser = { id: 1, username: 'ayse', displayName: 'Ayşe Sekreter', role: 'user' };
+const mockShowNotification = vi.fn();
+const mockT = (key, fallback) => (typeof fallback === 'string' ? fallback : fallback?.defaultValue || key);
+const mockI18n = { language: 'tr' };
+
 vi.mock('../../context/AuthContext', () => ({
     useAuth: () => ({
-        user: { id: 1, username: 'ayse', displayName: 'Ayşe Sekreter', role: 'user' },
+        user: mockUser,
         isAuthenticated: true,
     }),
 }));
 
 vi.mock('../../context/NotificationContext', () => ({
     useNotification: () => ({
-        showNotification: vi.fn(),
+        showNotification: mockShowNotification,
     }),
 }));
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key, fallback) => (typeof fallback === 'string' ? fallback : fallback?.defaultValue || key),
-        i18n: { language: 'tr' },
+        t: mockT,
+        i18n: mockI18n,
     }),
 }));
 
@@ -307,5 +312,105 @@ describe('AgendaWorkspace Component', () => {
         const remChips = screen.getAllByText(/Yarın 09:00/i);
         fireEvent.click(remChips[remChips.length - 1]);
         expect(screen.getByText(/Algılanan Kayıt/i)).toBeInTheDocument();
+    });
+
+    it('renders P1 Morning Summary cards, supports Ctrl+K search with right-page notes, and restores soft-deleted entries via Undo bar', async () => {
+        api.get.mockImplementation((url) => {
+            if (url.startsWith('/api/agenda/day/')) {
+                return Promise.resolve({
+                    data: {
+                        owner: { id: 1, username: 'ayse', displayName: 'Ayşe Sekreter' },
+                        access: { ownerId: 1, actorUserId: 1, isOwner: true, isDelegate: false, permission: 'owner' },
+                        page: {
+                            id: 10,
+                            ownerId: 1,
+                            date: '2026-11-26',
+                            freeformNotes: 'Protokol listesi güncellendi',
+                            privateNotes: 'Kasa anahtarı yedekte',
+                            version: 1,
+                        },
+                        dueReminders: [],
+                        entries: [
+                            {
+                                id: 401,
+                                ownerId: 1,
+                                createdByUserId: 1,
+                                date: '2026-11-26',
+                                timeSlot: '15:00',
+                                entryType: 'schedule',
+                                content: 'Valilik protokol ziyareti',
+                                status: 'open',
+                                contactLinks: [],
+                                tags: [],
+                            },
+                            {
+                                id: 402,
+                                ownerId: 1,
+                                createdByUserId: 1,
+                                date: '2026-11-26',
+                                entryType: 'call',
+                                content: 'Avukat Mehmet Bey geri aranacak',
+                                status: 'open',
+                                contactLinks: [],
+                                tags: [],
+                            },
+                        ],
+                    },
+                });
+            }
+            if (url.startsWith('/api/agenda/search')) {
+                return Promise.resolve({
+                    data: {
+                        entries: [],
+                        pages: [
+                            {
+                                id: 10,
+                                date: '2026-11-26',
+                                matchedIn: 'private',
+                                isPrivateMatch: true,
+                                hasPrivateMatch: true,
+                                snippet: 'Kasa anahtarı yedekte',
+                            },
+                        ],
+                    },
+                });
+            }
+            return Promise.resolve({ data: { months: [], days: {}, outgoing: [], incoming: [], colleagues: [] } });
+        });
+
+        api.delete.mockResolvedValue({ data: { messageCode: 'AGENDA_ENTRY_DELETED', id: 401 } });
+        api.post.mockResolvedValue({ data: { id: 401, status: 'open', content: 'Valilik protokol ziyareti' } });
+
+        render(<AgendaWorkspace />);
+
+        // Morning Summary compact cards should render on Today's page
+        await waitFor(() => {
+            expect(screen.getByText(/Sıradaki Randevu/i)).toBeInTheDocument();
+        });
+        expect(screen.getByText(/Geri Aramalar/i)).toBeInTheDocument();
+        expect(screen.getByText(/Açık Görevler/i)).toBeInTheDocument();
+
+        // Ctrl+K focuses search input and searching finds right-page privateNotes for owner
+        fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+        const searchInput = screen.getByPlaceholderText(/Ajandada ara/i);
+        expect(document.activeElement).toBe(searchInput);
+
+        fireEvent.change(searchInput, { target: { value: 'Kasa' } });
+        fireEvent.submit(searchInput.closest('form'));
+
+        await waitFor(() => {
+            expect(screen.getByText(/Kasa anahtarı yedekte/i)).toBeInTheDocument();
+        });
+
+        // Soft-delete entry 401 and click "Geri Al" (Undo)
+        const deleteButtons = screen.getAllByTitle(/Kaydı Sil/i);
+        fireEvent.click(deleteButtons[0]);
+
+        const undoBtn = await screen.findByText(/Geri Al/i);
+        fireEvent.click(undoBtn);
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/api/agenda/entries/401/restore', {}, expect.any(Object));
+        });
     });
 });

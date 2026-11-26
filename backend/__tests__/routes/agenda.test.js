@@ -457,6 +457,22 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
 
             const searchRes = await agentA.get('/api/agenda/search?q=bütçe').expect(200);
             expect(searchRes.body.entries.length).toBeGreaterThanOrEqual(1);
+
+            // Owner searching right-page notes matches both freeformNotes and privateNotes
+            const noteSearchOwner = await agentA.get('/api/agenda/search?q=karalaması').expect(200);
+            expect(noteSearchOwner.body.pages.length).toBeGreaterThanOrEqual(1);
+            expect(noteSearchOwner.body.pages[0].isPrivateMatch).toBe(true);
+
+            // Soft-delete an entry and restore it via POST /api/agenda/entries/:id/restore
+            const tempEntry = await agentA
+                .post('/api/agenda/entries')
+                .send({ date: '2026-11-26', content: 'Yanlışlıkla silinecek randevu' })
+                .expect(201);
+
+            await agentA.delete(`/api/agenda/entries/${tempEntry.body.id}`).expect(200);
+            const restored = await agentA.post(`/api/agenda/entries/${tempEntry.body.id}/restore`).expect(200);
+            expect(restored.body.id).toBe(tempEntry.body.id);
+            expect(restored.body.deletedAt).toBeNull();
         });
 
         test('fetches date range (defaulting to non-private unless includePrivate=true) and exports corporate A4 PDF sheet (/api/agenda/export/pdf)', async () => {
