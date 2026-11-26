@@ -419,6 +419,8 @@
         "summaryPendingCalls": "Callbacks",
         "summaryNoPendingCalls": "No pending calls",
         "summaryOpenTasks": "Open Tasks",
-        "summaryNoOpenTasks": "No open tasks"
+        "summaryNoOpenTasks": "No open tasks",
+        "snooze10MinBtnShort": "+10m",
+        "postponeTomorrowBtnShort": "Tmrw 09:00"
     }
 }

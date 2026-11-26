@@ -89,6 +89,7 @@ const AgendaWorkspace = () => {
 
     // 8-second soft-delete Undo banner state
     const [undoDeleteState, setUndoDeleteState] = useState(null);
+    const [restoringUndo, setRestoringUndo] = useState(false);
 
     // Contact history drawer state
     const [contactDrawer, setContactDrawer] = useState(null); // { cardId, displayName, card, entries }
@@ -127,6 +128,7 @@ const AgendaWorkspace = () => {
             undoTimerRef.current = null;
         }
         setUndoDeleteState(null);
+        setRestoringUndo(false);
         searchRequestSeqRef.current += 1;
         setSearchResults(null);
         setSearchPagesResults([]);
@@ -398,19 +400,22 @@ const AgendaWorkspace = () => {
     };
 
     const handleRestoreDeletedEntry = async () => {
-        if (!undoDeleteState) return;
+        if (!undoDeleteState || restoringUndo) return;
         const { id: entryId, date: targetDate, ownerId: targetOwnerId } = undoDeleteState;
         if (undoTimerRef.current) {
             clearTimeout(undoTimerRef.current);
             undoTimerRef.current = null;
         }
-        setUndoDeleteState(null);
+        setRestoringUndo(true);
         try {
             await api.post(
                 `/api/agenda/entries/${entryId}/restore`,
                 {},
                 { headers: buildHeadersForOwner(targetOwnerId) },
             );
+            if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
+                setUndoDeleteState((prev) => (prev && prev.id === entryId ? null : prev));
+            }
             showNotification(t('agenda.entryRestoredSuccess', 'Silinen ajanda kaydı geri yüklendi.'), 'success');
             if (
                 targetDate === selectedDateRef.current &&
@@ -422,6 +427,14 @@ const AgendaWorkspace = () => {
             }
         } catch {
             showNotification(t('agenda.entryRestoreError', 'Kayıt geri yüklenemedi.'), 'error');
+            if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
+                undoTimerRef.current = setTimeout(() => {
+                    setUndoDeleteState((prev) => (prev && prev.id === entryId ? null : prev));
+                    undoTimerRef.current = null;
+                }, 8000);
+            }
+        } finally {
+            setRestoringUndo(false);
         }
     };
 
@@ -503,51 +516,85 @@ const AgendaWorkspace = () => {
         }
     };
 
-    const executeSearch = async (queryText, statusVal = searchStatusFilter, rangeVal = searchDateRange) => {
-        if (!queryText.trim()) {
-            searchRequestSeqRef.current += 1;
-            setSearchResults(null);
-            setSearchPagesResults([]);
-            return;
-        }
-        const seq = ++searchRequestSeqRef.current;
-        const requestedOwnerId = effectiveOwnerId;
-        try {
-            const params = new URLSearchParams();
-            params.set('q', queryText.trim());
-            if (statusVal) {
-                params.set('status', statusVal);
-            }
-            if (rangeVal === 'month') {
-                const [yr, mo] = selectedDate.split('-').map(Number);
-                const lastDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
-                params.set('fromDate', `${selectedDate.slice(0, 7)}-01`);
-                params.set('toDate', `${selectedDate.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`);
-            } else if (rangeVal === 'year') {
-                params.set('fromDate', `${selectedDate.slice(0, 4)}-01-01`);
-                params.set('toDate', `${selectedDate.slice(0, 4)}-12-31`);
-            }
-            const res = await api.get(`/api/agenda/search?${params.toString()}`, {
-                headers: buildHeadersForOwner(requestedOwnerId),
-            });
-            if (
-                seq !== searchRequestSeqRef.current ||
-                Number(requestedOwnerId) !== Number(effectiveOwnerIdRef.current)
-            ) {
+    const executeSearch = useCallback(
+        async (
+            queryText,
+            statusVal = searchStatusFilter,
+            rangeVal = searchDateRange,
+            baseDate = selectedDateRef.current,
+        ) => {
+            if (!queryText.trim()) {
+                searchRequestSeqRef.current += 1;
+                setSearchResults(null);
+                setSearchPagesResults([]);
                 return;
             }
-            setSearchResults(res.data.entries || []);
-            setSearchPagesResults(res.data.pages || []);
-        } catch {
-            if (seq === searchRequestSeqRef.current) {
-                showNotification(t('agenda.searchError', 'Arama yapılamadı.'), 'error');
+            const seq = ++searchRequestSeqRef.current;
+            const requestedOwnerId = effectiveOwnerIdRef.current;
+            const targetBaseDate = baseDate || selectedDateRef.current;
+            try {
+                const params = new URLSearchParams();
+                params.set('q', queryText.trim());
+                if (statusVal) {
+                    params.set('status', statusVal);
+                }
+                if (rangeVal === 'month') {
+                    const [yr, mo] = targetBaseDate.split('-').map(Number);
+                    const lastDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+                    params.set('fromDate', `${targetBaseDate.slice(0, 7)}-01`);
+                    params.set('toDate', `${targetBaseDate.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`);
+                } else if (rangeVal === 'year') {
+                    params.set('fromDate', `${targetBaseDate.slice(0, 4)}-01-01`);
+                    params.set('toDate', `${targetBaseDate.slice(0, 4)}-12-31`);
+                }
+                const res = await api.get(`/api/agenda/search?${params.toString()}`, {
+                    headers: buildHeadersForOwner(requestedOwnerId),
+                });
+                if (
+                    seq !== searchRequestSeqRef.current ||
+                    Number(requestedOwnerId) !== Number(effectiveOwnerIdRef.current)
+                ) {
+                    return;
+                }
+                setSearchResults(res.data.entries || []);
+                setSearchPagesResults(res.data.pages || []);
+            } catch {
+                if (seq === searchRequestSeqRef.current) {
+                    showNotificationRef.current(tRef.current('agenda.searchError', 'Arama yapılamadı.'), 'error');
+                }
             }
+        },
+        [searchStatusFilter, searchDateRange, buildHeadersForOwner],
+    );
+
+    const selectedMonthKey = selectedDate.slice(0, 7);
+    const selectedYearKey = selectedDate.slice(0, 4);
+    const prevPeriodRef = useRef({ month: selectedMonthKey, year: selectedYearKey });
+
+    useEffect(() => {
+        const prev = prevPeriodRef.current;
+        const monthChanged = prev.month !== selectedMonthKey;
+        const yearChanged = prev.year !== selectedYearKey;
+        prevPeriodRef.current = { month: selectedMonthKey, year: selectedYearKey };
+
+        if (searchResults === null || !searchQuery.trim()) return;
+        if ((searchDateRange === 'month' && monthChanged) || (searchDateRange === 'year' && yearChanged)) {
+            executeSearch(searchQuery, searchStatusFilter, searchDateRange, selectedDate);
         }
-    };
+    }, [
+        selectedMonthKey,
+        selectedYearKey,
+        selectedDate,
+        searchDateRange,
+        searchResults,
+        searchQuery,
+        searchStatusFilter,
+        executeSearch,
+    ]);
 
     const handleSearch = async (e) => {
         e.preventDefault();
-        await executeSearch(searchQuery, searchStatusFilter, searchDateRange);
+        await executeSearch(searchQuery, searchStatusFilter, searchDateRange, selectedDate);
     };
 
     const handleOpenContactHistory = async (cardId, displayName, card) => {
@@ -1230,7 +1277,7 @@ const AgendaWorkspace = () => {
 
                             {searchPagesResults.map((pageItem) => (
                                 <button
-                                    key={`page-${pageItem.id || pageItem.date}`}
+                                    key={`page-${pageItem.id || pageItem.date}-${pageItem.matchedIn || 'freeform'}`}
                                     type="button"
                                     onClick={() => {
                                         searchRequestSeqRef.current += 1;
@@ -1337,6 +1384,7 @@ const AgendaWorkspace = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <button
                             type="button"
+                            disabled={restoringUndo}
                             onClick={handleRestoreDeletedEntry}
                             style={{
                                 display: 'inline-flex',
@@ -1349,7 +1397,8 @@ const AgendaWorkspace = () => {
                                 color: '#111827',
                                 fontWeight: 800,
                                 fontSize: '0.8rem',
-                                cursor: 'pointer',
+                                cursor: restoringUndo ? 'not-allowed' : 'pointer',
+                                opacity: restoringUndo ? 0.65 : 1,
                             }}
                         >
                             <FaUndo size={11} />
@@ -1697,7 +1746,7 @@ const AgendaWorkspace = () => {
                                                     >
                                                         ⏰{' '}
                                                         {isMobile
-                                                            ? '+10dk'
+                                                            ? t('agenda.snooze10MinBtnShort', '+10 dk')
                                                             : t('agenda.snooze10MinBtn', '+10 dk Ertele')}
                                                     </button>
 
@@ -1718,7 +1767,7 @@ const AgendaWorkspace = () => {
                                                     >
                                                         📅{' '}
                                                         {isMobile
-                                                            ? '09:00'
+                                                            ? t('agenda.postponeTomorrowBtnShort', 'Yarın 09:00')
                                                             : t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
                                                     </button>
                                                 </>

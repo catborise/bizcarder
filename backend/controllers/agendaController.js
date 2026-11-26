@@ -797,16 +797,20 @@ exports.restoreEntry = async (req, res) => {
         entry.deletedAt = null;
         entry.updatedByUserId = actorUserId;
         await entry.save({ transaction: t });
-        await t.commit();
 
         const fullEntry = await AgendaEntry.findOne({
             where: {
                 id: entry.id,
                 ownerId,
                 deletedAt: null,
+                ...(isOwner ? {} : { isPrivate: false }),
             },
             include: buildEntryIncludes(),
+            transaction: t,
         });
+
+        const responsePayload = sanitizeEntryForAccess(fullEntry || entry, req.agendaAccess);
+        await t.commit();
 
         await logAction({
             action: 'AGENDA_ENTRY_RESTORE',
@@ -814,7 +818,7 @@ exports.restoreEntry = async (req, res) => {
             req,
         });
 
-        return res.json(sanitizeEntryForAccess(fullEntry, req.agendaAccess));
+        return res.json(responsePayload);
     } catch (error) {
         if (t && !t.finished) await t.rollback();
         console.error('[AGENDA RESTORE ENTRY ERROR]', error);
@@ -1078,11 +1082,13 @@ exports.searchAgenda = async (req, res) => {
                 : Promise.resolve([]),
         ]);
 
+        // 1-to-1 length-preserving Turkish case folding so match offsets map directly to original text
         const foldText = (val) =>
             String(val || '')
-                .toLocaleLowerCase('tr-TR')
-                .normalize('NFKD')
-                .replace(/\u0307/g, '');
+                .replace(/İ/g, 'i')
+                .replace(/I/g, 'i')
+                .replace(/ı/g, 'i')
+                .toLowerCase();
         const foldedQ = foldText(rawQuery);
         const buildSnippet = (text) => {
             const str = String(text || '').trim();
@@ -1098,46 +1104,28 @@ exports.searchAgenda = async (req, res) => {
             return `${start > 0 ? '…' : ''}${str.slice(start, end).replace(/\s+/g, ' ')}${end < str.length ? '…' : ''}`;
         };
 
-        const pagesByDate = new Map();
-        for (const p of freeformMatchedPages) {
-            pagesByDate.set(p.date, {
+        const combinedPageHits = [
+            ...freeformMatchedPages.map((p) => ({
                 id: p.id,
                 date: p.date,
-                freeformMatched: true,
-                privateMatched: false,
-                freeformNotes: p.freeformNotes,
-                privateNotes: '',
-            });
-        }
-        for (const p of privateMatchedPages) {
-            const existing = pagesByDate.get(p.date);
-            if (existing) {
-                existing.privateMatched = true;
-                existing.privateNotes = p.privateNotes;
-            } else {
-                pagesByDate.set(p.date, {
-                    id: p.id,
-                    date: p.date,
-                    freeformMatched: false,
-                    privateMatched: true,
-                    freeformNotes: '',
-                    privateNotes: p.privateNotes,
-                });
-            }
-        }
+                matchedIn: 'freeform',
+                isPrivateMatch: false,
+                hasPrivateMatch: false,
+                snippet: buildSnippet(p.freeformNotes),
+            })),
+            ...privateMatchedPages.map((p) => ({
+                id: p.id,
+                date: p.date,
+                matchedIn: 'private',
+                isPrivateMatch: true,
+                hasPrivateMatch: true,
+                snippet: buildSnippet(p.privateNotes),
+            })),
+        ];
 
-        const pages = Array.from(pagesByDate.values())
-            .sort((a, b) => b.date.localeCompare(a.date))
-            .slice(0, 50)
-            .map((p) => ({
-                id: p.id,
-                date: p.date,
-                matchedIn: p.freeformMatched && p.privateMatched ? 'both' : p.privateMatched ? 'private' : 'freeform',
-                isPrivateMatch: p.privateMatched && !p.freeformMatched,
-                hasPrivateMatch: p.privateMatched,
-                snippet: p.freeformMatched ? buildSnippet(p.freeformNotes) : buildSnippet(p.privateNotes),
-                ...(p.freeformMatched && p.privateMatched ? { privateSnippet: buildSnippet(p.privateNotes) } : {}),
-            }));
+        const pages = combinedPageHits
+            .sort((a, b) => b.date.localeCompare(a.date) || a.matchedIn.localeCompare(b.matchedIn))
+            .slice(0, 50);
 
         return res.json({
             entries: entries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),

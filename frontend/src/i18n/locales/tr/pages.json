@@ -419,6 +419,8 @@
         "summaryPendingCalls": "Geri Aramalar",
         "summaryNoPendingCalls": "Bekleyen arama yok",
         "summaryOpenTasks": "Açık Görevler",
-        "summaryNoOpenTasks": "Açık görev yok"
+        "summaryNoOpenTasks": "Açık görev yok",
+        "snooze10MinBtnShort": "+10 dk",
+        "postponeTomorrowBtnShort": "Yarın 09:00"
     }
 }
