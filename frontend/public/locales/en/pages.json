@@ -434,6 +434,9 @@
         "callOutcomeNoCardAccessSuccess": "Agenda entry completed (CRM log skipped due to card access).",
         "callOutcomeDoneSuccess": "Call outcome recorded in agenda.",
         "callOutcomeError": "Failed to record call outcome.",
-        "openInDirectoryBtn": "Open Card in Directory →"
+        "openInDirectoryBtn": "Open Card in Directory →",
+        "outcomeReachedBadge": "Reached",
+        "outcomeCallbackBadge": "Callback Scheduled",
+        "outcomeNoAnswerBadge": "No Answer"
     }
 }

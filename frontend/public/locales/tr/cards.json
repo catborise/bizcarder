@@ -160,7 +160,10 @@
             "excelDownloaded": "Excel dosyası indirildi.",
             "pdfPreparing": "PDF dosyası hazırlanıyor...",
             "pdfDownloaded": "PDF dosyası indirildi.",
-            "offlineMode": "Çevrimdışı mod: Kayıtlı veriler gösteriliyor."
+            "offlineMode": "Çevrimdışı mod: Kayıtlı veriler gösteriliyor.",
+            "addedToAgenda": "Kişiye bağlı ajanda kaydı oluşturuldu.",
+            "addToAgendaFailed": "Ajanda kaydı eklenemedi.",
+            "contactNotAccessibleForOwner": "Bu kartvizit özel olduğu için seçili vekâlet ajandasına bağlanamaz."
         },
         "error": {
             "title": "Bir Hata Oluştu",
@@ -193,7 +196,8 @@
             "makePublic": "Herkese Açık",
             "makePrivate": "Özel Yap",
             "apply": "Uygula",
-            "deselect": "Vazgeç"
+            "deselect": "Vazgeç",
+            "addToAgenda": "Ajandaya Ekle"
         },
         "bulkTag": {
             "addToExisting": "Mevcutlara Ekle",
@@ -245,7 +249,22 @@
             "actionType": "İşlem Tipi",
             "tags": "Etiketler",
             "bulkDeleteTitle": "Toplu Silme",
-            "bulkDeleteMessage": "{{count}} adet kartviziti silmek istediğinizden emin misiniz?"
+            "bulkDeleteMessage": "{{count}} adet kartviziti silmek istediğinizden emin misiniz?",
+            "addToAgendaTitle": "📅 Kişiyi Ajandaya Ekle",
+            "agendaTargetOwner": "Hedef Ajanda",
+            "myOwnAgenda": "Kendi Ajandam",
+            "substituteAgendaPrefix": "Vekâleten",
+            "agendaDate": "Tarih",
+            "agendaTime": "Saat (Opsiyonel)",
+            "agendaType": "Kayıt Türü",
+            "typeCall": "Telefon / Geri Arama",
+            "typeSchedule": "Saatli Randevu",
+            "typeTask": "Yapılacak Görev",
+            "typeNote": "Görüşme Notu",
+            "agendaContent": "Ajanda Notu / Gündem",
+            "defaultAgendaContent": "@{{name}} ile görüşme / geri arama",
+            "openInAgendaBtn": "Ajandada Aç →",
+            "saveToAgendaBtn": "Ajandaya Kaydet"
         }
     }
 }

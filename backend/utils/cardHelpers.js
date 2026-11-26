@@ -107,6 +107,7 @@ const cardValidationRules = [
 
 const buildCardsQuery = (req) => {
     const {
+        cardId,
         remindersOnly,
         hasReminder,
         search,
@@ -125,6 +126,13 @@ const buildCardsQuery = (req) => {
         deletedAt: null,
     };
 
+    if (cardId !== undefined && cardId !== '') {
+        const parsedCardId = parseInt(cardId, 10);
+        if (!isNaN(parsedCardId) && parsedCardId > 0) {
+            whereClause.id = parsedCardId;
+        }
+    }
+
     if (remindersOnly === 'true' || hasReminder === 'true') {
         whereClause.reminderDate = { [Op.ne]: null };
     }
@@ -137,7 +145,7 @@ const buildCardsQuery = (req) => {
     }
 
     if (search) {
-        const rawTokens = String(search).trim().split(/\s+/).filter(Boolean).slice(0, 5);
+        const rawTokens = String(search).trim().split(/\s+/).filter(Boolean).slice(0, 12);
         whereClause[Op.and] = whereClause[Op.and] || [];
         for (const token of rawTokens) {
             const searchTerm = escapeLikeWildcards(token.toLowerCase());

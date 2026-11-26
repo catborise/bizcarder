@@ -19,10 +19,21 @@ import AddCard from './AddCard';
 import ContactCardItem from './ContactCardItem';
 import ContactsBulkBar, { CardImageModal } from './ContactsBulkBar';
 
+function getTodayLocal() {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
 const Contacts = () => {
     const { t, i18n } = useTranslation(['cards', 'common']);
     const [cards, setCards] = useState([]);
-    const [expandedCardId, setExpandedCardId] = useState(null);
+    const [expandedCardId, setExpandedCardId] = useState(() => {
+        const cid = new URLSearchParams(window.location.search).get('cardId');
+        return cid ? Number(cid) : null;
+    });
 
     const location = useLocation();
     const navigate = useNavigate();
@@ -32,6 +43,7 @@ const Contacts = () => {
     const [advancedFilters, setAdvancedFilters] = useState(() => {
         const params = new URLSearchParams(location.search);
         return {
+            cardId: params.get('cardId') || '',
             tagId: params.get('tagId') || '',
             city: '',
             hasReminder: params.get('filter') === 'reminders',
@@ -47,13 +59,16 @@ const Contacts = () => {
         const urlSearch = params.get('search');
         const urlSort = params.get('sort');
         const urlTagId = params.get('tagId');
+        const urlCardId = params.get('cardId');
         const urlReminders = params.get('filter') === 'reminders';
 
         if (urlSearch !== null) setSearchTerm(urlSearch);
         if (urlSort) setSortOption(urlSort);
-        if (urlTagId !== null || params.has('filter')) {
+        if (urlCardId) setExpandedCardId(Number(urlCardId));
+        if (urlTagId !== null || urlCardId !== null || params.has('filter')) {
             setAdvancedFilters((prev) => ({
                 ...prev,
+                ...(urlCardId !== null ? { cardId: urlCardId } : {}),
                 ...(urlTagId !== null ? { tagId: urlTagId } : {}),
                 ...(params.has('filter') ? { hasReminder: urlReminders } : {}),
             }));
@@ -85,7 +100,7 @@ const Contacts = () => {
     const [agendaModalCard, setAgendaModalCard] = useState(null);
     const [agendaDelegations, setAgendaDelegations] = useState([]);
     const [agendaForm, setAgendaForm] = useState({
-        date: () => new Date().toISOString().slice(0, 10),
+        date: getTodayLocal,
         timeSlot: '',
         entryType: 'call',
         content: '',
@@ -124,6 +139,7 @@ const Contacts = () => {
                 limit: pagination.limit,
                 search: searchTerm,
                 sort: sortOption,
+                cardId: advancedFilters.cardId || undefined,
                 tagId: advancedFilters.tagId,
                 city: advancedFilters.city,
                 hasReminder: advancedFilters.hasReminder,
@@ -214,14 +230,17 @@ const Contacts = () => {
     };
 
     const handleOpenAddToAgenda = async (card) => {
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = getTodayLocal();
         const fullName = `${card.firstName || ''} ${card.lastName || ''}`.trim() || card.company || `#${card.id}`;
         setAgendaModalCard(card);
         setAgendaForm({
             date: todayStr,
             timeSlot: '',
             entryType: 'call',
-            content: `@${fullName} ile görüşme / geri arama`,
+            content: t('cards:contacts.modal.defaultAgendaContent', {
+                defaultValue: `@${fullName} ile görüşme / geri arama`,
+                name: fullName,
+            }),
             targetOwnerId: '',
         });
         try {
@@ -257,8 +276,18 @@ const Contacts = () => {
                 'success',
             );
             setAgendaModalCard(null);
-        } catch {
-            showNotification(t('cards:contacts.notify.addToAgendaFailed', 'Ajanda kaydı eklenemedi.'), 'error');
+        } catch (err) {
+            if (err.response?.data?.errorCode === 'AGENDA_CONTACT_NOT_ACCESSIBLE_FOR_OWNER') {
+                showNotification(
+                    t(
+                        'cards:contacts.notify.contactNotAccessibleForOwner',
+                        'Bu kartvizit özel olduğu için seçili vekâlet ajandasına bağlanamaz.',
+                    ),
+                    'error',
+                );
+            } else {
+                showNotification(t('cards:contacts.notify.addToAgendaFailed', 'Ajanda kaydı eklenemedi.'), 'error');
+            }
         } finally {
             setSubmittingAgenda(false);
         }
@@ -891,7 +920,7 @@ const Contacts = () => {
                                     </option>
                                     {agendaDelegations.map((d) => (
                                         <option key={d.id} value={d.principalUserId}>
-                                            🛡️ Vekâleten:{' '}
+                                            🛡️ {t('cards:contacts.modal.substituteAgendaPrefix', 'Vekâleten')}:{' '}
                                             {d.principal?.displayName ||
                                                 d.principal?.username ||
                                                 `#${d.principalUserId}`}

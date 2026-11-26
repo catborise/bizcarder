@@ -146,6 +146,11 @@ const AgendaWorkspace = () => {
             if (rawPrefill && window.sessionStorage) {
                 window.sessionStorage.removeItem('agenda_prefill_draft');
             }
+            if (historyPrefill && window.history?.replaceState) {
+                const nextUsr = { ...(window.history.state?.usr || {}) };
+                delete nextUsr.agendaPrefill;
+                window.history.replaceState({ ...(window.history.state || {}), usr: nextUsr }, '');
+            }
             if (parsed) {
                 if (parsed.selectedDate) setSelectedDate(parsed.selectedDate);
                 if (parsed.activeOwnerId !== undefined) {
@@ -2015,26 +2020,28 @@ const AgendaWorkspace = () => {
                                     </a>
                                 </div>
                             )}
-                            <div style={{ marginTop: '6px' }}>
-                                <a
-                                    href={`/contacts?search=${encodeURIComponent(contactDrawer.displayName)}`}
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        padding: '5px 10px',
-                                        borderRadius: '8px',
-                                        border: '1px solid var(--accent-primary)',
-                                        background: 'var(--accent-primary-transparent)',
-                                        color: 'var(--accent-primary)',
-                                        fontWeight: 700,
-                                        fontSize: '0.78rem',
-                                        textDecoration: 'none',
-                                    }}
-                                >
-                                    👤 {t('agenda.openInDirectoryBtn', 'Fihristte Kartı Aç →')}
-                                </a>
-                            </div>
+                            {contactDrawer.cardId && (
+                                <div style={{ marginTop: '6px' }}>
+                                    <a
+                                        href={`/contacts?cardId=${encodeURIComponent(contactDrawer.cardId)}`}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '6px',
+                                            padding: '5px 10px',
+                                            borderRadius: '8px',
+                                            border: '1px solid var(--accent-primary)',
+                                            background: 'var(--accent-primary-transparent)',
+                                            color: 'var(--accent-primary)',
+                                            fontWeight: 700,
+                                            fontSize: '0.78rem',
+                                            textDecoration: 'none',
+                                        }}
+                                    >
+                                        👤 {t('agenda.openInDirectoryBtn', 'Fihristte Kartı Aç →')}
+                                    </a>
+                                </div>
+                            )}
                         </div>
                     )}
 

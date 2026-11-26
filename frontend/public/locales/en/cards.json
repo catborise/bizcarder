@@ -160,7 +160,10 @@
             "excelDownloaded": "Excel file downloaded.",
             "pdfPreparing": "Preparing PDF file...",
             "pdfDownloaded": "PDF file downloaded.",
-            "offlineMode": "Offline mode: Showing cached data."
+            "offlineMode": "Offline mode: Showing cached data.",
+            "addedToAgenda": "Contact-linked agenda entry created.",
+            "addToAgendaFailed": "Failed to create agenda entry.",
+            "contactNotAccessibleForOwner": "This business card is private and cannot be linked to the selected delegated agenda."
         },
         "error": {
             "title": "An Error Occurred",
@@ -193,7 +196,8 @@
             "makePublic": "Make Public",
             "makePrivate": "Make Private",
             "apply": "Apply",
-            "deselect": "Deselect"
+            "deselect": "Deselect",
+            "addToAgenda": "Add to Agenda"
         },
         "bulkTag": {
             "addToExisting": "Add to Existing",
@@ -245,7 +249,22 @@
             "actionType": "Action Type",
             "tags": "Tags",
             "bulkDeleteTitle": "Bulk Delete",
-            "bulkDeleteMessage": "Are you sure you want to delete {{count}} business cards?"
+            "bulkDeleteMessage": "Are you sure you want to delete {{count}} business cards?",
+            "addToAgendaTitle": "📅 Add Contact to Agenda",
+            "agendaTargetOwner": "Target Agenda",
+            "myOwnAgenda": "My Agenda",
+            "substituteAgendaPrefix": "Substitute",
+            "agendaDate": "Date",
+            "agendaTime": "Time (Optional)",
+            "agendaType": "Entry Type",
+            "typeCall": "Phone / Callback",
+            "typeSchedule": "Timed Appointment",
+            "typeTask": "To-Do Task",
+            "typeNote": "Meeting Note",
+            "agendaContent": "Agenda Note / Topic",
+            "defaultAgendaContent": "Call / meeting with @{{name}}",
+            "openInAgendaBtn": "Open in Agenda →",
+            "saveToAgendaBtn": "Save to Agenda"
         }
     }
 }

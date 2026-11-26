@@ -90,6 +90,7 @@ const DailyPageSpread = ({
     const [privateNotes, setPrivateNotes] = useState(page?.privateNotes || '');
     const [savingNotes, setSavingNotes] = useState(false);
     const [notesDirty, setNotesDirty] = useState(false);
+    const [resolvingCallId, setResolvingCallId] = useState(null);
 
     // P0-2: Inline entry editing / rescheduling state
     const [editingEntryId, setEditingEntryId] = useState(null);
@@ -1044,13 +1045,48 @@ const DailyPageSpread = ({
                                                             </span>
                                                         ))}
 
-                                                        {/* P1 Group B: 1-Tap Call Outcome & CRM InteractionLog Sync Buttons */}
+                                                        {/* Persisted Call Outcome Badge (shown after resolving a call) */}
+                                                        {entry.callOutcome && (
+                                                            <span
+                                                                style={{
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center',
+                                                                    gap: '4px',
+                                                                    padding: '2px 8px',
+                                                                    borderRadius: '999px',
+                                                                    background:
+                                                                        entry.callOutcome === 'reached'
+                                                                            ? 'rgba(16, 185, 129, 0.18)'
+                                                                            : entry.callOutcome === 'callback_tomorrow'
+                                                                              ? 'rgba(245, 158, 11, 0.18)'
+                                                                              : 'var(--bg-card)',
+                                                                    border:
+                                                                        entry.callOutcome === 'no_answer'
+                                                                            ? '1px solid var(--glass-border)'
+                                                                            : 'none',
+                                                                    color:
+                                                                        entry.callOutcome === 'reached'
+                                                                            ? 'var(--accent-success)'
+                                                                            : entry.callOutcome === 'callback_tomorrow'
+                                                                              ? 'var(--accent-warning)'
+                                                                              : 'var(--text-secondary)',
+                                                                    fontSize: '0.7rem',
+                                                                    fontWeight: 700,
+                                                                }}
+                                                            >
+                                                                {entry.callOutcome === 'reached'
+                                                                    ? `📞✓ ${t('agenda.outcomeReachedBadge', 'Ulaşıldı')}`
+                                                                    : entry.callOutcome === 'callback_tomorrow'
+                                                                      ? `↻ ${t('agenda.outcomeCallbackBadge', 'Tekrar Arama Planlandı')}${entry.migratedToDate ? ` (${entry.migratedToDate})` : ''}`
+                                                                      : `📞✗ ${t('agenda.outcomeNoAnswerBadge', 'Ulaşılamadı')}`}
+                                                            </span>
+                                                        )}
+
+                                                        {/* P1 Group B: 1-Tap Call Outcome & CRM InteractionLog Sync Buttons (Only on call entries) */}
                                                         {canWrite &&
                                                             entry.status === 'open' &&
-                                                            onRecordCallOutcome &&
-                                                            (entry.entryType === 'call' ||
-                                                                (entry.contactLinks &&
-                                                                    entry.contactLinks.length > 0)) && (
+                                                            entry.entryType === 'call' &&
+                                                            onRecordCallOutcome && (
                                                                 <div
                                                                     style={{
                                                                         display: 'inline-flex',
@@ -1061,9 +1097,18 @@ const DailyPageSpread = ({
                                                                 >
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() =>
-                                                                            onRecordCallOutcome(entry.id, 'reached')
-                                                                        }
+                                                                        disabled={resolvingCallId === entry.id}
+                                                                        onClick={async () => {
+                                                                            setResolvingCallId(entry.id);
+                                                                            try {
+                                                                                await onRecordCallOutcome(
+                                                                                    entry.id,
+                                                                                    'reached',
+                                                                                );
+                                                                            } finally {
+                                                                                setResolvingCallId(null);
+                                                                            }
+                                                                        }}
                                                                         title={t(
                                                                             'agenda.outcomeReachedHint',
                                                                             'Ulaşıldı işaretle ve kartvizit etkileşim geçmişine kaydet',
@@ -1076,7 +1121,10 @@ const DailyPageSpread = ({
                                                                             color: 'var(--accent-success)',
                                                                             fontSize: '0.7rem',
                                                                             fontWeight: 700,
-                                                                            cursor: 'pointer',
+                                                                            cursor:
+                                                                                resolvingCallId === entry.id
+                                                                                    ? 'not-allowed'
+                                                                                    : 'pointer',
                                                                         }}
                                                                     >
                                                                         📞✓ {t('agenda.outcomeReachedBtn', 'Ulaşıldı')}
@@ -1084,9 +1132,18 @@ const DailyPageSpread = ({
 
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() =>
-                                                                            onRecordCallOutcome(entry.id, 'no_answer')
-                                                                        }
+                                                                        disabled={resolvingCallId === entry.id}
+                                                                        onClick={async () => {
+                                                                            setResolvingCallId(entry.id);
+                                                                            try {
+                                                                                await onRecordCallOutcome(
+                                                                                    entry.id,
+                                                                                    'no_answer',
+                                                                                );
+                                                                            } finally {
+                                                                                setResolvingCallId(null);
+                                                                            }
+                                                                        }}
                                                                         title={t(
                                                                             'agenda.outcomeNoAnswerHint',
                                                                             'Ulaşılamadı olarak tamamla ve etkileşim geçmişine kaydet',
@@ -1099,7 +1156,10 @@ const DailyPageSpread = ({
                                                                             color: 'var(--text-secondary)',
                                                                             fontSize: '0.7rem',
                                                                             fontWeight: 600,
-                                                                            cursor: 'pointer',
+                                                                            cursor:
+                                                                                resolvingCallId === entry.id
+                                                                                    ? 'not-allowed'
+                                                                                    : 'pointer',
                                                                         }}
                                                                     >
                                                                         📞✗{' '}
@@ -1108,12 +1168,18 @@ const DailyPageSpread = ({
 
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() =>
-                                                                            onRecordCallOutcome(
-                                                                                entry.id,
-                                                                                'callback_tomorrow',
-                                                                            )
-                                                                        }
+                                                                        disabled={resolvingCallId === entry.id}
+                                                                        onClick={async () => {
+                                                                            setResolvingCallId(entry.id);
+                                                                            try {
+                                                                                await onRecordCallOutcome(
+                                                                                    entry.id,
+                                                                                    'callback_tomorrow',
+                                                                                );
+                                                                            } finally {
+                                                                                setResolvingCallId(null);
+                                                                            }
+                                                                        }}
                                                                         title={t(
                                                                             'agenda.outcomeCallbackTomorrowHint',
                                                                             'Yarına yeni geri arama kaydı aç ve etkileşim geçmişine kaydet',
@@ -1126,7 +1192,10 @@ const DailyPageSpread = ({
                                                                             color: 'var(--accent-warning)',
                                                                             fontSize: '0.7rem',
                                                                             fontWeight: 700,
-                                                                            cursor: 'pointer',
+                                                                            cursor:
+                                                                                resolvingCallId === entry.id
+                                                                                    ? 'not-allowed'
+                                                                                    : 'pointer',
                                                                         }}
                                                                     >
                                                                         ↻{' '}

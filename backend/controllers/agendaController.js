@@ -31,6 +31,16 @@ function addDays(dateStr, days) {
     return d.toISOString().slice(0, 10);
 }
 
+function getTodayLocalStr() {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+const CALL_OUTCOME_TAG_REGEX = /\s*\[CALL_OUTCOME:(reached|no_answer|callback_tomorrow)\]$/;
+
 /**
  * Parses secretary-friendly single-line input:
  * e.g. "14:30 @Ahmet Yılmaz bütçe görüşmesi #finans !yarın 10:00"
@@ -140,6 +150,13 @@ function buildEntryIncludes() {
  */
 function sanitizeEntryForAccess(entryInstance, access) {
     const entry = entryInstance.toJSON ? entryInstance.toJSON() : { ...entryInstance };
+    if (typeof entry.content === 'string') {
+        const outcomeMatch = entry.content.match(CALL_OUTCOME_TAG_REGEX);
+        if (outcomeMatch) {
+            entry.callOutcome = outcomeMatch[1];
+            entry.content = entry.content.replace(CALL_OUTCOME_TAG_REGEX, '');
+        }
+    }
     if (Array.isArray(entry.contactLinks)) {
         entry.contactLinks = entry.contactLinks.map((link) => {
             if (!link.card) return link;
@@ -478,6 +495,11 @@ exports.createEntry = async (req, res) => {
                 transaction: t,
             });
 
+            if (accessibleCards.length !== linkedCardIds.length) {
+                await t.rollback();
+                return res.status(403).json({ errorCode: 'AGENDA_CONTACT_NOT_ACCESSIBLE_FOR_OWNER' });
+            }
+
             for (const card of accessibleCards) {
                 const displayName = (
                     `${card.firstName || ''} ${card.lastName || ''}`.trim() ||
@@ -660,6 +682,9 @@ exports.updateEntry = async (req, res) => {
                 return res.status(400).json({ errorCode: 'INVALID_AGENDA_STATUS' });
             }
             entry.status = status;
+            if (status === 'open' && typeof entry.content === 'string') {
+                entry.content = entry.content.replace(CALL_OUTCOME_TAG_REGEX, '');
+            }
         }
         if (priority !== undefined) {
             entry.priority = Math.min(5, Math.max(1, Number(priority) || 3));
@@ -871,15 +896,33 @@ exports.recordCallOutcome = async (req, res) => {
             return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
         }
 
-        entry.status = 'done';
-        entry.updatedByUserId = actorUserId;
-        await entry.save({ transaction: t });
+        if (entry.entryType !== 'call') {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'CALL_OUTCOME_ONLY_FOR_CALL_ENTRIES' });
+        }
 
+        if (entry.status !== 'open') {
+            await t.rollback();
+            return res.status(409).json({ errorCode: 'AGENDA_CALL_ALREADY_RESOLVED' });
+        }
+
+        const cleanBaseContent = String(entry.content || '').replace(CALL_OUTCOME_TAG_REGEX, '');
         let followUpEntryId = null;
         let followUpDate = null;
 
         if (outcome === 'callback_tomorrow') {
-            followUpDate = addDays(entry.date, 1);
+            const todayStr = getTodayLocalStr();
+            const baseDateForFollowUp = entry.date > todayStr ? entry.date : todayStr;
+            followUpDate = addDays(baseDateForFollowUp, 1);
+            entry.migratedToDate = followUpDate;
+        }
+
+        entry.status = 'done';
+        entry.content = `${cleanBaseContent} [CALL_OUTCOME:${outcome}]`;
+        entry.updatedByUserId = actorUserId;
+        await entry.save({ transaction: t });
+
+        if (outcome === 'callback_tomorrow') {
             const [contactLinks, tags, existingClone] = await Promise.all([
                 AgendaEntryContact.findAll({ where: { entryId: entry.id }, transaction: t }),
                 entry.getTags({ transaction: t }),
@@ -903,7 +946,7 @@ exports.recordCallOutcome = async (req, res) => {
                         timeSlot: null,
                         endTime: null,
                         entryType: 'call',
-                        content: entry.content,
+                        content: cleanBaseContent,
                         status: 'open',
                         priority: entry.priority,
                         migratedFromEntryId: entry.id,

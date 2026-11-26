@@ -434,6 +434,9 @@
         "callOutcomeNoCardAccessSuccess": "Ajanda kaydı tamamlandı (Kartvizit yetkisi olmadığı için CRM günlüğü atlandı).",
         "callOutcomeDoneSuccess": "Görüşme sonucu ajandaya işlendi.",
         "callOutcomeError": "Görüşme sonucu kaydedilemedi.",
-        "openInDirectoryBtn": "Fihristte Kartı Aç →"
+        "openInDirectoryBtn": "Fihristte Kartı Aç →",
+        "outcomeReachedBadge": "Ulaşıldı",
+        "outcomeCallbackBadge": "Tekrar Arama Planlandı",
+        "outcomeNoAnswerBadge": "Ulaşılamadı"
     }
 }
