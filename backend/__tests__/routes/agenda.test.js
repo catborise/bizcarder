@@ -371,7 +371,10 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
                 .expect(403);
         });
 
-        test('revoking delegation immediately cuts off Substitute B access, while owner and substitute can inspect delegation handover summary (/api/agenda/delegations/:id/handover)', async () => {
+        test('revoking delegation immediately cuts off Substitute B access (including post-revocation handover content), while owner can always inspect delegation handover summary (/api/agenda/delegations/:id/handover)', async () => {
+            // While delegation is active, Substitute B can view the handover summary
+            await agentB.get(`/api/agenda/delegations/${delegationId}/handover`).expect(200);
+
             await agentA.delete(`/api/agenda/delegations/${delegationId}`).expect(200);
 
             await agentB.get('/api/agenda/day/2026-11-24').set('X-Agenda-Owner-Id', String(secA.id)).expect(403);
@@ -380,9 +383,10 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
             expect(handoverRes.body.delegation.id).toBe(delegationId);
             expect(handoverRes.body.summary).toBeDefined();
             expect(handoverRes.body.updatedEntries.some((e) => e.id === ownerPublicEntryId)).toBe(true);
+            expect(handoverRes.body.updatedEntries[0].contactLinks).toBeUndefined();
 
-            // Substitute B can also view the handover report, while unrelated User C gets 403
-            await agentB.get(`/api/agenda/delegations/${delegationId}/handover`).expect(200);
+            // After delegation is revoked, former Substitute B and unrelated User C get 403
+            await agentB.get(`/api/agenda/delegations/${delegationId}/handover`).expect(403);
             await agentC.get(`/api/agenda/delegations/${delegationId}/handover`).expect(403);
         });
     });

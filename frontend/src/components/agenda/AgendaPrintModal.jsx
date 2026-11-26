@@ -133,6 +133,15 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
 
     const handleDownloadIcs = async () => {
         if (downloadingIcs || previewError) return;
+        const timedCount = (rangeData?.entries || []).filter((e) => e.timeSlot && e.status !== 'cancelled').length;
+        if (!loadingPreview && timedCount === 0) {
+            if (onErrorRef.current) {
+                onErrorRef.current(
+                    t('agenda.icsEmptyRangeError', 'Seçili tarih aralığında takvime aktarılacak saatli randevu yok.'),
+                );
+            }
+            return;
+        }
         setDownloadingIcs(true);
         try {
             const params = new URLSearchParams({
@@ -155,9 +164,18 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
             link.click();
             link.remove();
             window.URL.revokeObjectURL(blobUrl);
-        } catch {
+        } catch (err) {
             if (onErrorRef.current) {
-                onErrorRef.current(t('agenda.icsDownloadError', 'Takvim (.ics) dosyası oluşturulamadı.'));
+                if (err?.response?.status === 404) {
+                    onErrorRef.current(
+                        t(
+                            'agenda.icsEmptyRangeError',
+                            'Seçili tarih aralığında takvime aktarılacak saatli randevu yok.',
+                        ),
+                    );
+                } else {
+                    onErrorRef.current(t('agenda.icsDownloadError', 'Takvim (.ics) dosyası oluşturulamadı.'));
+                }
             }
         } finally {
             setDownloadingIcs(false);

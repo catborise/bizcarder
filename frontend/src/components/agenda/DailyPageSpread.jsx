@@ -92,7 +92,7 @@ const DailyPageSpread = ({
     const [privateNotes, setPrivateNotes] = useState(page?.privateNotes || '');
     const [savingNotes, setSavingNotes] = useState(false);
     const [notesDirty, setNotesDirty] = useState(false);
-    const [resolvingCallId, setResolvingCallId] = useState(null);
+    const [resolvingCallMap, setResolvingCallMap] = useState({});
     const [activeCallOutcomeEntryId, setActiveCallOutcomeEntryId] = useState(null);
     const [hoveredEntryId, setHoveredEntryId] = useState(null);
 
@@ -1141,19 +1141,31 @@ const DailyPageSpread = ({
                                                                         <>
                                                                             <button
                                                                                 type="button"
-                                                                                disabled={resolvingCallId === entry.id}
+                                                                                disabled={Boolean(
+                                                                                    resolvingCallMap[entry.id],
+                                                                                )}
                                                                                 onClick={async () => {
-                                                                                    setResolvingCallId(entry.id);
+                                                                                    setResolvingCallMap((prev) => ({
+                                                                                        ...prev,
+                                                                                        [entry.id]: true,
+                                                                                    }));
                                                                                     try {
                                                                                         await onRecordCallOutcome(
                                                                                             entry.id,
                                                                                             'reached',
                                                                                         );
                                                                                         setActiveCallOutcomeEntryId(
-                                                                                            null,
+                                                                                            (prev) =>
+                                                                                                prev === entry.id
+                                                                                                    ? null
+                                                                                                    : prev,
                                                                                         );
                                                                                     } finally {
-                                                                                        setResolvingCallId(null);
+                                                                                        setResolvingCallMap((prev) => {
+                                                                                            const next = { ...prev };
+                                                                                            delete next[entry.id];
+                                                                                            return next;
+                                                                                        });
                                                                                     }
                                                                                 }}
                                                                                 title={t(
@@ -1169,10 +1181,9 @@ const DailyPageSpread = ({
                                                                                     color: 'var(--accent-success)',
                                                                                     fontSize: '0.7rem',
                                                                                     fontWeight: 700,
-                                                                                    cursor:
-                                                                                        resolvingCallId === entry.id
-                                                                                            ? 'not-allowed'
-                                                                                            : 'pointer',
+                                                                                    cursor: resolvingCallMap[entry.id]
+                                                                                        ? 'not-allowed'
+                                                                                        : 'pointer',
                                                                                 }}
                                                                             >
                                                                                 📞✓{' '}
@@ -1184,19 +1195,31 @@ const DailyPageSpread = ({
 
                                                                             <button
                                                                                 type="button"
-                                                                                disabled={resolvingCallId === entry.id}
+                                                                                disabled={Boolean(
+                                                                                    resolvingCallMap[entry.id],
+                                                                                )}
                                                                                 onClick={async () => {
-                                                                                    setResolvingCallId(entry.id);
+                                                                                    setResolvingCallMap((prev) => ({
+                                                                                        ...prev,
+                                                                                        [entry.id]: true,
+                                                                                    }));
                                                                                     try {
                                                                                         await onRecordCallOutcome(
                                                                                             entry.id,
                                                                                             'no_answer',
                                                                                         );
                                                                                         setActiveCallOutcomeEntryId(
-                                                                                            null,
+                                                                                            (prev) =>
+                                                                                                prev === entry.id
+                                                                                                    ? null
+                                                                                                    : prev,
                                                                                         );
                                                                                     } finally {
-                                                                                        setResolvingCallId(null);
+                                                                                        setResolvingCallMap((prev) => {
+                                                                                            const next = { ...prev };
+                                                                                            delete next[entry.id];
+                                                                                            return next;
+                                                                                        });
                                                                                     }
                                                                                 }}
                                                                                 title={t(
@@ -1211,10 +1234,9 @@ const DailyPageSpread = ({
                                                                                     color: 'var(--text-secondary)',
                                                                                     fontSize: '0.7rem',
                                                                                     fontWeight: 600,
-                                                                                    cursor:
-                                                                                        resolvingCallId === entry.id
-                                                                                            ? 'not-allowed'
-                                                                                            : 'pointer',
+                                                                                    cursor: resolvingCallMap[entry.id]
+                                                                                        ? 'not-allowed'
+                                                                                        : 'pointer',
                                                                                 }}
                                                                             >
                                                                                 📞✗{' '}
@@ -1226,19 +1248,31 @@ const DailyPageSpread = ({
 
                                                                             <button
                                                                                 type="button"
-                                                                                disabled={resolvingCallId === entry.id}
+                                                                                disabled={Boolean(
+                                                                                    resolvingCallMap[entry.id],
+                                                                                )}
                                                                                 onClick={async () => {
-                                                                                    setResolvingCallId(entry.id);
+                                                                                    setResolvingCallMap((prev) => ({
+                                                                                        ...prev,
+                                                                                        [entry.id]: true,
+                                                                                    }));
                                                                                     try {
                                                                                         await onRecordCallOutcome(
                                                                                             entry.id,
                                                                                             'callback_tomorrow',
                                                                                         );
                                                                                         setActiveCallOutcomeEntryId(
-                                                                                            null,
+                                                                                            (prev) =>
+                                                                                                prev === entry.id
+                                                                                                    ? null
+                                                                                                    : prev,
                                                                                         );
                                                                                     } finally {
-                                                                                        setResolvingCallId(null);
+                                                                                        setResolvingCallMap((prev) => {
+                                                                                            const next = { ...prev };
+                                                                                            delete next[entry.id];
+                                                                                            return next;
+                                                                                        });
                                                                                     }
                                                                                 }}
                                                                                 title={t(
@@ -1254,10 +1288,9 @@ const DailyPageSpread = ({
                                                                                     color: 'var(--accent-warning)',
                                                                                     fontSize: '0.7rem',
                                                                                     fontWeight: 700,
-                                                                                    cursor:
-                                                                                        resolvingCallId === entry.id
-                                                                                            ? 'not-allowed'
-                                                                                            : 'pointer',
+                                                                                    cursor: resolvingCallMap[entry.id]
+                                                                                        ? 'not-allowed'
+                                                                                        : 'pointer',
                                                                                 }}
                                                                             >
                                                                                 ↻{' '}

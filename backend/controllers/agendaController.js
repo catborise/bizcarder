@@ -1858,21 +1858,84 @@ exports.exportAgendaPdf = async (req, res) => {
 };
 
 function escapeIcsText(val) {
-    return String(val || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/;/g, '\\;')
-        .replace(/,/g, '\\,')
-        .replace(/\r?\n/g, '\\n');
+    return (
+        String(val || '')
+            .replace(/\\/g, '\\\\')
+            .replace(/;/g, '\\;')
+            .replace(/,/g, '\\,')
+            .replace(/\r\n|\r|\n/g, '\\n')
+            // eslint-disable-next-line no-control-regex
+            .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    );
 }
 
-function addMinutesToTimeSlot(timeStr, addMins) {
+function foldIcsLine(line) {
+    const str = String(line || '');
+    if (Buffer.byteLength(str, 'utf8') <= 75) return str;
+    const chunks = [];
+    let current = '';
+    let currentBytes = 0;
+    let maxBytes = 75;
+    for (const ch of str) {
+        const chBytes = Buffer.byteLength(ch, 'utf8');
+        if (currentBytes + chBytes > maxBytes) {
+            chunks.push(current);
+            current = ` ${ch}`;
+            currentBytes = 1 + chBytes;
+            maxBytes = 75;
+        } else {
+            current += ch;
+            currentBytes += chBytes;
+        }
+    }
+    if (current) chunks.push(current);
+    return chunks.join('\r\n');
+}
+
+function getTimeZoneOffsetMs(utcDate, timeZone) {
+    try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hourCycle: 'h23',
+        }).formatToParts(utcDate);
+        const map = {};
+        for (const p of parts) {
+            if (p.type !== 'literal') map[p.type] = Number(p.value);
+        }
+        const asUtcMs = Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second);
+        return asUtcMs - utcDate.getTime();
+    } catch {
+        // Fallback to Europe/Istanbul (+03:00)
+        return 3 * 60 * 60 * 1000;
+    }
+}
+
+function localDateTimeToUtcDate(dateStr, timeStr, addMinutes = 0, timeZone = 'Europe/Istanbul') {
+    const [yr, mo, dy] = String(dateStr || '2026-01-01')
+        .split('-')
+        .map(Number);
     const [hh, mm] = String(timeStr || '09:00')
         .split(':')
         .map(Number);
-    const total = Math.min(23 * 60 + 59, (hh || 0) * 60 + (mm || 0) + addMins);
-    const nextH = String(Math.floor(total / 60)).padStart(2, '0');
-    const nextM = String(total % 60).padStart(2, '0');
-    return `${nextH}:${nextM}`;
+    const wallClockAsUtcMs = Date.UTC(yr, (mo || 1) - 1, dy || 1, hh || 0, mm || 0, 0) + addMinutes * 60 * 1000;
+    const guessDate = new Date(wallClockAsUtcMs);
+    const offset1 = getTimeZoneOffsetMs(guessDate, timeZone);
+    const adjusted = new Date(wallClockAsUtcMs - offset1);
+    const offset2 = getTimeZoneOffsetMs(adjusted, timeZone);
+    return new Date(wallClockAsUtcMs - offset2);
+}
+
+function formatUtcDateForIcs(dateObj) {
+    return dateObj
+        .toISOString()
+        .replace(/[-:]/g, '')
+        .replace(/\.\d{3}Z$/, 'Z');
 }
 
 exports.exportAgendaIcs = async (req, res) => {
@@ -1938,17 +2001,18 @@ exports.exportAgendaIcs = async (req, res) => {
         }
 
         const entries = rawEntries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess));
-        const dtStamp = new Date()
-            .toISOString()
-            .replace(/[-:]/g, '')
-            .replace(/\.\d{3}Z$/, 'Z');
+        if (entries.length === 0) {
+            return res.status(404).json({ errorCode: 'AGENDA_ICS_EMPTY' });
+        }
+
+        const agendaTimeZone = process.env.AGENDA_TIMEZONE || process.env.TZ || 'Europe/Istanbul';
+        const dtStamp = formatUtcDateForIcs(new Date());
 
         const lines = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
             'PRODID:-//Bizcarder CRM//Executive Assistant Agenda//TR',
             'CALSCALE:GREGORIAN',
-            'METHOD:PUBLISH',
         ];
 
         for (const entry of entries) {
@@ -1966,14 +2030,18 @@ exports.exportAgendaIcs = async (req, res) => {
             lines.push(`DTSTAMP:${dtStamp}`);
 
             if (entry.timeSlot) {
-                const startHm = entry.timeSlot.replace(':', '');
-                const effectiveEnd =
-                    entry.endTime && entry.endTime > entry.timeSlot
-                        ? entry.endTime
-                        : addMinutesToTimeSlot(entry.timeSlot, 30);
-                const endHm = effectiveEnd.replace(':', '');
-                lines.push(`DTSTART:${ymd}T${startHm}00`);
-                lines.push(`DTEND:${ymd}T${endHm}00`);
+                const startUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 0, agendaTimeZone);
+                let endUtc;
+                if (entry.endTime && entry.endTime > entry.timeSlot) {
+                    endUtc = localDateTimeToUtcDate(entry.date, entry.endTime, 0, agendaTimeZone);
+                } else {
+                    endUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 30, agendaTimeZone);
+                }
+                if (endUtc.getTime() <= startUtc.getTime()) {
+                    endUtc = new Date(startUtc.getTime() + 30 * 60 * 1000);
+                }
+                lines.push(`DTSTART:${formatUtcDateForIcs(startUtc)}`);
+                lines.push(`DTEND:${formatUtcDateForIcs(endUtc)}`);
             } else {
                 const nextDayYmd = addDays(entry.date, 1).replace(/-/g, '');
                 lines.push(`DTSTART;VALUE=DATE:${ymd}`);
@@ -1987,7 +2055,8 @@ exports.exportAgendaIcs = async (req, res) => {
         }
 
         lines.push('END:VCALENDAR');
-        const icsContent = `${lines.join('\r\n')}\r\n`;
+        const foldedLines = lines.map(foldIcsLine);
+        const icsContent = `${foldedLines.join('\r\n')}\r\n`;
 
         res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="ajanda_${filenameSuffix}.ics"`);

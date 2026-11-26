@@ -460,6 +460,12 @@
         "toggleSummaryStripHint": "Show / hide morning summary pills",
         "daySummaryBadge": "Day Summary",
         "callOutcomeTriggerBtn": "Log Outcome",
-        "closeOutcomeMenuAria": "Close"
+        "closeOutcomeMenuAria": "Close",
+        "statusOpen": "Open",
+        "statusDone": "Completed",
+        "statusMigrated": "Rolled Over",
+        "statusCancelled": "Cancelled",
+        "handoverTruncatedNotice": "Note: Showing the first entries because the total count exceeds the display limit.",
+        "icsEmptyRangeError": "No timed appointments found in the selected date range to export."
     }
 }

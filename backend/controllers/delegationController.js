@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, AgendaDelegation, AgendaEntry, AgendaPage, AgendaEntryContact, Tag, User } = require('../models');
+const { sequelize, AgendaDelegation, AgendaEntry, AgendaPage, Tag, User } = require('../models');
 const { logAction } = require('../utils/logger');
 
 const MAX_DELEGATION_DAYS = 365;
@@ -224,26 +224,48 @@ exports.getDelegationHandover = async (req, res) => {
         const actorId = Number(req.user.id);
         const isPrincipal = Number(delegation.principalUserId) === actorId;
         const isDelegate = Number(delegation.delegateUserId) === actorId;
-        const isAdmin = req.user.role === 'admin';
+        const now = new Date();
+        const isCurrentlyActive =
+            Boolean(delegation.isActive) && new Date(delegation.startsAt) <= now && now <= new Date(delegation.endsAt);
 
-        if (!isPrincipal && !isDelegate && !isAdmin) {
+        // Only the agenda owner (principal) or an actively serving substitute can read live entry content
+        if (!isPrincipal && !(isDelegate && isCurrentlyActive)) {
             return res.status(403).json({ errorCode: 'AGENDA_OWNER_ONLY' });
         }
 
         const ownerId = Number(delegation.principalUserId);
         const delegateId = Number(delegation.delegateUserId);
-        const windowStart = new Date(new Date(delegation.startsAt).getTime() - 60 * 1000);
-        const windowEnd = new Date(new Date(delegation.endsAt).getTime() + 60 * 1000);
-        const privacyFilter = isPrincipal || isAdmin ? {} : { isPrivate: false };
+        const windowStart = new Date(delegation.startsAt);
+        const plannedEndMs = new Date(delegation.endsAt).getTime();
+        const updatedMs = delegation.updatedAt ? new Date(delegation.updatedAt).getTime() : plannedEndMs;
+        const effectiveEndMs =
+            !delegation.isActive && updatedMs >= windowStart.getTime()
+                ? Math.min(plannedEndMs, updatedMs)
+                : plannedEndMs;
+        const windowEnd = new Date(effectiveEndMs);
+        // Strict privacy rule: only the agenda principal can ever view isPrivate entries
+        const privacyFilter = isPrincipal ? {} : { isPrivate: false };
+
+        const entryAttributes = [
+            'id',
+            'ownerId',
+            'date',
+            'timeSlot',
+            'endTime',
+            'entryType',
+            'content',
+            'status',
+            'isPrivate',
+            'migratedToDate',
+            'createdByUserId',
+            'updatedByUserId',
+            'createdAt',
+            'updatedAt',
+        ];
 
         const entryIncludes = [
             { model: User, as: 'createdBy', attributes: ['id', 'username', 'displayName'] },
             { model: User, as: 'updatedBy', attributes: ['id', 'username', 'displayName'] },
-            {
-                model: AgendaEntryContact,
-                as: 'contactLinks',
-                attributes: ['id', 'cardId', 'displayNameSnapshot'],
-            },
             {
                 model: Tag,
                 as: 'tags',
@@ -252,51 +274,67 @@ exports.getDelegationHandover = async (req, res) => {
             },
         ];
 
-        const [createdEntries, updatedEntries, updatedPages] = await Promise.all([
-            AgendaEntry.findAll({
-                where: {
-                    ownerId,
-                    createdByUserId: delegateId,
-                    deletedAt: null,
-                    createdAt: { [Op.between]: [windowStart, windowEnd] },
-                    ...privacyFilter,
-                },
-                include: entryIncludes,
-                order: [
-                    ['date', 'ASC'],
-                    ['timeSlot', 'ASC'],
-                    ['id', 'ASC'],
-                ],
-                limit: 100,
-            }),
-            AgendaEntry.findAll({
-                where: {
-                    ownerId,
-                    updatedByUserId: delegateId,
-                    createdByUserId: { [Op.ne]: delegateId },
-                    deletedAt: null,
-                    updatedAt: { [Op.between]: [windowStart, windowEnd] },
-                    ...privacyFilter,
-                },
-                include: entryIncludes,
-                order: [
-                    ['date', 'ASC'],
-                    ['timeSlot', 'ASC'],
-                    ['id', 'ASC'],
-                ],
-                limit: 100,
-            }),
-            AgendaPage.findAll({
-                attributes: ['id', 'date', 'freeformNotes', 'updatedAt'],
-                where: {
-                    ownerId,
-                    updatedByUserId: delegateId,
-                    updatedAt: { [Op.between]: [windowStart, windowEnd] },
-                },
-                order: [['date', 'ASC']],
-                limit: 60,
-            }),
-        ]);
+        const createdWhere = {
+            ownerId,
+            createdByUserId: delegateId,
+            deletedAt: null,
+            createdAt: { [Op.between]: [windowStart, windowEnd] },
+            ...privacyFilter,
+        };
+
+        const updatedWhere = {
+            ownerId,
+            updatedByUserId: delegateId,
+            deletedAt: null,
+            updatedAt: { [Op.between]: [windowStart, windowEnd] },
+            [Op.or]: [
+                { createdByUserId: { [Op.ne]: delegateId } },
+                { createdByUserId: null },
+                { createdAt: { [Op.lt]: windowStart } },
+            ],
+            ...privacyFilter,
+        };
+
+        const pagesWhere = {
+            ownerId,
+            updatedByUserId: delegateId,
+            updatedAt: { [Op.between]: [windowStart, windowEnd] },
+        };
+
+        const [createdCount, updatedCount, updatedPagesCount, createdEntries, updatedEntries, updatedPages] =
+            await Promise.all([
+                AgendaEntry.count({ where: createdWhere }),
+                AgendaEntry.count({ where: updatedWhere }),
+                AgendaPage.count({ where: pagesWhere }),
+                AgendaEntry.findAll({
+                    attributes: entryAttributes,
+                    where: createdWhere,
+                    include: entryIncludes,
+                    order: [
+                        ['date', 'ASC'],
+                        ['timeSlot', 'ASC'],
+                        ['id', 'ASC'],
+                    ],
+                    limit: 100,
+                }),
+                AgendaEntry.findAll({
+                    attributes: entryAttributes,
+                    where: updatedWhere,
+                    include: entryIncludes,
+                    order: [
+                        ['date', 'ASC'],
+                        ['timeSlot', 'ASC'],
+                        ['id', 'ASC'],
+                    ],
+                    limit: 100,
+                }),
+                AgendaPage.findAll({
+                    attributes: ['id', 'date', 'freeformNotes', 'updatedAt'],
+                    where: pagesWhere,
+                    order: [['date', 'ASC']],
+                    limit: 60,
+                }),
+            ]);
 
         const cleanEntry = (e) => {
             const plain = e.toJSON ? e.toJSON() : { ...e };
@@ -309,9 +347,13 @@ exports.getDelegationHandover = async (req, res) => {
         return res.json({
             delegation,
             summary: {
-                createdCount: createdEntries.length,
-                updatedCount: updatedEntries.length,
-                updatedPagesCount: updatedPages.length,
+                createdCount,
+                updatedCount,
+                updatedPagesCount,
+                isTruncated:
+                    createdCount > createdEntries.length ||
+                    updatedCount > updatedEntries.length ||
+                    updatedPagesCount > updatedPages.length,
             },
             createdEntries: createdEntries.map(cleanEntry),
             updatedEntries: updatedEntries.map(cleanEntry),

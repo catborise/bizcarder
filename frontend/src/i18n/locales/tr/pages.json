@@ -460,6 +460,12 @@
         "toggleSummaryStripHint": "Sabah özet haplarını göster / gizle",
         "daySummaryBadge": "Gün Özeti",
         "callOutcomeTriggerBtn": "Sonuç İşle",
-        "closeOutcomeMenuAria": "Kapat"
+        "closeOutcomeMenuAria": "Kapat",
+        "statusOpen": "Açık",
+        "statusDone": "Tamamlandı",
+        "statusMigrated": "Devredildi",
+        "statusCancelled": "İptal",
+        "handoverTruncatedNotice": "Not: Toplam kayıt sayısı yüksek olduğu için listede ilk kayıtlar gösterilmektedir.",
+        "icsEmptyRangeError": "Seçili tarih aralığında takvime aktarılacak saatli randevu yok."
     }
 }

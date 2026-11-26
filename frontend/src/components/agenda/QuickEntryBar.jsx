@@ -497,7 +497,20 @@ const QuickEntryBar = ({
 
                 <button
                     type="button"
-                    onClick={() => setShowQuickTools((prev) => !prev)}
+                    onClick={() =>
+                        setShowQuickTools((prev) => {
+                            const next = !prev;
+                            if (!next) {
+                                setShowContactPicker(false);
+                                setContactPickerSearch('');
+                                if (mentionQuery === null) {
+                                    contactSearchSeqRef.current += 1;
+                                    setServerContacts([]);
+                                }
+                            }
+                            return next;
+                        })
+                    }
                     aria-expanded={showQuickTools}
                     aria-label={t('agenda.toggleQuickToolsAria', 'Hızlı Seçiciler')}
                     title={t(

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../shared/Modal';
 import api from '../../api/axios';
@@ -35,12 +35,17 @@ const DelegationModal = ({
     const [submitting, setSubmitting] = useState(false);
     const [handoverReport, setHandoverReport] = useState(null);
     const [loadingHandoverId, setLoadingHandoverId] = useState(null);
+    const handoverRequestSeqRef = useRef(0);
 
     useEffect(() => {
+        handoverRequestSeqRef.current += 1;
         if (isOpen) {
             setStartsAt(toLocalDatetimeInput(new Date()));
             setEndsAt(toLocalDatetimeInput(new Date(Date.now() + 24 * 60 * 60 * 1000)));
             setNote('');
+            setHandoverReport(null);
+            setLoadingHandoverId(null);
+        } else {
             setHandoverReport(null);
             setLoadingHandoverId(null);
         }
@@ -48,16 +53,28 @@ const DelegationModal = ({
 
     if (!isOpen) return null;
 
+    const formatEntryStatusLabel = (status) => {
+        if (status === 'done') return t('agenda.statusDone', 'Tamamlandı');
+        if (status === 'migrated') return t('agenda.statusMigrated', 'Devredildi');
+        if (status === 'cancelled') return t('agenda.statusCancelled', 'İptal');
+        return t('agenda.statusOpen', 'Açık');
+    };
+
     const handleLoadHandover = async (delegationId) => {
         if (loadingHandoverId === delegationId) return;
+        const seq = ++handoverRequestSeqRef.current;
         setLoadingHandoverId(delegationId);
         try {
             const res = await api.get(`/api/agenda/delegations/${delegationId}/handover`);
+            if (seq !== handoverRequestSeqRef.current) return;
             setHandoverReport(res.data);
         } catch {
+            if (seq !== handoverRequestSeqRef.current) return;
             setHandoverReport(null);
         } finally {
-            setLoadingHandoverId(null);
+            if (seq === handoverRequestSeqRef.current) {
+                setLoadingHandoverId(null);
+            }
         }
     };
 
@@ -441,7 +458,11 @@ const DelegationModal = ({
                             </strong>
                             <button
                                 type="button"
-                                onClick={() => setHandoverReport(null)}
+                                onClick={() => {
+                                    handoverRequestSeqRef.current += 1;
+                                    setLoadingHandoverId(null);
+                                    setHandoverReport(null);
+                                }}
                                 style={{
                                     border: 'none',
                                     background: 'transparent',
@@ -576,7 +597,8 @@ const DelegationModal = ({
                                     >
                                         <span>
                                             <strong style={{ color: 'var(--accent-primary)' }}>
-                                                [{t('agenda.handoverUpdatedBadge', 'Durum')}: {item.status}]
+                                                [{t('agenda.handoverUpdatedBadge', 'Durum')}:{' '}
+                                                {formatEntryStatusLabel(item.status)}]
                                             </strong>{' '}
                                             <strong>{item.date}</strong> — {item.content}
                                         </span>
@@ -631,6 +653,20 @@ const DelegationModal = ({
                                         </span>
                                     </button>
                                 ))}
+                                {handoverReport.summary?.isTruncated && (
+                                    <div
+                                        style={{
+                                            fontSize: '0.74rem',
+                                            color: 'var(--text-tertiary)',
+                                            paddingTop: '4px',
+                                        }}
+                                    >
+                                        {t(
+                                            'agenda.handoverTruncatedNotice',
+                                            'Not: Toplam kayıt sayısı yüksek olduğu için listede ilk kayıtlar gösterilmektedir.',
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
