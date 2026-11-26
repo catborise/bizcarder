@@ -336,7 +336,7 @@ describe('AgendaWorkspace Component', () => {
                                 ownerId: 1,
                                 createdByUserId: 1,
                                 date: '2026-11-26',
-                                timeSlot: '15:00',
+                                timeSlot: '23:59',
                                 entryType: 'schedule',
                                 content: 'Valilik protokol ziyareti',
                                 status: 'open',

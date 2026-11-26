@@ -52,6 +52,7 @@ const AgendaWorkspace = () => {
     const mobileSearchInputRef = useRef(null);
     const undoTimerRef = useRef(null);
     const dayRequestSeqRef = useRef(0);
+    const searchRequestSeqRef = useRef(0);
 
     const [selectedDate, setSelectedDate] = useState(getTodayLocal);
     const [activeOwnerId, setActiveOwnerId] = useState(null); // null => own agenda (user.id)
@@ -83,6 +84,8 @@ const AgendaWorkspace = () => {
     const [searchPagesResults, setSearchPagesResults] = useState([]);
     const [searchStatusFilter, setSearchStatusFilter] = useState('');
     const [searchDateRange, setSearchDateRange] = useState('all');
+    const [notepadFocusRequest, setNotepadFocusRequest] = useState(null);
+    const [nowHhMm, setNowHhMm] = useState(() => new Date().toTimeString().slice(0, 5));
 
     // 8-second soft-delete Undo banner state
     const [undoDeleteState, setUndoDeleteState] = useState(null);
@@ -124,53 +127,65 @@ const AgendaWorkspace = () => {
             undoTimerRef.current = null;
         }
         setUndoDeleteState(null);
+        searchRequestSeqRef.current += 1;
+        setSearchResults(null);
+        setSearchPagesResults([]);
     }, [effectiveOwnerId]);
 
     useEffect(() => {
+        const intervalId = setInterval(() => {
+            setNowHhMm(new Date().toTimeString().slice(0, 5));
+        }, 30000);
         return () => {
+            clearInterval(intervalId);
             if (undoTimerRef.current) {
                 clearTimeout(undoTimerRef.current);
             }
         };
     }, []);
 
-    const fetchDailyPage = useCallback(async () => {
-        const seq = ++dayRequestSeqRef.current;
-        const requestedDate = selectedDate;
-        const requestedOwnerId = effectiveOwnerId;
-        setIsDayLoading(true);
-        try {
-            const res = await api.get(`/api/agenda/day/${requestedDate}`, {
-                headers: buildHeadersForOwner(requestedOwnerId),
-            });
-            if (
-                seq === dayRequestSeqRef.current &&
-                requestedDate === selectedDateRef.current &&
-                Number(requestedOwnerId) === Number(effectiveOwnerIdRef.current)
-            ) {
-                setDayData({
-                    ...res.data,
-                    requestedDate,
-                    requestedOwnerId,
+    const fetchDailyPage = useCallback(
+        async (overrideDate, overrideOwnerId) => {
+            const seq = ++dayRequestSeqRef.current;
+            const requestedDate =
+                typeof overrideDate === 'string' ? overrideDate : selectedDateRef.current || selectedDate;
+            const requestedOwnerId =
+                overrideOwnerId !== undefined ? overrideOwnerId : effectiveOwnerIdRef.current || effectiveOwnerId;
+            setIsDayLoading(true);
+            try {
+                const res = await api.get(`/api/agenda/day/${requestedDate}`, {
+                    headers: buildHeadersForOwner(requestedOwnerId),
                 });
-            }
-        } catch (err) {
-            if (seq === dayRequestSeqRef.current) {
-                console.error('Agenda day fetch error:', err);
-                if (err.response?.status === 403 && activeOwnerId !== null) {
-                    setActiveOwnerId(null);
+                if (
+                    seq === dayRequestSeqRef.current &&
+                    requestedDate === selectedDateRef.current &&
+                    Number(requestedOwnerId) === Number(effectiveOwnerIdRef.current)
+                ) {
+                    setDayData({
+                        ...res.data,
+                        requestedDate,
+                        requestedOwnerId,
+                    });
                 }
-                showNotificationRef.current(
-                    tRef.current('agenda.loadDayError', 'Ajanda sayfası yüklenemedi.'),
-                    'error',
-                );
+            } catch (err) {
+                if (seq === dayRequestSeqRef.current) {
+                    console.error('Agenda day fetch error:', err);
+                    if (err.response?.status === 403 && activeOwnerId !== null) {
+                        setActiveOwnerId(null);
+                    }
+                    showNotificationRef.current(
+                        tRef.current('agenda.loadDayError', 'Ajanda sayfası yüklenemedi.'),
+                        'error',
+                    );
+                }
+            } finally {
+                if (seq === dayRequestSeqRef.current) {
+                    setIsDayLoading(false);
+                }
             }
-        } finally {
-            if (seq === dayRequestSeqRef.current) {
-                setIsDayLoading(false);
-            }
-        }
-    }, [selectedDate, effectiveOwnerId, activeOwnerId, buildHeadersForOwner]);
+        },
+        [selectedDate, effectiveOwnerId, activeOwnerId, buildHeadersForOwner],
+    );
 
     const yearRequestSeqRef = useRef(0);
 
@@ -255,6 +270,7 @@ const AgendaWorkspace = () => {
             }
             if (e.key === 'Escape' && searchResults !== null) {
                 e.preventDefault();
+                searchRequestSeqRef.current += 1;
                 setSearchResults(null);
                 setSearchPagesResults([]);
                 return;
@@ -349,26 +365,28 @@ const AgendaWorkspace = () => {
             await api.delete(`/api/agenda/entries/${entryId}`, {
                 headers: buildHeadersForOwner(targetOwnerId),
             });
-            if (undoTimerRef.current) {
-                clearTimeout(undoTimerRef.current);
+            if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
+                if (undoTimerRef.current) {
+                    clearTimeout(undoTimerRef.current);
+                }
+                setUndoDeleteState({
+                    id: entryId,
+                    content: deletedEntry?.content || '',
+                    timeSlot: deletedEntry?.timeSlot || null,
+                    date: targetDate,
+                    ownerId: targetOwnerId,
+                });
+                undoTimerRef.current = setTimeout(() => {
+                    setUndoDeleteState(null);
+                    undoTimerRef.current = null;
+                }, 8000);
             }
-            setUndoDeleteState({
-                id: entryId,
-                content: deletedEntry?.content || '',
-                timeSlot: deletedEntry?.timeSlot || null,
-                date: targetDate,
-                ownerId: targetOwnerId,
-            });
-            undoTimerRef.current = setTimeout(() => {
-                setUndoDeleteState(null);
-                undoTimerRef.current = null;
-            }, 8000);
 
             if (
                 targetDate === selectedDateRef.current &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
-                await Promise.all([fetchDailyPage(), fetchYearOverview()]);
+                await Promise.all([fetchDailyPage(targetDate, targetOwnerId), fetchYearOverview()]);
             } else {
                 fetchYearOverview();
             }
@@ -398,7 +416,7 @@ const AgendaWorkspace = () => {
                 targetDate === selectedDateRef.current &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
-                await Promise.all([fetchDailyPage(), fetchYearOverview()]);
+                await Promise.all([fetchDailyPage(targetDate, targetOwnerId), fetchYearOverview()]);
             } else {
                 fetchYearOverview();
             }
@@ -487,10 +505,13 @@ const AgendaWorkspace = () => {
 
     const executeSearch = async (queryText, statusVal = searchStatusFilter, rangeVal = searchDateRange) => {
         if (!queryText.trim()) {
+            searchRequestSeqRef.current += 1;
             setSearchResults(null);
             setSearchPagesResults([]);
             return;
         }
+        const seq = ++searchRequestSeqRef.current;
+        const requestedOwnerId = effectiveOwnerId;
         try {
             const params = new URLSearchParams();
             params.set('q', queryText.trim());
@@ -507,12 +528,20 @@ const AgendaWorkspace = () => {
                 params.set('toDate', `${selectedDate.slice(0, 4)}-12-31`);
             }
             const res = await api.get(`/api/agenda/search?${params.toString()}`, {
-                headers: buildHeadersForOwner(effectiveOwnerId),
+                headers: buildHeadersForOwner(requestedOwnerId),
             });
+            if (
+                seq !== searchRequestSeqRef.current ||
+                Number(requestedOwnerId) !== Number(effectiveOwnerIdRef.current)
+            ) {
+                return;
+            }
             setSearchResults(res.data.entries || []);
             setSearchPagesResults(res.data.pages || []);
         } catch {
-            showNotification(t('agenda.searchError', 'Arama yapılamadı.'), 'error');
+            if (seq === searchRequestSeqRef.current) {
+                showNotification(t('agenda.searchError', 'Arama yapılamadı.'), 'error');
+            }
         }
     };
 
@@ -627,9 +656,7 @@ const AgendaWorkspace = () => {
     const openTimedAppointments = activeEntries
         .filter((e) => e.status === 'open' && (e.entryType === 'schedule' || Boolean(e.timeSlot)))
         .sort((a, b) => String(a.timeSlot || '99:99').localeCompare(String(b.timeSlot || '99:99')));
-    const nowHhMm = new Date().toTimeString().slice(0, 5);
-    const nextAppointment =
-        openTimedAppointments.find((e) => !e.timeSlot || e.timeSlot >= nowHhMm) || openTimedAppointments[0] || null;
+    const nextAppointment = openTimedAppointments.find((e) => !e.timeSlot || e.timeSlot >= nowHhMm) || null;
     const openCallEntries = activeEntries.filter((e) => e.status === 'open' && e.entryType === 'call');
     const openTaskEntries = activeEntries.filter(
         (e) => e.status === 'open' && (e.entryType === 'task' || e.entryType === 'follow_up'),
@@ -882,6 +909,7 @@ const AgendaWorkspace = () => {
                                 onChange={(e) => {
                                     setSearchQuery(e.target.value);
                                     if (!e.target.value.trim()) {
+                                        searchRequestSeqRef.current += 1;
                                         setSearchResults(null);
                                         setSearchPagesResults([]);
                                     }
@@ -1010,6 +1038,7 @@ const AgendaWorkspace = () => {
                             onChange={(e) => {
                                 setSearchQuery(e.target.value);
                                 if (!e.target.value.trim()) {
+                                    searchRequestSeqRef.current += 1;
                                     setSearchResults(null);
                                     setSearchPagesResults([]);
                                 }
@@ -1125,6 +1154,7 @@ const AgendaWorkspace = () => {
                             <button
                                 type="button"
                                 onClick={() => {
+                                    searchRequestSeqRef.current += 1;
                                     setSearchResults(null);
                                     setSearchPagesResults([]);
                                 }}
@@ -1160,7 +1190,9 @@ const AgendaWorkspace = () => {
                                     key={`entry-${item.id}`}
                                     type="button"
                                     onClick={() => {
+                                        searchRequestSeqRef.current += 1;
                                         setSelectedDate(item.date);
+                                        setNotepadFocusRequest({ seq: Date.now(), pageTab: 'left' });
                                         setSearchResults(null);
                                         setSearchPagesResults([]);
                                     }}
@@ -1201,7 +1233,12 @@ const AgendaWorkspace = () => {
                                     key={`page-${pageItem.id || pageItem.date}`}
                                     type="button"
                                     onClick={() => {
+                                        searchRequestSeqRef.current += 1;
                                         setSelectedDate(pageItem.date);
+                                        setNotepadFocusRequest({
+                                            seq: Date.now(),
+                                            tab: pageItem.isPrivateMatch ? 'private' : 'shared',
+                                        });
                                         setSearchResults(null);
                                         setSearchPagesResults([]);
                                     }}
@@ -1364,8 +1401,9 @@ const AgendaWorkspace = () => {
                     {/* Card 1: Next Appointment */}
                     <div
                         style={{
-                            flex: isMobile ? '0 0 auto' : '1 1 220px',
+                            flex: isMobile ? '0 0 240px' : '1 1 220px',
                             minWidth: isMobile ? '220px' : '0',
+                            maxWidth: isMobile ? '240px' : undefined,
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
@@ -1415,8 +1453,9 @@ const AgendaWorkspace = () => {
                     {/* Card 2: Pending Phone / Callbacks */}
                     <div
                         style={{
-                            flex: isMobile ? '0 0 auto' : '1 1 200px',
+                            flex: isMobile ? '0 0 220px' : '1 1 200px',
                             minWidth: isMobile ? '200px' : '0',
+                            maxWidth: isMobile ? '220px' : undefined,
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
@@ -1464,8 +1503,9 @@ const AgendaWorkspace = () => {
                     {/* Card 3: Open Tasks & Follow-ups */}
                     <div
                         style={{
-                            flex: isMobile ? '0 0 auto' : '1 1 200px',
+                            flex: isMobile ? '0 0 220px' : '1 1 200px',
                             minWidth: isMobile ? '200px' : '0',
+                            maxWidth: isMobile ? '220px' : undefined,
                             display: 'flex',
                             alignItems: 'center',
                             gap: '8px',
@@ -1736,6 +1776,7 @@ const AgendaWorkspace = () => {
                 entries={activeEntries}
                 isLoading={isDayLoading}
                 isMobile={isMobile}
+                notepadFocusRequest={notepadFocusRequest}
                 versionConflict={versionConflict}
                 onResolveVersionConflict={() => {
                     setVersionConflict(null);

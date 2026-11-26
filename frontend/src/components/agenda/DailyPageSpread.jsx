@@ -66,6 +66,7 @@ const DailyPageSpread = ({
     access,
     isLoading = false,
     isMobile = false,
+    notepadFocusRequest = null,
     versionConflict = null,
     onResolveVersionConflict,
     onUpdateEntry,
@@ -121,6 +122,16 @@ const DailyPageSpread = ({
             setRightTab('shared');
         }
     }, [isOwner, rightTab]);
+
+    useEffect(() => {
+        if (!notepadFocusRequest) return;
+        if (notepadFocusRequest.pageTab === 'left') {
+            setMobilePageTab('left');
+            return;
+        }
+        setMobilePageTab('right');
+        setRightTab(notepadFocusRequest.tab === 'private' && isOwner ? 'private' : 'shared');
+    }, [notepadFocusRequest, isOwner]);
 
     // When page data arrives or date/owner changes, restore either unsaved draft for this context or server page
     useEffect(() => {

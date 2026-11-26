@@ -1041,7 +1041,7 @@ exports.searchAgenda = async (req, res) => {
 
         const shouldSearchPageNotes = Boolean(escaped) && !hasCardFilter && !hasValidStatusFilter;
 
-        const [entries, matchedPages] = await Promise.all([
+        const [entries, freeformMatchedPages, privateMatchedPages] = await Promise.all([
             AgendaEntry.findAll({
                 where: whereClause,
                 include,
@@ -1054,14 +1054,23 @@ exports.searchAgenda = async (req, res) => {
             }),
             shouldSearchPageNotes
                 ? AgendaPage.findAll({
-                      attributes: ['id', 'date', 'freeformNotes', ...(isOwner ? ['privateNotes'] : [])],
+                      attributes: ['id', 'date', 'freeformNotes'],
                       where: {
                           ownerId,
                           ...(dateFilter ? { date: dateFilter } : {}),
-                          [Op.or]: [
-                              { freeformNotes: { [Op.iLike]: `%${escaped}%` } },
-                              ...(isOwner ? [{ privateNotes: { [Op.iLike]: `%${escaped}%` } }] : []),
-                          ],
+                          freeformNotes: { [Op.iLike]: `%${escaped}%` },
+                      },
+                      order: [['date', 'DESC']],
+                      limit: 50,
+                  })
+                : Promise.resolve([]),
+            shouldSearchPageNotes && isOwner
+                ? AgendaPage.findAll({
+                      attributes: ['id', 'date', 'privateNotes'],
+                      where: {
+                          ownerId,
+                          ...(dateFilter ? { date: dateFilter } : {}),
+                          privateNotes: { [Op.iLike]: `%${escaped}%` },
                       },
                       order: [['date', 'DESC']],
                       limit: 50,
@@ -1069,30 +1078,66 @@ exports.searchAgenda = async (req, res) => {
                 : Promise.resolve([]),
         ]);
 
-        const lowerQ = rawQuery.toLowerCase();
+        const foldText = (val) =>
+            String(val || '')
+                .toLocaleLowerCase('tr-TR')
+                .normalize('NFKD')
+                .replace(/\u0307/g, '');
+        const foldedQ = foldText(rawQuery);
         const buildSnippet = (text) => {
             const str = String(text || '').trim();
             if (!str) return '';
-            const idx = str.toLowerCase().indexOf(lowerQ);
+            const foldedStr = foldText(str);
+            let idx = foldedStr.indexOf(foldedQ);
+            if (idx === -1) {
+                idx = str.toLowerCase().indexOf(rawQuery.toLowerCase());
+            }
             if (idx === -1) return str.slice(0, 140);
             const start = Math.max(0, idx - 45);
             const end = Math.min(str.length, idx + rawQuery.length + 75);
             return `${start > 0 ? '…' : ''}${str.slice(start, end).replace(/\s+/g, ' ')}${end < str.length ? '…' : ''}`;
         };
 
-        const pages = matchedPages.map((p) => {
-            const freeformMatched = Boolean(p.freeformNotes && p.freeformNotes.toLowerCase().includes(lowerQ));
-            const privateMatched = Boolean(isOwner && p.privateNotes && p.privateNotes.toLowerCase().includes(lowerQ));
-            return {
+        const pagesByDate = new Map();
+        for (const p of freeformMatchedPages) {
+            pagesByDate.set(p.date, {
                 id: p.id,
                 date: p.date,
-                matchedIn: freeformMatched && privateMatched ? 'both' : privateMatched ? 'private' : 'freeform',
-                isPrivateMatch: privateMatched && !freeformMatched,
-                hasPrivateMatch: privateMatched,
-                snippet: freeformMatched ? buildSnippet(p.freeformNotes) : buildSnippet(p.privateNotes),
-                ...(freeformMatched && privateMatched ? { privateSnippet: buildSnippet(p.privateNotes) } : {}),
-            };
-        });
+                freeformMatched: true,
+                privateMatched: false,
+                freeformNotes: p.freeformNotes,
+                privateNotes: '',
+            });
+        }
+        for (const p of privateMatchedPages) {
+            const existing = pagesByDate.get(p.date);
+            if (existing) {
+                existing.privateMatched = true;
+                existing.privateNotes = p.privateNotes;
+            } else {
+                pagesByDate.set(p.date, {
+                    id: p.id,
+                    date: p.date,
+                    freeformMatched: false,
+                    privateMatched: true,
+                    freeformNotes: '',
+                    privateNotes: p.privateNotes,
+                });
+            }
+        }
+
+        const pages = Array.from(pagesByDate.values())
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .slice(0, 50)
+            .map((p) => ({
+                id: p.id,
+                date: p.date,
+                matchedIn: p.freeformMatched && p.privateMatched ? 'both' : p.privateMatched ? 'private' : 'freeform',
+                isPrivateMatch: p.privateMatched && !p.freeformMatched,
+                hasPrivateMatch: p.privateMatched,
+                snippet: p.freeformMatched ? buildSnippet(p.freeformNotes) : buildSnippet(p.privateNotes),
+                ...(p.freeformMatched && p.privateMatched ? { privateSnippet: buildSnippet(p.privateNotes) } : {}),
+            }));
 
         return res.json({
             entries: entries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),
