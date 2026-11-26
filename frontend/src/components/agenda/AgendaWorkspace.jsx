@@ -701,6 +701,26 @@ const AgendaWorkspace = () => {
         }
     };
 
+    const handleExportEntryIcs = async (entry) => {
+        if (!entry?.id) return;
+        try {
+            const res = await api.get(`/api/agenda/export/ics?entryId=${encodeURIComponent(entry.id)}`, {
+                headers: buildHeadersForOwner(effectiveOwnerId),
+                responseType: 'blob',
+            });
+            const blobUrl = window.URL.createObjectURL(new Blob([res.data], { type: 'text/calendar;charset=utf-8' }));
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.setAttribute('download', `ajanda_${entry.date || selectedDate}_${entry.id}.ics`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(blobUrl);
+        } catch {
+            showNotification(t('agenda.icsDownloadError', 'Takvim (.ics) dosyası oluşturulamadı.'), 'error');
+        }
+    };
+
     const handleCreateDelegation = async (payload) => {
         try {
             await api.post('/api/agenda/delegations', payload);
@@ -1934,6 +1954,7 @@ const AgendaWorkspace = () => {
                 onSavePageNotes={handleSavePageNotes}
                 onOpenContactHistory={handleOpenContactHistory}
                 onRecordCallOutcome={handleRecordCallOutcome}
+                onExportEntryIcs={handleExportEntryIcs}
             />
 
             {/* Contact Agenda History Drawer ("Fihrist Kişi Geçmişi") */}
@@ -2121,6 +2142,7 @@ const AgendaWorkspace = () => {
                 delegationsData={delegationsData}
                 onCreateDelegation={handleCreateDelegation}
                 onRevokeDelegation={handleRevokeDelegation}
+                onSelectDate={(dStr) => setSelectedDate(dStr)}
             />
 
             <AgendaShareModal

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../shared/Modal';
-import { FaUserShield, FaTrash, FaPlus } from 'react-icons/fa';
+import api from '../../api/axios';
+import { FaUserShield, FaTrash, FaPlus, FaClipboardList, FaTimes } from 'react-icons/fa';
 
 function toLocalDatetimeInput(dateObj) {
     const pad = (n) => String(n).padStart(2, '0');
@@ -13,7 +14,14 @@ function toLocalDatetimeInput(dateObj) {
     return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
 }
 
-const DelegationModal = ({ isOpen, onClose, delegationsData, onCreateDelegation, onRevokeDelegation }) => {
+const DelegationModal = ({
+    isOpen,
+    onClose,
+    delegationsData,
+    onCreateDelegation,
+    onRevokeDelegation,
+    onSelectDate,
+}) => {
     const { t } = useTranslation('pages');
     const colleagues = delegationsData?.colleagues || [];
     const outgoing = delegationsData?.outgoing || [];
@@ -25,16 +33,33 @@ const DelegationModal = ({ isOpen, onClose, delegationsData, onCreateDelegation,
     const [endsAt, setEndsAt] = useState(() => toLocalDatetimeInput(new Date(Date.now() + 24 * 60 * 60 * 1000)));
     const [note, setNote] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [handoverReport, setHandoverReport] = useState(null);
+    const [loadingHandoverId, setLoadingHandoverId] = useState(null);
 
     useEffect(() => {
         if (isOpen) {
             setStartsAt(toLocalDatetimeInput(new Date()));
             setEndsAt(toLocalDatetimeInput(new Date(Date.now() + 24 * 60 * 60 * 1000)));
             setNote('');
+            setHandoverReport(null);
+            setLoadingHandoverId(null);
         }
     }, [isOpen]);
 
     if (!isOpen) return null;
+
+    const handleLoadHandover = async (delegationId) => {
+        if (loadingHandoverId === delegationId) return;
+        setLoadingHandoverId(delegationId);
+        try {
+            const res = await api.get(`/api/agenda/delegations/${delegationId}/handover`);
+            setHandoverReport(res.data);
+        } catch {
+            setHandoverReport(null);
+        } finally {
+            setLoadingHandoverId(null);
+        }
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -264,75 +289,352 @@ const DelegationModal = ({ isOpen, onClose, delegationsData, onCreateDelegation,
                     </button>
                 </form>
 
-                {/* Outgoing Delegations */}
+                {/* Outgoing Delegations (Active & Recent History for Handover Review) */}
                 <div>
                     <h4 style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>
                         <FaUserShield style={{ marginRight: '6px' }} />
                         {t('agenda.myAssignedSubstitutes', 'Benim Yerime Görevlendirilenler')}
                     </h4>
-                    {outgoing.filter((d) => d.isActive).length === 0 ? (
+                    {outgoing.length === 0 ? (
                         <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-tertiary)' }}>
                             {t('agenda.noActiveSubstitutes', 'Aktif bir vekâlet tanımlı değil.')}
                         </p>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {outgoing
-                                .filter((d) => d.isActive)
-                                .map((d) => (
-                                    <div
-                                        key={d.id}
-                                        style={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            padding: '10px 12px',
-                                            borderRadius: '10px',
-                                            border: '1px solid var(--glass-border)',
-                                            background: 'var(--glass-bg)',
-                                        }}
-                                    >
-                                        <div>
-                                            <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                            {outgoing.slice(0, 8).map((d) => (
+                                <div
+                                    key={d.id}
+                                    style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        gap: '8px',
+                                        padding: '10px 12px',
+                                        borderRadius: '10px',
+                                        border: '1px solid var(--glass-border)',
+                                        background: 'var(--glass-bg)',
+                                        opacity: d.isActive ? 1 : 0.8,
+                                    }}
+                                >
+                                    <div>
+                                        <div
+                                            style={{
+                                                fontWeight: 700,
+                                                fontSize: '0.88rem',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                flexWrap: 'wrap',
+                                            }}
+                                        >
+                                            <span>
                                                 {d.delegate?.displayName || d.delegate?.username} (
                                                 {d.permission === 'write'
                                                     ? t('agenda.permWriteShort', 'Yazma')
                                                     : t('agenda.permReadShort', 'Okuma')}
                                                 )
-                                            </div>
-                                            <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                                                {new Date(d.startsAt).toLocaleString()} →{' '}
-                                                {new Date(d.endsAt).toLocaleString()}
-                                            </div>
-                                            {d.note && (
-                                                <div style={{ fontSize: '0.78rem', marginTop: '2px' }}>“{d.note}”</div>
-                                            )}
+                                            </span>
+                                            <span
+                                                style={{
+                                                    fontSize: '0.7rem',
+                                                    padding: '1px 7px',
+                                                    borderRadius: '999px',
+                                                    background: d.isActive
+                                                        ? 'rgba(16, 185, 129, 0.16)'
+                                                        : 'var(--bg-card)',
+                                                    color: d.isActive
+                                                        ? 'var(--accent-success)'
+                                                        : 'var(--text-tertiary)',
+                                                }}
+                                            >
+                                                {d.isActive
+                                                    ? t('agenda.delegationActiveBadge', 'Aktif')
+                                                    : t('agenda.delegationEndedBadge', 'Sonlandı')}
+                                            </span>
                                         </div>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                                            {new Date(d.startsAt).toLocaleString()} →{' '}
+                                            {new Date(d.endsAt).toLocaleString()}
+                                        </div>
+                                        {d.note && (
+                                            <div style={{ fontSize: '0.78rem', marginTop: '2px' }}>“{d.note}”</div>
+                                        )}
+                                    </div>
 
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                         <button
                                             type="button"
-                                            onClick={() => onRevokeDelegation(d.id)}
+                                            onClick={() => handleLoadHandover(d.id)}
                                             style={{
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 gap: '5px',
                                                 padding: '6px 10px',
                                                 borderRadius: '8px',
-                                                border: '1px solid var(--accent-error)',
-                                                background: 'var(--accent-error-transparent)',
-                                                color: 'var(--accent-error)',
+                                                border: '1px solid var(--accent-primary)',
+                                                background: 'var(--accent-primary-transparent)',
+                                                color: 'var(--accent-primary)',
                                                 fontSize: '0.76rem',
                                                 fontWeight: 700,
                                                 cursor: 'pointer',
                                             }}
                                         >
-                                            <FaTrash size={11} />
-                                            <span>{t('agenda.revokeBtn', 'Sonlandır')}</span>
+                                            <FaClipboardList size={11} />
+                                            <span>
+                                                {loadingHandoverId === d.id
+                                                    ? '...'
+                                                    : t('agenda.handoverSummaryBtn', 'Devir Özeti')}
+                                            </span>
                                         </button>
+
+                                        {d.isActive && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onRevokeDelegation(d.id)}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '5px',
+                                                    padding: '6px 10px',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid var(--accent-error)',
+                                                    background: 'var(--accent-error-transparent)',
+                                                    color: 'var(--accent-error)',
+                                                    fontSize: '0.76rem',
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                <FaTrash size={11} />
+                                                <span>{t('agenda.revokeBtn', 'Sonlandır')}</span>
+                                            </button>
+                                        )}
                                     </div>
-                                ))}
+                                </div>
+                            ))}
                         </div>
                     )}
                 </div>
+
+                {/* P1 Group C: Handover Summary Panel (Vekâlet Devir-Teslim Özeti) */}
+                {handoverReport && (
+                    <div
+                        role="region"
+                        aria-label={t('agenda.handoverReportTitle', 'Vekâlet Devir-Teslim Özeti')}
+                        style={{
+                            padding: '12px 14px',
+                            borderRadius: '12px',
+                            border: '1px solid var(--accent-primary)',
+                            background: 'var(--bg-card)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '10px',
+                            fontSize: '0.82rem',
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <strong>
+                                📋 {t('agenda.handoverReportTitle', 'Vekâlet Devir-Teslim Özeti')} —{' '}
+                                {handoverReport.delegation?.delegate?.displayName ||
+                                    handoverReport.delegation?.delegate?.username}
+                            </strong>
+                            <button
+                                type="button"
+                                onClick={() => setHandoverReport(null)}
+                                style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: 'var(--text-secondary)',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <FaTimes size={13} />
+                            </button>
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '0.78rem' }}>
+                            <span
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(16, 185, 129, 0.16)',
+                                    color: 'var(--accent-success)',
+                                    fontWeight: 700,
+                                }}
+                            >
+                                ➕ {handoverReport.summary?.createdCount || 0}{' '}
+                                {t('agenda.handoverCreatedCount', 'Yeni Eklenen Kayıt')}
+                            </span>
+                            <span
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    background: 'var(--accent-primary-transparent)',
+                                    color: 'var(--accent-primary)',
+                                    fontWeight: 700,
+                                }}
+                            >
+                                ✏️ {handoverReport.summary?.updatedCount || 0}{' '}
+                                {t('agenda.handoverUpdatedCount', 'Güncellenen İş')}
+                            </span>
+                            <span
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(245, 158, 11, 0.16)',
+                                    color: 'var(--accent-warning)',
+                                    fontWeight: 700,
+                                }}
+                            >
+                                📝 {handoverReport.summary?.updatedPagesCount || 0}{' '}
+                                {t('agenda.handoverPagesCount', 'Sağ Sayfa Notu')}
+                            </span>
+                        </div>
+
+                        {(handoverReport.createdEntries?.length || 0) === 0 &&
+                        (handoverReport.updatedEntries?.length || 0) === 0 &&
+                        (handoverReport.updatedPages?.length || 0) === 0 ? (
+                            <div style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>
+                                {t(
+                                    'agenda.handoverEmpty',
+                                    'Bu vekâlet döneminde vekil sekreter tarafından eklenen veya güncellenen kayıt bulunmuyor.',
+                                )}
+                            </div>
+                        ) : (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '6px',
+                                    maxHeight: '190px',
+                                    overflowY: 'auto',
+                                }}
+                            >
+                                {(handoverReport.createdEntries || []).map((item) => (
+                                    <button
+                                        key={`created-${item.id}`}
+                                        type="button"
+                                        onClick={() => {
+                                            if (onSelectDate) onSelectDate(item.date);
+                                            onClose();
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            textAlign: 'left',
+                                            padding: '7px 10px',
+                                            borderRadius: '8px',
+                                            border: '1px solid var(--glass-border)',
+                                            background: 'var(--glass-bg)',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '0.8rem',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <span>
+                                            <strong style={{ color: 'var(--accent-success)' }}>
+                                                [+{t('agenda.handoverNewBadge', 'Yeni')}]
+                                            </strong>{' '}
+                                            <strong>{item.date}</strong> {item.timeSlot ? `(${item.timeSlot})` : ''} —{' '}
+                                            {item.content}
+                                        </span>
+                                        <span
+                                            style={{
+                                                fontSize: '0.73rem',
+                                                color: 'var(--accent-primary)',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {t('agenda.goToPage', 'Sayfayı Aç →')}
+                                        </span>
+                                    </button>
+                                ))}
+
+                                {(handoverReport.updatedEntries || []).map((item) => (
+                                    <button
+                                        key={`updated-${item.id}`}
+                                        type="button"
+                                        onClick={() => {
+                                            if (onSelectDate) onSelectDate(item.date);
+                                            onClose();
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            textAlign: 'left',
+                                            padding: '7px 10px',
+                                            borderRadius: '8px',
+                                            border: '1px solid var(--glass-border)',
+                                            background: 'var(--glass-bg)',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '0.8rem',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <span>
+                                            <strong style={{ color: 'var(--accent-primary)' }}>
+                                                [{t('agenda.handoverUpdatedBadge', 'Durum')}: {item.status}]
+                                            </strong>{' '}
+                                            <strong>{item.date}</strong> — {item.content}
+                                        </span>
+                                        <span
+                                            style={{
+                                                fontSize: '0.73rem',
+                                                color: 'var(--accent-primary)',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {t('agenda.goToPage', 'Sayfayı Aç →')}
+                                        </span>
+                                    </button>
+                                ))}
+
+                                {(handoverReport.updatedPages || []).map((pg) => (
+                                    <button
+                                        key={`page-${pg.id || pg.date}`}
+                                        type="button"
+                                        onClick={() => {
+                                            if (onSelectDate) onSelectDate(pg.date);
+                                            onClose();
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            textAlign: 'left',
+                                            padding: '7px 10px',
+                                            borderRadius: '8px',
+                                            border: '1px solid var(--glass-border)',
+                                            background: 'var(--glass-bg)',
+                                            color: 'var(--text-primary)',
+                                            fontSize: '0.8rem',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <span>
+                                            <strong style={{ color: 'var(--accent-warning)' }}>
+                                                [📝 {t('agenda.searchMatchedNotepad', 'Sağ Sayfa Notu')}]
+                                            </strong>{' '}
+                                            <strong>{pg.date}</strong> — {pg.snippet}
+                                        </span>
+                                        <span
+                                            style={{
+                                                fontSize: '0.73rem',
+                                                color: 'var(--accent-primary)',
+                                                fontWeight: 700,
+                                            }}
+                                        >
+                                            {t('agenda.goToPage', 'Sayfayı Aç →')}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Incoming Delegations */}
                 {incoming.length > 0 && (

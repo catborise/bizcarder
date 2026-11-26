@@ -1856,3 +1856,145 @@ exports.exportAgendaPdf = async (req, res) => {
         }
     }
 };
+
+function escapeIcsText(val) {
+    return String(val || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
+}
+
+function addMinutesToTimeSlot(timeStr, addMins) {
+    const [hh, mm] = String(timeStr || '09:00')
+        .split(':')
+        .map(Number);
+    const total = Math.min(23 * 60 + 59, (hh || 0) * 60 + (mm || 0) + addMins);
+    const nextH = String(Math.floor(total / 60)).padStart(2, '0');
+    const nextM = String(total % 60).padStart(2, '0');
+    return `${nextH}:${nextM}`;
+}
+
+exports.exportAgendaIcs = async (req, res) => {
+    try {
+        const { ownerId, isOwner } = req.agendaAccess;
+        const { entryId: rawEntryId, startDate, endDate: rawEndDate, includePrivate: rawIncludePrivate } = req.query;
+
+        let rawEntries = [];
+        let filenameSuffix = 'takvim';
+
+        if (rawEntryId !== undefined && rawEntryId !== '') {
+            const entryId = Number(rawEntryId);
+            if (!Number.isInteger(entryId) || entryId <= 0) {
+                return res.status(400).json({ errorCode: 'INVALID_ENTRY_ID' });
+            }
+            const single = await AgendaEntry.findOne({
+                where: {
+                    id: entryId,
+                    ownerId,
+                    deletedAt: null,
+                    ...(isOwner ? {} : { isPrivate: false }),
+                },
+                include: buildEntryIncludes(),
+            });
+            if (!single) {
+                return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
+            }
+            rawEntries = [single];
+            filenameSuffix = `${single.date}_${single.id}`;
+        } else {
+            if (!isValidDateString(startDate)) {
+                return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+            }
+            const endDate = rawEndDate ? String(rawEndDate) : startDate;
+            if (!isValidDateString(endDate) || endDate < startDate) {
+                return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE_RANGE' });
+            }
+            const diffDays =
+                (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
+                (1000 * 60 * 60 * 24);
+            if (diffDays > 31) {
+                return res.status(400).json({ errorCode: 'AGENDA_RANGE_TOO_LARGE' });
+            }
+
+            const includePrivate = isOwner && rawIncludePrivate === 'true';
+            rawEntries = await AgendaEntry.findAll({
+                where: {
+                    ownerId,
+                    date: { [Op.between]: [startDate, endDate] },
+                    deletedAt: null,
+                    status: { [Op.ne]: 'cancelled' },
+                    timeSlot: { [Op.ne]: null },
+                    ...(includePrivate ? {} : { isPrivate: false }),
+                },
+                include: buildEntryIncludes(),
+                order: [
+                    ['date', 'ASC'],
+                    ['timeSlot', 'ASC'],
+                    ['id', 'ASC'],
+                ],
+            });
+            filenameSuffix = startDate === endDate ? startDate : `${startDate}_${endDate}`;
+        }
+
+        const entries = rawEntries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess));
+        const dtStamp = new Date()
+            .toISOString()
+            .replace(/[-:]/g, '')
+            .replace(/\.\d{3}Z$/, 'Z');
+
+        const lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Bizcarder CRM//Executive Assistant Agenda//TR',
+            'CALSCALE:GREGORIAN',
+            'METHOD:PUBLISH',
+        ];
+
+        for (const entry of entries) {
+            const ymd = String(entry.date).replace(/-/g, '');
+            const contactsStr = (entry.contactLinks || [])
+                .filter((l) => !l.isRestrictedContact)
+                .map((l) => `@${l.displayNameSnapshot}`)
+                .join(', ');
+            const tagsStr = (entry.tags || []).map((tItem) => `#${tItem.name}`).join(' ');
+            const summaryText = contactsStr ? `${entry.content} (${contactsStr})` : entry.content;
+            const descParts = [entry.content, contactsStr, tagsStr].filter(Boolean);
+
+            lines.push('BEGIN:VEVENT');
+            lines.push(`UID:bizcarder-agenda-entry-${entry.id}@bizcarder.local`);
+            lines.push(`DTSTAMP:${dtStamp}`);
+
+            if (entry.timeSlot) {
+                const startHm = entry.timeSlot.replace(':', '');
+                const effectiveEnd =
+                    entry.endTime && entry.endTime > entry.timeSlot
+                        ? entry.endTime
+                        : addMinutesToTimeSlot(entry.timeSlot, 30);
+                const endHm = effectiveEnd.replace(':', '');
+                lines.push(`DTSTART:${ymd}T${startHm}00`);
+                lines.push(`DTEND:${ymd}T${endHm}00`);
+            } else {
+                const nextDayYmd = addDays(entry.date, 1).replace(/-/g, '');
+                lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+                lines.push(`DTEND;VALUE=DATE:${nextDayYmd}`);
+            }
+
+            lines.push(`SUMMARY:${escapeIcsText(summaryText)}`);
+            lines.push(`DESCRIPTION:${escapeIcsText(descParts.join(' — '))}`);
+            lines.push(`STATUS:${entry.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`);
+            lines.push('END:VEVENT');
+        }
+
+        lines.push('END:VCALENDAR');
+        const icsContent = `${lines.join('\r\n')}\r\n`;
+
+        res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="ajanda_${filenameSuffix}.ics"`);
+        res.setHeader('Cache-Control', 'no-store');
+        return res.send(icsContent);
+    } catch (error) {
+        console.error('[AGENDA ICS EXPORT ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_ICS_EXPORT_FAILED' });
+    }
+};

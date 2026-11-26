@@ -5,11 +5,12 @@ const agendaController = require('../controllers/agendaController');
 const delegationController = require('../controllers/delegationController');
 const agendaShareController = require('../controllers/agendaShareController');
 
-// Daily page, range & PDF export
+// Daily page, range, PDF & ICS calendar export
 router.get('/day/:date', resolveAgendaAccess('read'), agendaController.getDailyPage);
 router.put('/day/:date/notes', resolveAgendaAccess('write'), agendaController.updateDailyPageNotes);
 router.get('/range', resolveAgendaAccess('read'), agendaController.getRangePages);
 router.get('/export/pdf', resolveAgendaAccess('read'), agendaController.exportAgendaPdf);
+router.get('/export/ics', resolveAgendaAccess('read'), agendaController.exportAgendaIcs);
 
 // Entries CRUD & roll-over migration
 router.post('/entries', resolveAgendaAccess('write'), agendaController.createEntry);
@@ -26,6 +27,7 @@ router.get('/contact/:cardId', resolveAgendaAccess('read'), agendaController.get
 
 // Substitute Secretary Delegations (Vekâlet / Görevlendirme)
 router.get('/delegations', delegationController.listDelegations);
+router.get('/delegations/:id/handover', delegationController.getDelegationHandover);
 router.post('/delegations', delegationController.createDelegation);
 router.delete('/delegations/:id', delegationController.revokeDelegation);
 

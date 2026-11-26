@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, AgendaDelegation, User } = require('../models');
+const { sequelize, AgendaDelegation, AgendaEntry, AgendaPage, AgendaEntryContact, Tag, User } = require('../models');
 const { logAction } = require('../utils/logger');
 
 const MAX_DELEGATION_DAYS = 365;
@@ -200,5 +200,132 @@ exports.revokeDelegation = async (req, res) => {
         if (t && !t.finished) await t.rollback();
         console.error('[AGENDA REVOKE DELEGATION ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_DELEGATION_REVOKE_FAILED' });
+    }
+};
+
+exports.getDelegationHandover = async (req, res) => {
+    const delegationId = Number(req.params.id);
+    if (!Number.isInteger(delegationId) || delegationId <= 0) {
+        return res.status(400).json({ errorCode: 'INVALID_DELEGATION_ID' });
+    }
+
+    try {
+        const delegation = await AgendaDelegation.findByPk(delegationId, {
+            include: [
+                { model: User, as: 'principal', attributes: ['id', 'username', 'displayName'] },
+                { model: User, as: 'delegate', attributes: ['id', 'username', 'displayName'] },
+            ],
+        });
+
+        if (!delegation) {
+            return res.status(404).json({ errorCode: 'AGENDA_DELEGATION_NOT_FOUND' });
+        }
+
+        const actorId = Number(req.user.id);
+        const isPrincipal = Number(delegation.principalUserId) === actorId;
+        const isDelegate = Number(delegation.delegateUserId) === actorId;
+        const isAdmin = req.user.role === 'admin';
+
+        if (!isPrincipal && !isDelegate && !isAdmin) {
+            return res.status(403).json({ errorCode: 'AGENDA_OWNER_ONLY' });
+        }
+
+        const ownerId = Number(delegation.principalUserId);
+        const delegateId = Number(delegation.delegateUserId);
+        const windowStart = new Date(new Date(delegation.startsAt).getTime() - 60 * 1000);
+        const windowEnd = new Date(new Date(delegation.endsAt).getTime() + 60 * 1000);
+        const privacyFilter = isPrincipal || isAdmin ? {} : { isPrivate: false };
+
+        const entryIncludes = [
+            { model: User, as: 'createdBy', attributes: ['id', 'username', 'displayName'] },
+            { model: User, as: 'updatedBy', attributes: ['id', 'username', 'displayName'] },
+            {
+                model: AgendaEntryContact,
+                as: 'contactLinks',
+                attributes: ['id', 'cardId', 'displayNameSnapshot'],
+            },
+            {
+                model: Tag,
+                as: 'tags',
+                attributes: ['id', 'name', 'color'],
+                through: { attributes: [] },
+            },
+        ];
+
+        const [createdEntries, updatedEntries, updatedPages] = await Promise.all([
+            AgendaEntry.findAll({
+                where: {
+                    ownerId,
+                    createdByUserId: delegateId,
+                    deletedAt: null,
+                    createdAt: { [Op.between]: [windowStart, windowEnd] },
+                    ...privacyFilter,
+                },
+                include: entryIncludes,
+                order: [
+                    ['date', 'ASC'],
+                    ['timeSlot', 'ASC'],
+                    ['id', 'ASC'],
+                ],
+                limit: 100,
+            }),
+            AgendaEntry.findAll({
+                where: {
+                    ownerId,
+                    updatedByUserId: delegateId,
+                    createdByUserId: { [Op.ne]: delegateId },
+                    deletedAt: null,
+                    updatedAt: { [Op.between]: [windowStart, windowEnd] },
+                    ...privacyFilter,
+                },
+                include: entryIncludes,
+                order: [
+                    ['date', 'ASC'],
+                    ['timeSlot', 'ASC'],
+                    ['id', 'ASC'],
+                ],
+                limit: 100,
+            }),
+            AgendaPage.findAll({
+                attributes: ['id', 'date', 'freeformNotes', 'updatedAt'],
+                where: {
+                    ownerId,
+                    updatedByUserId: delegateId,
+                    updatedAt: { [Op.between]: [windowStart, windowEnd] },
+                },
+                order: [['date', 'ASC']],
+                limit: 60,
+            }),
+        ]);
+
+        const cleanEntry = (e) => {
+            const plain = e.toJSON ? e.toJSON() : { ...e };
+            if (typeof plain.content === 'string') {
+                plain.content = plain.content.replace(/\s*\[CALL_OUTCOME:(reached|no_answer|callback_tomorrow)\]$/, '');
+            }
+            return plain;
+        };
+
+        return res.json({
+            delegation,
+            summary: {
+                createdCount: createdEntries.length,
+                updatedCount: updatedEntries.length,
+                updatedPagesCount: updatedPages.length,
+            },
+            createdEntries: createdEntries.map(cleanEntry),
+            updatedEntries: updatedEntries.map(cleanEntry),
+            updatedPages: updatedPages.map((p) => ({
+                id: p.id,
+                date: p.date,
+                snippet: String(p.freeformNotes || '')
+                    .trim()
+                    .slice(0, 140),
+                updatedAt: p.updatedAt,
+            })),
+        });
+    } catch (error) {
+        console.error('[AGENDA DELEGATION HANDOVER ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_HANDOVER_LOAD_FAILED' });
     }
 };

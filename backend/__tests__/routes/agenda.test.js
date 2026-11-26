@@ -371,10 +371,19 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
                 .expect(403);
         });
 
-        test('revoking delegation immediately cuts off Substitute B access', async () => {
+        test('revoking delegation immediately cuts off Substitute B access, while owner and substitute can inspect delegation handover summary (/api/agenda/delegations/:id/handover)', async () => {
             await agentA.delete(`/api/agenda/delegations/${delegationId}`).expect(200);
 
             await agentB.get('/api/agenda/day/2026-11-24').set('X-Agenda-Owner-Id', String(secA.id)).expect(403);
+
+            const handoverRes = await agentA.get(`/api/agenda/delegations/${delegationId}/handover`).expect(200);
+            expect(handoverRes.body.delegation.id).toBe(delegationId);
+            expect(handoverRes.body.summary).toBeDefined();
+            expect(handoverRes.body.updatedEntries.some((e) => e.id === ownerPublicEntryId)).toBe(true);
+
+            // Substitute B can also view the handover report, while unrelated User C gets 403
+            await agentB.get(`/api/agenda/delegations/${delegationId}/handover`).expect(200);
+            await agentC.get(`/api/agenda/delegations/${delegationId}/handover`).expect(403);
         });
     });
 
@@ -544,6 +553,14 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
             expect(pdfRes.headers['content-type']).toMatch(/application\/pdf/);
             expect(pdfRes.headers['content-disposition']).toContain('ajanda_2026-11-24.pdf');
             expect(pdfRes.body.slice(0, 5).toString('utf8')).toBe('%PDF-');
+
+            const icsRes = await agentA
+                .get('/api/agenda/export/ics?startDate=2026-11-24&endDate=2026-11-24&includePrivate=false')
+                .expect(200);
+
+            expect(icsRes.headers['content-type']).toMatch(/text\/calendar/);
+            expect(icsRes.text).toContain('BEGIN:VCALENDAR');
+            expect(icsRes.text).toContain('BEGIN:VEVENT');
         });
     });
 });

@@ -56,6 +56,7 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
     const [loadingPreview, setLoadingPreview] = useState(false);
     const [previewError, setPreviewError] = useState(false);
     const [downloadingPdf, setDownloadingPdf] = useState(false);
+    const [downloadingIcs, setDownloadingIcs] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
@@ -129,6 +130,39 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
     }, [fetchRangeData]);
 
     if (!isOpen) return null;
+
+    const handleDownloadIcs = async () => {
+        if (downloadingIcs || previewError) return;
+        setDownloadingIcs(true);
+        try {
+            const params = new URLSearchParams({
+                startDate,
+                endDate,
+                includePrivate: String(Boolean(isOwner && includePrivate)),
+            });
+            const res = await api.get(`/api/agenda/export/ics?${params.toString()}`, {
+                headers: buildHeaders(),
+                responseType: 'blob',
+            });
+            const blobUrl = window.URL.createObjectURL(new Blob([res.data], { type: 'text/calendar;charset=utf-8' }));
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.setAttribute(
+                'download',
+                startDate === endDate ? `ajanda_${startDate}.ics` : `ajanda_${startDate}_${endDate}.ics`,
+            );
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(blobUrl);
+        } catch {
+            if (onErrorRef.current) {
+                onErrorRef.current(t('agenda.icsDownloadError', 'Takvim (.ics) dosyası oluşturulamadı.'));
+            }
+        } finally {
+            setDownloadingIcs(false);
+        }
+    };
 
     const handleDownloadPdf = async () => {
         if (downloadingPdf || previewError) return;
@@ -739,8 +773,34 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
                     )}
                 </div>
 
-                {/* Action Buttons: PDF Download + Direct Clean A4 Print */}
+                {/* Action Buttons: ICS Calendar Export + PDF Download + Direct Clean A4 Print */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        onClick={handleDownloadIcs}
+                        disabled={downloadingIcs || loadingPreview || previewError}
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '7px',
+                            padding: '10px 16px',
+                            borderRadius: '10px',
+                            border: '1px solid var(--accent-success)',
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            color: 'var(--accent-success)',
+                            fontWeight: 700,
+                            cursor: downloadingIcs || loadingPreview || previewError ? 'not-allowed' : 'pointer',
+                            opacity: downloadingIcs || loadingPreview || previewError ? 0.6 : 1,
+                        }}
+                    >
+                        <FaCalendarAlt size={13} />
+                        <span>
+                            {downloadingIcs
+                                ? t('agenda.preparingIcs', 'Takvim Hazırlanıyor...')
+                                : t('agenda.downloadIcsBtn', 'Takvime Aktar (.ics)')}
+                        </span>
+                    </button>
+
                     <button
                         type="button"
                         onClick={handleDownloadPdf}

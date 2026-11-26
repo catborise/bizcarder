@@ -75,6 +75,7 @@ const DailyPageSpread = ({
     onSavePageNotes,
     onOpenContactHistory,
     onRecordCallOutcome,
+    onExportEntryIcs,
 }) => {
     const { t, i18n } = useTranslation('pages');
     const isOwner = Boolean(access?.isOwner);
@@ -1210,78 +1211,107 @@ const DailyPageSpread = ({
                                                 </div>
                                             </div>
 
-                                            {/* Right: Edit/Reschedule, Quick Cancel & Delete Controls */}
-                                            {canWrite && (
-                                                <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                                                    {canEditOrDeleteThisEntry && (
+                                            {/* Right: ICS Export, Edit/Reschedule, Quick Cancel & Delete Controls */}
+                                            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                                {entry.timeSlot && entry.status !== 'cancelled' && onExportEntryIcs && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onExportEntryIcs(entry)}
+                                                        title={t(
+                                                            'agenda.exportSingleIcsHint',
+                                                            'Randevuyu Outlook / Google / Apple Takvime aktar (.ics)',
+                                                        )}
+                                                        aria-label={t(
+                                                            'agenda.exportSingleIcsHint',
+                                                            'Randevuyu Outlook / Google / Apple Takvime aktar (.ics)',
+                                                        )}
+                                                        style={{
+                                                            padding: '2px 6px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid var(--glass-border)',
+                                                            background: 'var(--bg-card)',
+                                                            color: 'var(--accent-primary)',
+                                                            fontSize: '0.68rem',
+                                                            fontWeight: 700,
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        📅 .ics
+                                                    </button>
+                                                )}
+
+                                                {canWrite && (
+                                                    <>
+                                                        {canEditOrDeleteThisEntry && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    isEditing
+                                                                        ? setEditingEntryId(null)
+                                                                        : handleStartEditEntry(entry)
+                                                                }
+                                                                title={t(
+                                                                    'agenda.editRescheduleEntry',
+                                                                    'Düzenle / Yeniden Planla',
+                                                                )}
+                                                                aria-label={t(
+                                                                    'agenda.editRescheduleEntry',
+                                                                    'Düzenle / Yeniden Planla',
+                                                                )}
+                                                                style={{
+                                                                    border: 'none',
+                                                                    background: 'transparent',
+                                                                    color: isEditing
+                                                                        ? 'var(--accent-primary)'
+                                                                        : 'var(--text-tertiary)',
+                                                                    cursor: 'pointer',
+                                                                    padding: '4px',
+                                                                }}
+                                                            >
+                                                                <FaEdit size={12} />
+                                                            </button>
+                                                        )}
+
                                                         <button
                                                             type="button"
                                                             onClick={() =>
-                                                                isEditing
-                                                                    ? setEditingEntryId(null)
-                                                                    : handleStartEditEntry(entry)
+                                                                onUpdateEntry(entry.id, {
+                                                                    status: isCancelled ? 'open' : 'cancelled',
+                                                                })
                                                             }
-                                                            title={t(
-                                                                'agenda.editRescheduleEntry',
-                                                                'Düzenle / Yeniden Planla',
-                                                            )}
-                                                            aria-label={t(
-                                                                'agenda.editRescheduleEntry',
-                                                                'Düzenle / Yeniden Planla',
-                                                            )}
+                                                            title={t('agenda.cancelToggle', 'İptal işareti (✗)')}
                                                             style={{
                                                                 border: 'none',
                                                                 background: 'transparent',
-                                                                color: isEditing
-                                                                    ? 'var(--accent-primary)'
+                                                                color: isCancelled
+                                                                    ? 'var(--accent-warning)'
                                                                     : 'var(--text-tertiary)',
                                                                 cursor: 'pointer',
                                                                 padding: '4px',
                                                             }}
                                                         >
-                                                            <FaEdit size={12} />
+                                                            <FaTimes size={12} />
                                                         </button>
-                                                    )}
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            onUpdateEntry(entry.id, {
-                                                                status: isCancelled ? 'open' : 'cancelled',
-                                                            })
-                                                        }
-                                                        title={t('agenda.cancelToggle', 'İptal işareti (✗)')}
-                                                        style={{
-                                                            border: 'none',
-                                                            background: 'transparent',
-                                                            color: isCancelled
-                                                                ? 'var(--accent-warning)'
-                                                                : 'var(--text-tertiary)',
-                                                            cursor: 'pointer',
-                                                            padding: '4px',
-                                                        }}
-                                                    >
-                                                        <FaTimes size={12} />
-                                                    </button>
-
-                                                    {canEditOrDeleteThisEntry && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => onDeleteEntry(entry.id)}
-                                                            title={t('agenda.deleteEntry', 'Kaydı Sil')}
-                                                            style={{
-                                                                border: 'none',
-                                                                background: 'transparent',
-                                                                color: 'var(--accent-error)',
-                                                                cursor: 'pointer',
-                                                                padding: '4px',
-                                                            }}
-                                                        >
-                                                            <FaTrash size={12} />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            )}
+                                                        {canEditOrDeleteThisEntry && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => onDeleteEntry(entry.id)}
+                                                                title={t('agenda.deleteEntry', 'Kaydı Sil')}
+                                                                style={{
+                                                                    border: 'none',
+                                                                    background: 'transparent',
+                                                                    color: 'var(--accent-error)',
+                                                                    cursor: 'pointer',
+                                                                    padding: '4px',
+                                                                }}
+                                                            >
+                                                                <FaTrash size={12} />
+                                                            </button>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
 
                                         {/* P0-2: Inline Entry Edit & Reschedule Form */}

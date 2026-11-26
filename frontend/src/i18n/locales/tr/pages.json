@@ -437,6 +437,20 @@
         "openInDirectoryBtn": "Fihristte Kartı Aç →",
         "outcomeReachedBadge": "Ulaşıldı",
         "outcomeCallbackBadge": "Tekrar Arama Planlandı",
-        "outcomeNoAnswerBadge": "Ulaşılamadı"
+        "outcomeNoAnswerBadge": "Ulaşılamadı",
+        "delegationActiveBadge": "Aktif",
+        "delegationEndedBadge": "Sonlandı",
+        "handoverSummaryBtn": "Devir Özeti",
+        "handoverReportTitle": "Vekâlet Devir-Teslim Özeti",
+        "handoverCreatedCount": "Yeni Eklenen Kayıt",
+        "handoverUpdatedCount": "Güncellenen İş",
+        "handoverPagesCount": "Sağ Sayfa Notu",
+        "handoverEmpty": "Bu vekâlet döneminde vekil sekreter tarafından eklenen veya güncellenen kayıt bulunmuyor.",
+        "handoverNewBadge": "Yeni",
+        "handoverUpdatedBadge": "Durum",
+        "preparingIcs": "Takvim Hazırlanıyor...",
+        "downloadIcsBtn": "Takvime Aktar (.ics)",
+        "icsDownloadError": "Takvim (.ics) dosyası oluşturulamadı.",
+        "exportSingleIcsHint": "Randevuyu Outlook / Google / Apple Takvime aktar (.ics)"
     }
 }

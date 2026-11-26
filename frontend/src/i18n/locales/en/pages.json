@@ -437,6 +437,20 @@
         "openInDirectoryBtn": "Open Card in Directory →",
         "outcomeReachedBadge": "Reached",
         "outcomeCallbackBadge": "Callback Scheduled",
-        "outcomeNoAnswerBadge": "No Answer"
+        "outcomeNoAnswerBadge": "No Answer",
+        "delegationActiveBadge": "Active",
+        "delegationEndedBadge": "Ended",
+        "handoverSummaryBtn": "Handover Summary",
+        "handoverReportTitle": "Delegation Handover Summary",
+        "handoverCreatedCount": "New Entries Added",
+        "handoverUpdatedCount": "Updated Items",
+        "handoverPagesCount": "Right-Page Notes",
+        "handoverEmpty": "No entries or notes were added or updated by the substitute during this delegation window.",
+        "handoverNewBadge": "New",
+        "handoverUpdatedBadge": "Status",
+        "preparingIcs": "Preparing Calendar...",
+        "downloadIcsBtn": "Export Calendar (.ics)",
+        "icsDownloadError": "Failed to generate calendar (.ics) file.",
+        "exportSingleIcsHint": "Export appointment to Outlook / Google / Apple Calendar (.ics)"
     }
 }
