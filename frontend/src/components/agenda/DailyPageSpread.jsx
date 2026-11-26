@@ -74,6 +74,7 @@ const DailyPageSpread = ({
     onMigrateUnfinished,
     onSavePageNotes,
     onOpenContactHistory,
+    onRecordCallOutcome,
 }) => {
     const { t, i18n } = useTranslation('pages');
     const isOwner = Boolean(access?.isOwner);
@@ -982,8 +983,11 @@ const DailyPageSpread = ({
                                                             <button
                                                                 key={link.id || link.displayNameSnapshot}
                                                                 type="button"
+                                                                disabled={!link.cardId || link.isRestrictedContact}
                                                                 onClick={() =>
-                                                                    link.cardId && onOpenContactHistory
+                                                                    link.cardId &&
+                                                                    !link.isRestrictedContact &&
+                                                                    onOpenContactHistory
                                                                         ? onOpenContactHistory(
                                                                               link.cardId,
                                                                               link.displayNameSnapshot,
@@ -997,15 +1001,30 @@ const DailyPageSpread = ({
                                                                     gap: '4px',
                                                                     padding: '2px 8px',
                                                                     borderRadius: '999px',
-                                                                    border: '1px solid rgba(16, 185, 129, 0.35)',
-                                                                    background: 'rgba(16, 185, 129, 0.14)',
-                                                                    color: 'var(--accent-success)',
+                                                                    border: link.isRestrictedContact
+                                                                        ? '1px solid var(--glass-border)'
+                                                                        : '1px solid rgba(16, 185, 129, 0.35)',
+                                                                    background: link.isRestrictedContact
+                                                                        ? 'var(--glass-bg)'
+                                                                        : 'rgba(16, 185, 129, 0.14)',
+                                                                    color: link.isRestrictedContact
+                                                                        ? 'var(--text-tertiary)'
+                                                                        : 'var(--accent-success)',
                                                                     fontSize: '0.73rem',
                                                                     fontWeight: 600,
-                                                                    cursor: link.cardId ? 'pointer' : 'default',
+                                                                    cursor:
+                                                                        link.cardId && !link.isRestrictedContact
+                                                                            ? 'pointer'
+                                                                            : 'default',
                                                                 }}
                                                             >
-                                                                <FaUserTag size={10} />@{link.displayNameSnapshot}
+                                                                <FaUserTag size={10} />
+                                                                {link.isRestrictedContact
+                                                                    ? t(
+                                                                          'agenda.restrictedContactLabel',
+                                                                          'Kişi Erişime Kapalı',
+                                                                      )
+                                                                    : `@${link.displayNameSnapshot}`}
                                                             </button>
                                                         ))}
 
@@ -1024,6 +1043,100 @@ const DailyPageSpread = ({
                                                                 #{tag.name}
                                                             </span>
                                                         ))}
+
+                                                        {/* P1 Group B: 1-Tap Call Outcome & CRM InteractionLog Sync Buttons */}
+                                                        {canWrite &&
+                                                            entry.status === 'open' &&
+                                                            onRecordCallOutcome &&
+                                                            (entry.entryType === 'call' ||
+                                                                (entry.contactLinks &&
+                                                                    entry.contactLinks.length > 0)) && (
+                                                                <div
+                                                                    style={{
+                                                                        display: 'inline-flex',
+                                                                        alignItems: 'center',
+                                                                        gap: '4px',
+                                                                        flexWrap: 'wrap',
+                                                                    }}
+                                                                >
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            onRecordCallOutcome(entry.id, 'reached')
+                                                                        }
+                                                                        title={t(
+                                                                            'agenda.outcomeReachedHint',
+                                                                            'Ulaşıldı işaretle ve kartvizit etkileşim geçmişine kaydet',
+                                                                        )}
+                                                                        style={{
+                                                                            padding: '2px 8px',
+                                                                            borderRadius: '999px',
+                                                                            border: '1px solid rgba(16, 185, 129, 0.45)',
+                                                                            background: 'rgba(16, 185, 129, 0.14)',
+                                                                            color: 'var(--accent-success)',
+                                                                            fontSize: '0.7rem',
+                                                                            fontWeight: 700,
+                                                                            cursor: 'pointer',
+                                                                        }}
+                                                                    >
+                                                                        📞✓ {t('agenda.outcomeReachedBtn', 'Ulaşıldı')}
+                                                                    </button>
+
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            onRecordCallOutcome(entry.id, 'no_answer')
+                                                                        }
+                                                                        title={t(
+                                                                            'agenda.outcomeNoAnswerHint',
+                                                                            'Ulaşılamadı olarak tamamla ve etkileşim geçmişine kaydet',
+                                                                        )}
+                                                                        style={{
+                                                                            padding: '2px 8px',
+                                                                            borderRadius: '999px',
+                                                                            border: '1px solid var(--glass-border)',
+                                                                            background: 'var(--bg-card)',
+                                                                            color: 'var(--text-secondary)',
+                                                                            fontSize: '0.7rem',
+                                                                            fontWeight: 600,
+                                                                            cursor: 'pointer',
+                                                                        }}
+                                                                    >
+                                                                        📞✗{' '}
+                                                                        {t('agenda.outcomeNoAnswerBtn', 'Ulaşılamadı')}
+                                                                    </button>
+
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            onRecordCallOutcome(
+                                                                                entry.id,
+                                                                                'callback_tomorrow',
+                                                                            )
+                                                                        }
+                                                                        title={t(
+                                                                            'agenda.outcomeCallbackTomorrowHint',
+                                                                            'Yarına yeni geri arama kaydı aç ve etkileşim geçmişine kaydet',
+                                                                        )}
+                                                                        style={{
+                                                                            padding: '2px 8px',
+                                                                            borderRadius: '999px',
+                                                                            border: '1px solid rgba(245, 158, 11, 0.45)',
+                                                                            background: 'rgba(245, 158, 11, 0.14)',
+                                                                            color: 'var(--accent-warning)',
+                                                                            fontSize: '0.7rem',
+                                                                            fontWeight: 700,
+                                                                            cursor: 'pointer',
+                                                                        }}
+                                                                    >
+                                                                        ↻{' '}
+                                                                        {t(
+                                                                            'agenda.outcomeCallbackTomorrowBtn',
+                                                                            'Yarına Arama',
+                                                                        )}
+                                                                    </button>
+                                                                </div>
+                                                            )}
                                                     </div>
                                                 </div>
                                             </div>

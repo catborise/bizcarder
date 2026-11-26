@@ -8,6 +8,7 @@ const {
     AgendaEntryContact,
     AgendaEntryTag,
     BusinessCard,
+    Interaction,
     Tag,
     User,
 } = require('../models');
@@ -145,8 +146,17 @@ function sanitizeEntryForAccess(entryInstance, access) {
             const isCardDeleted = Boolean(link.card.deletedAt);
             const isCardVisibleToActor =
                 link.card.visibility === 'public' || Number(link.card.ownerId) === Number(access.actorUserId);
-            if (isCardDeleted || !isCardVisibleToActor) {
+            if (isCardDeleted) {
                 return { ...link, card: null };
+            }
+            if (!isCardVisibleToActor) {
+                return {
+                    ...link,
+                    cardId: null,
+                    card: null,
+                    displayNameSnapshot: 'Gizli Kişi',
+                    isRestrictedContact: true,
+                };
             }
             return link;
         });
@@ -458,7 +468,12 @@ exports.createEntry = async (req, res) => {
                 where: {
                     id: { [Op.in]: linkedCardIds },
                     deletedAt: null,
-                    [Op.or]: [{ ownerId: actorUserId }, { visibility: 'public' }],
+                    [Op.and]: [
+                        ...(req.user?.role === 'admin'
+                            ? []
+                            : [{ [Op.or]: [{ ownerId: actorUserId }, { visibility: 'public' }] }]),
+                        { [Op.or]: [{ ownerId }, { visibility: 'public' }] },
+                    ],
                 },
                 transaction: t,
             });
@@ -823,6 +838,209 @@ exports.restoreEntry = async (req, res) => {
         if (t && !t.finished) await t.rollback();
         console.error('[AGENDA RESTORE ENTRY ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_ENTRY_RESTORE_FAILED' });
+    }
+};
+
+exports.recordCallOutcome = async (req, res) => {
+    const entryId = Number(req.params.id);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+        return res.status(400).json({ errorCode: 'INVALID_ENTRY_ID' });
+    }
+
+    const { outcome, outcomeNote } = req.body || {};
+    const allowedOutcomes = ['reached', 'no_answer', 'callback_tomorrow'];
+    if (!allowedOutcomes.includes(outcome)) {
+        return res.status(400).json({ errorCode: 'INVALID_CALL_OUTCOME' });
+    }
+
+    const t = await sequelize.transaction();
+    try {
+        const { ownerId, actorUserId, isOwner } = req.agendaAccess;
+        const entry = await AgendaEntry.findOne({
+            where: {
+                id: entryId,
+                ownerId,
+                deletedAt: null,
+            },
+            lock: t.LOCK.UPDATE,
+            transaction: t,
+        });
+
+        if (!entry || (!isOwner && entry.isPrivate)) {
+            await t.rollback();
+            return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
+        }
+
+        entry.status = 'done';
+        entry.updatedByUserId = actorUserId;
+        await entry.save({ transaction: t });
+
+        let followUpEntryId = null;
+        let followUpDate = null;
+
+        if (outcome === 'callback_tomorrow') {
+            followUpDate = addDays(entry.date, 1);
+            const [contactLinks, tags, existingClone] = await Promise.all([
+                AgendaEntryContact.findAll({ where: { entryId: entry.id }, transaction: t }),
+                entry.getTags({ transaction: t }),
+                AgendaEntry.findOne({
+                    where: {
+                        migratedFromEntryId: entry.id,
+                        date: followUpDate,
+                    },
+                    lock: t.LOCK.UPDATE,
+                    transaction: t,
+                }),
+            ]);
+
+            if (!existingClone) {
+                const clone = await AgendaEntry.create(
+                    {
+                        ownerId,
+                        createdByUserId: entry.createdByUserId,
+                        updatedByUserId: actorUserId,
+                        date: followUpDate,
+                        timeSlot: null,
+                        endTime: null,
+                        entryType: 'call',
+                        content: entry.content,
+                        status: 'open',
+                        priority: entry.priority,
+                        migratedFromEntryId: entry.id,
+                        isPrivate: entry.isPrivate,
+                        sortOrder: entry.sortOrder,
+                    },
+                    { transaction: t },
+                );
+
+                if (contactLinks.length > 0) {
+                    await AgendaEntryContact.bulkCreate(
+                        contactLinks.map((link) => ({
+                            entryId: clone.id,
+                            cardId: link.cardId,
+                            displayNameSnapshot: link.displayNameSnapshot,
+                        })),
+                        { transaction: t },
+                    );
+                }
+
+                if (tags.length > 0) {
+                    await AgendaEntryTag.bulkCreate(
+                        tags.map((tag) => ({ entryId: clone.id, tagId: tag.id })),
+                        { transaction: t, ignoreDuplicates: true },
+                    );
+                }
+
+                followUpEntryId = clone.id;
+            } else {
+                existingClone.isPrivate = Boolean(existingClone.isPrivate || entry.isPrivate);
+                if (existingClone.deletedAt !== null && isOwner) {
+                    existingClone.deletedAt = null;
+                    existingClone.status = 'open';
+                    existingClone.updatedByUserId = actorUserId;
+                }
+                await existingClone.save({ transaction: t });
+                followUpEntryId = existingClone.id;
+            }
+        }
+
+        // Strict Privacy Guard: Never write private agenda outcomes to CRM InteractionLog
+        let crmLogStatus = 'skipped_private';
+        let loggedCardCount = 0;
+
+        if (!entry.isPrivate) {
+            const links = await AgendaEntryContact.findAll({
+                where: {
+                    entryId: entry.id,
+                    cardId: { [Op.ne]: null },
+                },
+                transaction: t,
+            });
+            const cardIds = [...new Set(links.map((l) => Number(l.cardId)).filter((id) => id > 0))];
+
+            if (cardIds.length === 0) {
+                crmLogStatus = 'no_linked_cards';
+            } else {
+                const accessibleCards = await BusinessCard.findAll({
+                    where: {
+                        id: { [Op.in]: cardIds },
+                        deletedAt: null,
+                        ...(req.user?.role === 'admin'
+                            ? {}
+                            : { [Op.or]: [{ ownerId: actorUserId }, { visibility: 'public' }] }),
+                    },
+                    transaction: t,
+                });
+
+                if (accessibleCards.length === 0) {
+                    crmLogStatus = 'skipped_no_card_access';
+                } else {
+                    const outcomeLabelMap = {
+                        reached: 'Ulaşıldı / Görüşüldü',
+                        no_answer: 'Ulaşılamadı',
+                        callback_tomorrow: `Tekrar Aranacak (${followUpDate})`,
+                    };
+                    const safeExtraNote =
+                        typeof outcomeNote === 'string' && outcomeNote.trim()
+                            ? ` — ${outcomeNote.trim().slice(0, 500)}`
+                            : '';
+                    const structuredLogText = `[Ajanda Arama Sonucu: ${outcomeLabelMap[outcome]}] (${entry.date})${safeExtraNote}`;
+                    const now = new Date();
+
+                    for (const card of accessibleCards) {
+                        await Interaction.create(
+                            {
+                                cardId: card.id,
+                                type: 'call',
+                                date: now,
+                                notes: structuredLogText,
+                                authorId: actorUserId,
+                            },
+                            { transaction: t },
+                        );
+                        await BusinessCard.update(
+                            { lastInteractionDate: now },
+                            { where: { id: card.id }, transaction: t },
+                        );
+                    }
+                    loggedCardCount = accessibleCards.length;
+                    crmLogStatus = 'logged';
+                }
+            }
+        }
+
+        const fullEntry = await AgendaEntry.findOne({
+            where: {
+                id: entry.id,
+                ownerId,
+                deletedAt: null,
+                ...(isOwner ? {} : { isPrivate: false }),
+            },
+            include: buildEntryIncludes(),
+            transaction: t,
+        });
+
+        const sanitizedEntry = sanitizeEntryForAccess(fullEntry || entry, req.agendaAccess);
+        await t.commit();
+
+        await logAction({
+            action: 'AGENDA_CALL_OUTCOME',
+            details: `Ajanda arama sonucu işlendi (id=${entryId}, outcome=${outcome}, crm=${crmLogStatus}, ownerId=${ownerId}, actorId=${actorUserId})`,
+            req,
+        });
+
+        return res.json({
+            entry: sanitizedEntry,
+            outcome,
+            followUpEntryId,
+            followUpDate,
+            crmLogStatus,
+            loggedCardCount,
+        });
+    } catch (error) {
+        if (t && !t.finished) await t.rollback();
+        console.error('[AGENDA CALL OUTCOME ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_CALL_OUTCOME_FAILED' });
     }
 };
 

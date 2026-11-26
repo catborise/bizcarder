@@ -137,20 +137,23 @@ const buildCardsQuery = (req) => {
     }
 
     if (search) {
-        const searchTerm = escapeLikeWildcards(search.toLowerCase());
+        const rawTokens = String(search).trim().split(/\s+/).filter(Boolean).slice(0, 5);
         whereClause[Op.and] = whereClause[Op.and] || [];
-        whereClause[Op.and].push({
-            [Op.or]: [
-                { firstName: { [Op.iLike]: `%${searchTerm}%` } },
-                { lastName: { [Op.iLike]: `%${searchTerm}%` } },
-                { company: { [Op.iLike]: `%${searchTerm}%` } },
-                { email: { [Op.iLike]: `%${searchTerm}%` } },
-                { title: { [Op.iLike]: `%${searchTerm}%` } },
-                { city: { [Op.iLike]: `%${searchTerm}%` } },
-                { phone: { [Op.iLike]: `%${searchTerm}%` } },
-                { source: { [Op.iLike]: `%${searchTerm}%` } },
-            ],
-        });
+        for (const token of rawTokens) {
+            const searchTerm = escapeLikeWildcards(token.toLowerCase());
+            whereClause[Op.and].push({
+                [Op.or]: [
+                    { firstName: { [Op.iLike]: `%${searchTerm}%` } },
+                    { lastName: { [Op.iLike]: `%${searchTerm}%` } },
+                    { company: { [Op.iLike]: `%${searchTerm}%` } },
+                    { email: { [Op.iLike]: `%${searchTerm}%` } },
+                    { title: { [Op.iLike]: `%${searchTerm}%` } },
+                    { city: { [Op.iLike]: `%${searchTerm}%` } },
+                    { phone: { [Op.iLike]: `%${searchTerm}%` } },
+                    { source: { [Op.iLike]: `%${searchTerm}%` } },
+                ],
+            });
+        }
     }
 
     if (city && typeof city === 'string') {

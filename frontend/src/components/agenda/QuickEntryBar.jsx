@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import api from '../../api/axios';
 import {
     FaLock,
     FaLockOpen,
@@ -49,6 +50,7 @@ const QuickEntryBar = ({
     ownerId,
     selectedDate,
     isMobile = false,
+    prefillRequest = null,
     onCreateEntry,
     inputRef: externalRef,
 }) => {
@@ -56,6 +58,7 @@ const QuickEntryBar = ({
     const internalRef = useRef(null);
     const inputRef = externalRef || internalRef;
     const recognitionRef = useRef(null);
+    const contactSearchSeqRef = useRef(0);
 
     const [content, setContent] = useState('');
     const [entryType, setEntryType] = useState('auto');
@@ -65,6 +68,7 @@ const QuickEntryBar = ({
     const [mentionQuery, setMentionQuery] = useState(null);
     const [showContactPicker, setShowContactPicker] = useState(false);
     const [contactPickerSearch, setContactPickerSearch] = useState('');
+    const [serverContacts, setServerContacts] = useState([]);
     const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
     const [submitting, setSubmitting] = useState(false);
 
@@ -105,9 +109,33 @@ const QuickEntryBar = ({
         setMentionQuery(null);
         setShowContactPicker(false);
         setContactPickerSearch('');
+        setServerContacts([]);
+        contactSearchSeqRef.current += 1;
         setQuickTimeSlot('');
         setQuickReminderPreset('');
     }, [ownerId]);
+
+    useEffect(() => {
+        if (!prefillRequest) return;
+        if (prefillRequest.contact && prefillRequest.contact.id) {
+            setSelectedContacts([
+                {
+                    id: prefillRequest.contact.id,
+                    displayName: prefillRequest.contact.displayName,
+                },
+            ]);
+        }
+        if (typeof prefillRequest.content === 'string') {
+            setContent(prefillRequest.content);
+        }
+        if (prefillRequest.timeSlot) {
+            setQuickTimeSlot(prefillRequest.timeSlot);
+        }
+        if (prefillRequest.entryType) {
+            setEntryType(prefillRequest.entryType);
+        }
+        setTimeout(() => inputRef.current?.focus?.(), 40);
+    }, [prefillRequest, inputRef]);
 
     useEffect(() => {
         return () => {
@@ -183,6 +211,53 @@ const QuickEntryBar = ({
         t,
     ]);
 
+    const effectiveQuery =
+        mentionQuery !== null ? mentionQuery : showContactPicker ? contactPickerSearch.toLowerCase().trim() : null;
+
+    useEffect(() => {
+        if (effectiveQuery === null) {
+            contactSearchSeqRef.current += 1;
+            return undefined;
+        }
+        const seq = ++contactSearchSeqRef.current;
+        const currentOwner = ownerId;
+        const timerId = setTimeout(async () => {
+            try {
+                const res = await api.get('/api/cards', {
+                    params: {
+                        search: effectiveQuery || undefined,
+                        limit: 15,
+                    },
+                });
+                if (seq !== contactSearchSeqRef.current || Number(currentOwner) !== Number(ownerIdRef.current)) {
+                    return;
+                }
+                const list = Array.isArray(res.data?.cards) ? res.data.cards : Array.isArray(res.data) ? res.data : [];
+                setServerContacts(list);
+            } catch {
+                // Fallback to local contacts pool
+            }
+        }, 200);
+        return () => clearTimeout(timerId);
+    }, [effectiveQuery, ownerId]);
+
+    const matchingContacts = useMemo(() => {
+        if (effectiveQuery === null) return [];
+        const pool = [
+            ...serverContacts,
+            ...contacts.filter((c) => !serverContacts.some((sc) => Number(sc.id) === Number(c.id))),
+        ];
+        const tokens = effectiveQuery.split(/\s+/).filter(Boolean);
+        return pool
+            .filter((c) => {
+                if (tokens.length === 0) return true;
+                const full =
+                    `${c.firstName || ''} ${c.lastName || ''} ${c.company || ''} ${c.phone || ''}`.toLowerCase();
+                return tokens.every((tok) => full.includes(tok));
+            })
+            .slice(0, 8);
+    }, [effectiveQuery, serverContacts, contacts]);
+
     if (!canWrite) return null;
 
     const handleToggleVoiceInput = () => {
@@ -233,8 +308,8 @@ const QuickEntryBar = ({
         const val = e.target.value;
         setContent(val);
 
-        // Detect trailing @token (no spaces inside query token so completed '@Ahmet Yılmaz ' closes dropdown)
-        const atMatch = val.match(/(?:^|\s)@([\p{L}\p{N}._-]{1,30})$/u);
+        // Detect trailing @token (supports 1 or 2 words like '@Ahmet Yıl'; trailing space after selection closes dropdown)
+        const atMatch = val.match(/(?:^|\s)@([\p{L}\p{N}._-]{1,30}(?:\s+[\p{L}\p{N}._-]{1,30})?)$/u);
         if (atMatch) {
             setMentionQuery(atMatch[1].toLowerCase().trim());
             setActiveSuggestionIdx(0);
@@ -243,20 +318,6 @@ const QuickEntryBar = ({
         }
     };
 
-    const effectiveQuery =
-        mentionQuery !== null ? mentionQuery : showContactPicker ? contactPickerSearch.toLowerCase().trim() : null;
-
-    const matchingContacts =
-        effectiveQuery !== null
-            ? contacts
-                  .filter((c) => {
-                      const full =
-                          `${c.firstName || ''} ${c.lastName || ''} ${c.company || ''} ${c.phone || ''}`.toLowerCase();
-                      return !effectiveQuery || full.includes(effectiveQuery);
-                  })
-                  .slice(0, 8)
-            : [];
-
     const handleSelectMention = (card) => {
         const fullName = `${card.firstName || ''} ${card.lastName || ''}`.trim() || card.company;
         if (!selectedContacts.some((sc) => sc.id === card.id)) {
@@ -264,7 +325,10 @@ const QuickEntryBar = ({
         }
         if (mentionQuery !== null) {
             setContent((prev) =>
-                prev.replace(/(?:^|\s)@[\p{L}\p{N}._-]{1,30}$/u, (m) => `${m.startsWith(' ') ? ' ' : ''}@${fullName} `),
+                prev.replace(
+                    /(?:^|\s)@[\p{L}\p{N}._-]{1,30}(?:\s+[\p{L}\p{N}._-]{1,30})?$/u,
+                    (m) => `${m.startsWith(' ') ? ' ' : ''}@${fullName} `,
+                ),
             );
         } else if (!content.includes(`@${fullName}`)) {
             setContent((prev) => (prev.trim() ? `${prev.trim()} @${fullName} ` : `@${fullName} `));

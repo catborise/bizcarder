@@ -90,6 +90,7 @@ const AgendaWorkspace = () => {
     // 8-second soft-delete Undo banner state
     const [undoDeleteState, setUndoDeleteState] = useState(null);
     const [restoringUndo, setRestoringUndo] = useState(false);
+    const [prefillRequest, setPrefillRequest] = useState(null);
 
     // Contact history drawer state
     const [contactDrawer, setContactDrawer] = useState(null); // { cardId, displayName, card, entries }
@@ -133,6 +134,35 @@ const AgendaWorkspace = () => {
         setSearchResults(null);
         setSearchPagesResults([]);
     }, [effectiveOwnerId]);
+
+    useEffect(() => {
+        try {
+            const rawPrefill =
+                typeof window !== 'undefined' && window.sessionStorage
+                    ? window.sessionStorage.getItem('agenda_prefill_draft')
+                    : null;
+            const historyPrefill = typeof window !== 'undefined' ? window.history?.state?.usr?.agendaPrefill : null;
+            const parsed = rawPrefill ? JSON.parse(rawPrefill) : historyPrefill;
+            if (rawPrefill && window.sessionStorage) {
+                window.sessionStorage.removeItem('agenda_prefill_draft');
+            }
+            if (parsed) {
+                if (parsed.selectedDate) setSelectedDate(parsed.selectedDate);
+                if (parsed.activeOwnerId !== undefined) {
+                    setActiveOwnerId(parsed.activeOwnerId ? Number(parsed.activeOwnerId) : null);
+                }
+                setPrefillRequest({
+                    seq: Date.now(),
+                    contact: parsed.contact || null,
+                    content: parsed.content || '',
+                    timeSlot: parsed.timeSlot || '',
+                    entryType: parsed.entryType || 'auto',
+                });
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
 
     useEffect(() => {
         const intervalId = setInterval(() => {
@@ -610,6 +640,59 @@ const AgendaWorkspace = () => {
             });
         } catch {
             showNotification(t('agenda.contactHistoryError', 'Kişi ajanda geçmişi yüklenemedi.'), 'error');
+        }
+    };
+
+    const handleRecordCallOutcome = async (entryId, outcome) => {
+        const targetDate = selectedDate;
+        const targetOwnerId = effectiveOwnerId;
+        try {
+            const res = await api.post(
+                `/api/agenda/entries/${entryId}/call-outcome`,
+                { outcome },
+                { headers: buildHeadersForOwner(targetOwnerId) },
+            );
+            const crmStatus = res.data?.crmLogStatus;
+            if (crmStatus === 'logged') {
+                showNotification(
+                    t(
+                        'agenda.callOutcomeLoggedSuccess',
+                        'Görüşme sonucu ajandaya ve kartvizit etkileşim geçmişine işlendi.',
+                    ),
+                    'success',
+                );
+            } else if (crmStatus === 'skipped_private') {
+                showNotification(
+                    t(
+                        'agenda.callOutcomePrivateSuccess',
+                        '🔒 Özel kayıt tamamlandı (Gizlilik nedeniyle kartvizit geçmişine yazılmadı).',
+                    ),
+                    'info',
+                );
+            } else if (crmStatus === 'skipped_no_card_access') {
+                showNotification(
+                    t(
+                        'agenda.callOutcomeNoCardAccessSuccess',
+                        'Ajanda kaydı tamamlandı (Kartvizit yetkisi olmadığı için CRM günlüğü atlandı).',
+                    ),
+                    'info',
+                );
+            } else {
+                showNotification(t('agenda.callOutcomeDoneSuccess', 'Görüşme sonucu ajandaya işlendi.'), 'success');
+            }
+
+            if (
+                targetDate === selectedDateRef.current &&
+                Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
+            ) {
+                await Promise.all([fetchDailyPage(targetDate, targetOwnerId), fetchYearOverview()]);
+            } else {
+                fetchYearOverview();
+            }
+            return true;
+        } catch {
+            showNotification(t('agenda.callOutcomeError', 'Görüşme sonucu kaydedilemedi.'), 'error');
+            return false;
         }
     };
 
@@ -1814,6 +1897,7 @@ const AgendaWorkspace = () => {
                 ownerId={effectiveOwnerId}
                 selectedDate={selectedDate}
                 isMobile={isMobile}
+                prefillRequest={prefillRequest}
                 onCreateEntry={handleCreateEntry}
                 inputRef={quickInputRef}
             />
@@ -1844,6 +1928,7 @@ const AgendaWorkspace = () => {
                 onMigrateUnfinished={handleMigrateUnfinished}
                 onSavePageNotes={handleSavePageNotes}
                 onOpenContactHistory={handleOpenContactHistory}
+                onRecordCallOutcome={handleRecordCallOutcome}
             />
 
             {/* Contact Agenda History Drawer ("Fihrist Kişi Geçmişi") */}
@@ -1930,6 +2015,26 @@ const AgendaWorkspace = () => {
                                     </a>
                                 </div>
                             )}
+                            <div style={{ marginTop: '6px' }}>
+                                <a
+                                    href={`/contacts?search=${encodeURIComponent(contactDrawer.displayName)}`}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        padding: '5px 10px',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--accent-primary)',
+                                        background: 'var(--accent-primary-transparent)',
+                                        color: 'var(--accent-primary)',
+                                        fontWeight: 700,
+                                        fontSize: '0.78rem',
+                                        textDecoration: 'none',
+                                    }}
+                                >
+                                    👤 {t('agenda.openInDirectoryBtn', 'Fihristte Kartı Aç →')}
+                                </a>
+                            </div>
                         </div>
                     )}
 

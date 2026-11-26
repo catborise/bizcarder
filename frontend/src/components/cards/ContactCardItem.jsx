@@ -46,6 +46,7 @@ const ContactCardItem = ({
     onOpenQr,
     onDownloadVCard,
     onOpenHistory,
+    onAddToAgenda,
     onEdit,
     onDeleteClick,
 }) => {
@@ -396,6 +397,26 @@ const ContactCardItem = ({
                             </span>
                             {isExpanded ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
                         </button>
+
+                        {onAddToAgenda && (
+                            <button
+                                type="button"
+                                onClick={() => onAddToAgenda(card)}
+                                className="glass-button-block"
+                                style={{
+                                    color: 'var(--accent-primary)',
+                                    padding: '9px 12px',
+                                    fontSize: '0.86rem',
+                                    border: '1px solid var(--accent-primary)',
+                                    background: 'var(--accent-primary-transparent)',
+                                    fontWeight: 700,
+                                }}
+                            >
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <FaCalendarCheck /> {t('cards:contacts.btn.addToAgenda', 'Ajandaya Ekle')}
+                                </span>
+                            </button>
+                        )}
 
                         {/* Hızlı Takip Butonları */}
                         <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>

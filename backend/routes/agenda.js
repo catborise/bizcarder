@@ -15,6 +15,7 @@ router.get('/export/pdf', resolveAgendaAccess('read'), agendaController.exportAg
 router.post('/entries', resolveAgendaAccess('write'), agendaController.createEntry);
 router.post('/entries/migrate-unfinished', resolveAgendaAccess('write'), agendaController.migrateUnfinishedEntries);
 router.post('/entries/:id/restore', resolveAgendaAccess('write'), agendaController.restoreEntry);
+router.post('/entries/:id/call-outcome', resolveAgendaAccess('write'), agendaController.recordCallOutcome);
 router.patch('/entries/:id', resolveAgendaAccess('write'), agendaController.updateEntry);
 router.delete('/entries/:id', resolveAgendaAccess('write'), agendaController.deleteEntry);
 

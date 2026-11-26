@@ -421,6 +421,19 @@
         "summaryOpenTasks": "Açık Görevler",
         "summaryNoOpenTasks": "Açık görev yok",
         "snooze10MinBtnShort": "+10 dk",
-        "postponeTomorrowBtnShort": "Yarın 09:00"
+        "postponeTomorrowBtnShort": "Yarın 09:00",
+        "restrictedContactLabel": "Kişi Erişime Kapalı",
+        "outcomeReachedHint": "Ulaşıldı işaretle ve kartvizit etkileşim geçmişine kaydet",
+        "outcomeReachedBtn": "Ulaşıldı",
+        "outcomeNoAnswerHint": "Ulaşılamadı olarak tamamla ve etkileşim geçmişine kaydet",
+        "outcomeNoAnswerBtn": "Ulaşılamadı",
+        "outcomeCallbackTomorrowHint": "Yarına yeni geri arama kaydı aç ve etkileşim geçmişine kaydet",
+        "outcomeCallbackTomorrowBtn": "Yarına Arama",
+        "callOutcomeLoggedSuccess": "Görüşme sonucu ajandaya ve kartvizit etkileşim geçmişine işlendi.",
+        "callOutcomePrivateSuccess": "🔒 Özel kayıt tamamlandı (Gizlilik nedeniyle kartvizit geçmişine yazılmadı).",
+        "callOutcomeNoCardAccessSuccess": "Ajanda kaydı tamamlandı (Kartvizit yetkisi olmadığı için CRM günlüğü atlandı).",
+        "callOutcomeDoneSuccess": "Görüşme sonucu ajandaya işlendi.",
+        "callOutcomeError": "Görüşme sonucu kaydedilemedi.",
+        "openInDirectoryBtn": "Fihristte Kartı Aç →"
     }
 }

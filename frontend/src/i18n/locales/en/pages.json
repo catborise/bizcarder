@@ -421,6 +421,19 @@
         "summaryOpenTasks": "Open Tasks",
         "summaryNoOpenTasks": "No open tasks",
         "snooze10MinBtnShort": "+10m",
-        "postponeTomorrowBtnShort": "Tmrw 09:00"
+        "postponeTomorrowBtnShort": "Tmrw 09:00",
+        "restrictedContactLabel": "Contact Unavailable",
+        "outcomeReachedHint": "Mark reached and log to business card interaction history",
+        "outcomeReachedBtn": "Reached",
+        "outcomeNoAnswerHint": "Complete as no answer and log to interaction history",
+        "outcomeNoAnswerBtn": "No Answer",
+        "outcomeCallbackTomorrowHint": "Schedule callback for tomorrow and log to interaction history",
+        "outcomeCallbackTomorrowBtn": "Call Tomorrow",
+        "callOutcomeLoggedSuccess": "Call outcome recorded in agenda and business card interaction log.",
+        "callOutcomePrivateSuccess": "🔒 Private entry completed (Skipped card interaction log for privacy).",
+        "callOutcomeNoCardAccessSuccess": "Agenda entry completed (CRM log skipped due to card access).",
+        "callOutcomeDoneSuccess": "Call outcome recorded in agenda.",
+        "callOutcomeError": "Failed to record call outcome.",
+        "openInDirectoryBtn": "Open Card in Directory →"
     }
 }

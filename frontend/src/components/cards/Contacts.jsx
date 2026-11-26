@@ -82,6 +82,16 @@ const Contacts = () => {
     const [selectedBulkTags, setSelectedBulkTags] = useState([]);
     const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false);
     const [isVcfExportConfirmOpen, setIsVcfExportConfirmOpen] = useState(false);
+    const [agendaModalCard, setAgendaModalCard] = useState(null);
+    const [agendaDelegations, setAgendaDelegations] = useState([]);
+    const [agendaForm, setAgendaForm] = useState({
+        date: () => new Date().toISOString().slice(0, 10),
+        timeSlot: '',
+        entryType: 'call',
+        content: '',
+        targetOwnerId: '',
+    });
+    const [submittingAgenda, setSubmittingAgenda] = useState(false);
     const { showNotification } = useNotification();
 
     useEffect(() => {
@@ -201,6 +211,82 @@ const Contacts = () => {
     const handleEdit = (card) => {
         setEditingCard(card);
         setIsModalOpen(true);
+    };
+
+    const handleOpenAddToAgenda = async (card) => {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const fullName = `${card.firstName || ''} ${card.lastName || ''}`.trim() || card.company || `#${card.id}`;
+        setAgendaModalCard(card);
+        setAgendaForm({
+            date: todayStr,
+            timeSlot: '',
+            entryType: 'call',
+            content: `@${fullName} ile görüşme / geri arama`,
+            targetOwnerId: '',
+        });
+        try {
+            const res = await api.get('/api/agenda/delegations');
+            const activeIncoming = (res.data?.incoming || []).filter(
+                (d) => d.isCurrentlyActive && d.permission === 'write',
+            );
+            setAgendaDelegations(activeIncoming);
+        } catch {
+            setAgendaDelegations([]);
+        }
+    };
+
+    const handleSaveToAgenda = async (e) => {
+        e.preventDefault();
+        if (!agendaModalCard || !agendaForm.content.trim() || submittingAgenda) return;
+        setSubmittingAgenda(true);
+        try {
+            const headers = agendaForm.targetOwnerId ? { 'X-Agenda-Owner-Id': String(agendaForm.targetOwnerId) } : {};
+            await api.post(
+                '/api/agenda/entries',
+                {
+                    date: agendaForm.date,
+                    timeSlot: agendaForm.timeSlot || undefined,
+                    entryType: agendaForm.entryType,
+                    content: agendaForm.content.trim(),
+                    contactIds: [agendaModalCard.id],
+                },
+                { headers },
+            );
+            showNotification(
+                t('cards:contacts.notify.addedToAgenda', 'Kişiye bağlı ajanda kaydı oluşturuldu.'),
+                'success',
+            );
+            setAgendaModalCard(null);
+        } catch {
+            showNotification(t('cards:contacts.notify.addToAgendaFailed', 'Ajanda kaydı eklenemedi.'), 'error');
+        } finally {
+            setSubmittingAgenda(false);
+        }
+    };
+
+    const handleOpenInAgendaPage = () => {
+        if (!agendaModalCard) return;
+        const fullName =
+            `${agendaModalCard.firstName || ''} ${agendaModalCard.lastName || ''}`.trim() ||
+            agendaModalCard.company ||
+            `#${agendaModalCard.id}`;
+        const draftPayload = {
+            selectedDate: agendaForm.date,
+            activeOwnerId: agendaForm.targetOwnerId ? Number(agendaForm.targetOwnerId) : null,
+            contact: { id: agendaModalCard.id, displayName: fullName },
+            content: agendaForm.content,
+            timeSlot: agendaForm.timeSlot,
+            entryType: agendaForm.entryType,
+        };
+        try {
+            if (typeof window !== 'undefined' && window.sessionStorage) {
+                window.sessionStorage.setItem('agenda_prefill_draft', JSON.stringify(draftPayload));
+            }
+        } catch {
+            // ignore storage errors
+        }
+        setAgendaModalCard(null);
+        navigate('/agenda', { state: { agendaPrefill: draftPayload } });
     };
 
     const openNewCardModal = () => {
@@ -646,6 +732,7 @@ const Contacts = () => {
                             onOpenQr={setQrModalCard}
                             onDownloadVCard={handleDownloadVCard}
                             onOpenHistory={setHistoryCard}
+                            onAddToAgenda={handleOpenAddToAgenda}
                             onEdit={handleEdit}
                             onDeleteClick={handleDeleteClick}
                         />
@@ -744,6 +831,254 @@ const Contacts = () => {
                 }}
             >
                 <AddCard onCardAdded={handleCardAddedOrUpdated} activeCard={editingCard} />
+            </Modal>
+
+            <Modal
+                title={t('cards:contacts.modal.addToAgendaTitle', '📅 Kişiyi Ajandaya Ekle')}
+                isOpen={Boolean(agendaModalCard)}
+                onClose={() => setAgendaModalCard(null)}
+                maxWidth="520px"
+            >
+                {agendaModalCard && (
+                    <form
+                        onSubmit={handleSaveToAgenda}
+                        style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+                    >
+                        <div
+                            style={{
+                                padding: '10px 12px',
+                                borderRadius: '10px',
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                border: '1px solid rgba(16, 185, 129, 0.35)',
+                                fontSize: '0.84rem',
+                            }}
+                        >
+                            <strong>
+                                @{agendaModalCard.firstName} {agendaModalCard.lastName}
+                            </strong>
+                            {agendaModalCard.company ? ` — ${agendaModalCard.company}` : ''}
+                            {agendaModalCard.phone ? ` (${agendaModalCard.phone})` : ''}
+                        </div>
+
+                        {agendaDelegations.length > 0 && (
+                            <div>
+                                <label
+                                    style={{
+                                        display: 'block',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        marginBottom: '4px',
+                                    }}
+                                >
+                                    {t('cards:contacts.modal.agendaTargetOwner', 'Hedef Ajanda')}
+                                </label>
+                                <select
+                                    value={agendaForm.targetOwnerId}
+                                    onChange={(e) =>
+                                        setAgendaForm((prev) => ({ ...prev, targetOwnerId: e.target.value }))
+                                    }
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 10px',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--glass-border)',
+                                        background: 'var(--bg-input)',
+                                        color: 'var(--text-primary)',
+                                    }}
+                                >
+                                    <option value="">
+                                        📓 {t('cards:contacts.modal.myOwnAgenda', 'Kendi Ajandam')}
+                                    </option>
+                                    {agendaDelegations.map((d) => (
+                                        <option key={d.id} value={d.principalUserId}>
+                                            🛡️ Vekâleten:{' '}
+                                            {d.principal?.displayName ||
+                                                d.principal?.username ||
+                                                `#${d.principalUserId}`}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                                gap: '10px',
+                            }}
+                        >
+                            <div>
+                                <label
+                                    style={{
+                                        display: 'block',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        marginBottom: '4px',
+                                    }}
+                                >
+                                    {t('cards:contacts.modal.agendaDate', 'Tarih')}
+                                </label>
+                                <input
+                                    type="date"
+                                    value={agendaForm.date}
+                                    onChange={(e) => setAgendaForm((prev) => ({ ...prev, date: e.target.value }))}
+                                    required
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 10px',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--glass-border)',
+                                        background: 'var(--bg-input)',
+                                        color: 'var(--text-primary)',
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label
+                                    style={{
+                                        display: 'block',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        marginBottom: '4px',
+                                    }}
+                                >
+                                    {t('cards:contacts.modal.agendaTime', 'Saat (Opsiyonel)')}
+                                </label>
+                                <input
+                                    type="time"
+                                    value={agendaForm.timeSlot}
+                                    onChange={(e) =>
+                                        setAgendaForm((prev) => ({
+                                            ...prev,
+                                            timeSlot: e.target.value,
+                                            entryType: e.target.value ? 'schedule' : prev.entryType,
+                                        }))
+                                    }
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 10px',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--glass-border)',
+                                        background: 'var(--bg-input)',
+                                        color: 'var(--text-primary)',
+                                    }}
+                                />
+                            </div>
+
+                            <div>
+                                <label
+                                    style={{
+                                        display: 'block',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        marginBottom: '4px',
+                                    }}
+                                >
+                                    {t('cards:contacts.modal.agendaType', 'Kayıt Türü')}
+                                </label>
+                                <select
+                                    value={agendaForm.entryType}
+                                    onChange={(e) => setAgendaForm((prev) => ({ ...prev, entryType: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 10px',
+                                        borderRadius: '8px',
+                                        border: '1px solid var(--glass-border)',
+                                        background: 'var(--bg-input)',
+                                        color: 'var(--text-primary)',
+                                    }}
+                                >
+                                    <option value="call">
+                                        📞 {t('cards:contacts.modal.typeCall', 'Telefon / Geri Arama')}
+                                    </option>
+                                    <option value="schedule">
+                                        🕒 {t('cards:contacts.modal.typeSchedule', 'Saatli Randevu')}
+                                    </option>
+                                    <option value="task">
+                                        ☑️ {t('cards:contacts.modal.typeTask', 'Yapılacak Görev')}
+                                    </option>
+                                    <option value="note">
+                                        📝 {t('cards:contacts.modal.typeNote', 'Görüşme Notu')}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label
+                                style={{
+                                    display: 'block',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 600,
+                                    marginBottom: '4px',
+                                }}
+                            >
+                                {t('cards:contacts.modal.agendaContent', 'Ajanda Notu / Gündem')}
+                            </label>
+                            <input
+                                type="text"
+                                value={agendaForm.content}
+                                onChange={(e) => setAgendaForm((prev) => ({ ...prev, content: e.target.value }))}
+                                required
+                                style={{
+                                    width: '100%',
+                                    padding: '9px 12px',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-input)',
+                                    color: 'var(--text-primary)',
+                                }}
+                            />
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: '8px',
+                                marginTop: '4px',
+                            }}
+                        >
+                            <button
+                                type="button"
+                                onClick={handleOpenInAgendaPage}
+                                style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--glass-bg)',
+                                    color: 'var(--text-primary)',
+                                    fontWeight: 600,
+                                    fontSize: '0.82rem',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {t('cards:contacts.modal.openInAgendaBtn', 'Ajandada Aç →')}
+                            </button>
+
+                            <button
+                                type="submit"
+                                disabled={!agendaForm.content.trim() || submittingAgenda}
+                                style={{
+                                    padding: '9px 16px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: 'var(--accent-primary)',
+                                    color: '#ffffff',
+                                    fontWeight: 700,
+                                    fontSize: '0.84rem',
+                                    cursor: agendaForm.content.trim() ? 'pointer' : 'not-allowed',
+                                }}
+                            >
+                                📅 {t('cards:contacts.modal.saveToAgendaBtn', 'Ajandaya Kaydet')}
+                            </button>
+                        </div>
+                    </form>
+                )}
             </Modal>
 
             <ContactsBulkBar

@@ -473,6 +473,44 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
             const restored = await agentA.post(`/api/agenda/entries/${tempEntry.body.id}/restore`).expect(200);
             expect(restored.body.id).toBe(tempEntry.body.id);
             expect(restored.body.deletedAt).toBeNull();
+
+            // P1 Group B: Call outcome logs to CRM InteractionLog for non-private entry, but skips for private entry
+            const callEntry = await agentA
+                .post('/api/agenda/entries')
+                .send({
+                    date: '2026-11-26',
+                    entryType: 'call',
+                    content: '@Ahmet Yılmaz geri aranacak',
+                    contactIds: [cardAhmet.id],
+                })
+                .expect(201);
+
+            const outcomeRes = await agentA
+                .post(`/api/agenda/entries/${callEntry.body.id}/call-outcome`)
+                .send({ outcome: 'callback_tomorrow' })
+                .expect(200);
+
+            expect(outcomeRes.body.entry.status).toBe('done');
+            expect(outcomeRes.body.crmLogStatus).toBe('logged');
+            expect(outcomeRes.body.followUpDate).toBe('2026-11-27');
+
+            const privCallEntry = await agentA
+                .post('/api/agenda/entries')
+                .send({
+                    date: '2026-11-26',
+                    entryType: 'call',
+                    content: 'Gizli yönetim araması',
+                    isPrivate: true,
+                    contactIds: [cardAhmet.id],
+                })
+                .expect(201);
+
+            const privOutcomeRes = await agentA
+                .post(`/api/agenda/entries/${privCallEntry.body.id}/call-outcome`)
+                .send({ outcome: 'reached' })
+                .expect(200);
+
+            expect(privOutcomeRes.body.crmLogStatus).toBe('skipped_private');
         });
 
         test('fetches date range (defaulting to non-private unless includePrivate=true) and exports corporate A4 PDF sheet (/api/agenda/export/pdf)', async () => {
