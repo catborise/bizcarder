@@ -92,7 +92,13 @@ const DelegationModal = ({ isOpen, onClose, delegationsData, onCreateDelegation,
                         border: '1px solid var(--glass-border)',
                     }}
                 >
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                            gap: '10px',
+                        }}
+                    >
                         <div>
                             <label
                                 htmlFor="delegate-user-select"
@@ -153,7 +159,13 @@ const DelegationModal = ({ isOpen, onClose, delegationsData, onCreateDelegation,
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                            gap: '10px',
+                        }}
+                    >
                         <div>
                             <label
                                 htmlFor="delegate-starts-at"

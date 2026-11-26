@@ -58,6 +58,7 @@ const AgendaWorkspace = () => {
     const [showDelegationModal, setShowDelegationModal] = useState(false);
     const [showShareModal, setShowShareModal] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
+    const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth <= 768 : false));
 
     useEffect(() => {
@@ -573,30 +574,32 @@ const AgendaWorkspace = () => {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: '12px',
-                    padding: '14px 18px',
+                    gap: isMobile ? '8px' : '12px',
+                    padding: isMobile ? '10px 12px' : '14px 18px',
                     borderRadius: '16px',
                     background: 'var(--bg-card)',
                     border: '1px solid var(--glass-border)',
                     boxShadow: 'var(--glass-shadow)',
-                    marginBottom: '14px',
+                    marginBottom: '12px',
                 }}
             >
                 {/* Left: Active Agenda Switcher + Date Flipper */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div
+                    style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '10px', flexWrap: 'wrap' }}
+                >
                     {delegationsData.incoming?.filter((d) => d.isCurrentlyActive).length > 0 && (
                         <select
                             aria-label={t('agenda.switchAgendaAria', 'Aktif Ajanda Seçimi')}
                             value={activeOwnerId || ''}
                             onChange={(e) => setActiveOwnerId(e.target.value ? Number(e.target.value) : null)}
                             style={{
-                                padding: '8px 12px',
+                                padding: '8px 10px',
                                 borderRadius: '10px',
                                 border: '1px solid var(--accent-warning)',
                                 background: 'var(--bg-input)',
                                 color: 'var(--text-primary)',
                                 fontWeight: 700,
-                                fontSize: '0.85rem',
+                                fontSize: '0.83rem',
                             }}
                         >
                             <option value="">📓 {t('agenda.myOwnAgendaOption', 'Kendi Ajandam')}</option>
@@ -611,13 +614,15 @@ const AgendaWorkspace = () => {
                         </select>
                     )}
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <button
                             type="button"
                             onClick={() => setSelectedDate((prev) => shiftDateString(prev, -1))}
                             aria-label={t('agenda.prevDay', 'Önceki Gün')}
                             title={t('agenda.prevDayHint', 'Önceki Gün (←)')}
                             style={{
+                                minWidth: isMobile ? '38px' : undefined,
+                                minHeight: isMobile ? '38px' : undefined,
                                 padding: '8px 10px',
                                 borderRadius: '9px',
                                 border: '1px solid var(--glass-border)',
@@ -626,6 +631,7 @@ const AgendaWorkspace = () => {
                                 cursor: 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
+                                justifyContent: 'center',
                             }}
                         >
                             <FaChevronLeft size={13} />
@@ -637,13 +643,14 @@ const AgendaWorkspace = () => {
                             onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
                             aria-label={t('agenda.datePickerAria', 'Ajanda Tarihi')}
                             style={{
-                                padding: '7px 10px',
+                                minHeight: isMobile ? '38px' : undefined,
+                                padding: isMobile ? '6px 8px' : '7px 10px',
                                 borderRadius: '9px',
                                 border: '1px solid var(--glass-border)',
                                 background: 'var(--bg-input)',
                                 color: 'var(--text-primary)',
                                 fontWeight: 700,
-                                fontSize: '0.88rem',
+                                fontSize: isMobile ? '0.82rem' : '0.88rem',
                             }}
                         />
 
@@ -653,6 +660,8 @@ const AgendaWorkspace = () => {
                             aria-label={t('agenda.nextDay', 'Sonraki Gün')}
                             title={t('agenda.nextDayHint', 'Sonraki Gün (→)')}
                             style={{
+                                minWidth: isMobile ? '38px' : undefined,
+                                minHeight: isMobile ? '38px' : undefined,
                                 padding: '8px 10px',
                                 borderRadius: '9px',
                                 border: '1px solid var(--glass-border)',
@@ -661,6 +670,7 @@ const AgendaWorkspace = () => {
                                 cursor: 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
+                                justifyContent: 'center',
                             }}
                         >
                             <FaChevronRight size={13} />
@@ -669,11 +679,16 @@ const AgendaWorkspace = () => {
                         <button
                             type="button"
                             onClick={() => setSelectedDate(getTodayLocal())}
+                            aria-label={t('agenda.todayBtn', 'Bugün')}
+                            title={t('agenda.todayBtn', 'Bugün')}
                             style={{
+                                minWidth: isMobile ? '38px' : undefined,
+                                minHeight: isMobile ? '38px' : undefined,
                                 display: 'flex',
                                 alignItems: 'center',
+                                justifyContent: 'center',
                                 gap: '5px',
-                                padding: '7px 12px',
+                                padding: isMobile ? '8px' : '7px 12px',
                                 borderRadius: '9px',
                                 border: '1px solid var(--accent-primary)',
                                 background: 'var(--accent-primary-transparent)',
@@ -683,63 +698,96 @@ const AgendaWorkspace = () => {
                                 cursor: 'pointer',
                             }}
                         >
-                            <FaCalendarDay size={12} />
-                            <span>{t('agenda.todayBtn', 'Bugün')}</span>
+                            <FaCalendarDay size={13} />
+                            {!isMobile && <span>{t('agenda.todayBtn', 'Bugün')}</span>}
                         </button>
                     </div>
 
-                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                        {formattedHumanDate}
-                    </div>
+                    {!isMobile && (
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                            {formattedHumanDate}
+                        </div>
+                    )}
                 </div>
 
-                {/* Right: Search + Vekâlet + Share + Print */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <form onSubmit={handleSearch} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <input
-                            type="search"
-                            value={searchQuery}
-                            onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                if (!e.target.value.trim()) setSearchResults(null);
-                            }}
-                            placeholder={t('agenda.searchPlaceholder', 'Ajandada ara...')}
-                            style={{
-                                padding: '7px 11px',
-                                borderRadius: '9px',
-                                border: '1px solid var(--glass-border)',
-                                background: 'var(--bg-input)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.83rem',
-                                width: '170px',
-                            }}
-                        />
+                {/* Right: Search + Vekâlet + Share + Print (Icon-Only on Mobile) */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '8px', flexWrap: 'wrap' }}>
+                    {isMobile ? (
                         <button
-                            type="submit"
+                            type="button"
+                            onClick={() => setShowMobileSearch((v) => !v)}
                             aria-label={t('agenda.searchBtnAria', 'Ajandada Ara')}
+                            title={t('agenda.searchBtnAria', 'Ajandada Ara')}
                             style={{
-                                padding: '8px 10px',
+                                minWidth: '38px',
+                                minHeight: '38px',
+                                padding: '8px',
                                 borderRadius: '9px',
-                                border: '1px solid var(--glass-border)',
-                                background: 'var(--glass-bg)',
-                                color: 'var(--text-primary)',
+                                border: showMobileSearch
+                                    ? '1px solid var(--accent-primary)'
+                                    : '1px solid var(--glass-border)',
+                                background: showMobileSearch ? 'var(--accent-primary-transparent)' : 'var(--glass-bg)',
+                                color: showMobileSearch ? 'var(--accent-primary)' : 'var(--text-primary)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
                                 cursor: 'pointer',
                             }}
                         >
-                            <FaSearch size={12} />
+                            <FaSearch size={13} />
                         </button>
-                    </form>
+                    ) : (
+                        <form onSubmit={handleSearch} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <input
+                                type="search"
+                                value={searchQuery}
+                                onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    if (!e.target.value.trim()) setSearchResults(null);
+                                }}
+                                placeholder={t('agenda.searchPlaceholder', 'Ajandada ara...')}
+                                style={{
+                                    padding: '7px 11px',
+                                    borderRadius: '9px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-input)',
+                                    color: 'var(--text-primary)',
+                                    fontSize: '0.83rem',
+                                    width: '170px',
+                                }}
+                            />
+                            <button
+                                type="submit"
+                                aria-label={t('agenda.searchBtnAria', 'Ajandada Ara')}
+                                style={{
+                                    padding: '8px 10px',
+                                    borderRadius: '9px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--glass-bg)',
+                                    color: 'var(--text-primary)',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <FaSearch size={12} />
+                            </button>
+                        </form>
+                    )}
 
                     {isOwner && (
                         <>
                             <button
                                 type="button"
                                 onClick={() => setShowDelegationModal(true)}
+                                aria-label={t('agenda.delegationBtn', 'Vekâlet / İzin')}
+                                title={t('agenda.delegationBtn', 'Vekâlet / İzin')}
                                 style={{
+                                    minWidth: isMobile ? '38px' : undefined,
+                                    minHeight: isMobile ? '38px' : undefined,
                                     display: 'flex',
                                     alignItems: 'center',
+                                    justifyContent: 'center',
                                     gap: '6px',
-                                    padding: '8px 12px',
+                                    padding: isMobile ? '8px' : '8px 12px',
                                     borderRadius: '9px',
                                     border: '1px solid var(--glass-border)',
                                     background: 'var(--glass-bg)',
@@ -749,18 +797,23 @@ const AgendaWorkspace = () => {
                                     cursor: 'pointer',
                                 }}
                             >
-                                <FaUserShield size={13} color="var(--accent-warning)" />
-                                <span>{t('agenda.delegationBtn', 'Vekâlet / İzin')}</span>
+                                <FaUserShield size={14} color="var(--accent-warning)" />
+                                {!isMobile && <span>{t('agenda.delegationBtn', 'Vekâlet / İzin')}</span>}
                             </button>
 
                             <button
                                 type="button"
                                 onClick={handleOpenShareModal}
+                                aria-label={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
+                                title={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
                                 style={{
+                                    minWidth: isMobile ? '38px' : undefined,
+                                    minHeight: isMobile ? '38px' : undefined,
                                     display: 'flex',
                                     alignItems: 'center',
+                                    justifyContent: 'center',
                                     gap: '6px',
-                                    padding: '8px 12px',
+                                    padding: isMobile ? '8px' : '8px 12px',
                                     borderRadius: '9px',
                                     border: '1px solid var(--glass-border)',
                                     background: 'var(--glass-bg)',
@@ -770,8 +823,8 @@ const AgendaWorkspace = () => {
                                     cursor: 'pointer',
                                 }}
                             >
-                                <FaShareAlt size={12} color="var(--accent-success)" />
-                                <span>{t('agenda.sharePageBtn', 'Sayfayı Paylaş')}</span>
+                                <FaShareAlt size={13} color="var(--accent-success)" />
+                                {!isMobile && <span>{t('agenda.sharePageBtn', 'Sayfayı Paylaş')}</span>}
                             </button>
                         </>
                     )}
@@ -779,12 +832,16 @@ const AgendaWorkspace = () => {
                     <button
                         type="button"
                         onClick={() => setShowPrintModal(true)}
+                        aria-label={t('agenda.printSheetBtn', 'Yazdır / PDF')}
                         title={t('agenda.printSheetBtn', 'Yazdır / PDF')}
                         style={{
+                            minWidth: isMobile ? '38px' : undefined,
+                            minHeight: isMobile ? '38px' : undefined,
                             display: 'flex',
                             alignItems: 'center',
+                            justifyContent: 'center',
                             gap: '6px',
-                            padding: '8px 12px',
+                            padding: isMobile ? '8px' : '8px 12px',
                             borderRadius: '9px',
                             border: '1px solid var(--glass-border)',
                             background: 'var(--glass-bg)',
@@ -795,9 +852,52 @@ const AgendaWorkspace = () => {
                         }}
                     >
                         <FaPrint size={13} color="var(--accent-primary)" />
-                        <span>{t('agenda.printSheetBtn', 'Yazdır / PDF')}</span>
+                        {!isMobile && <span>{t('agenda.printSheetBtn', 'Yazdır / PDF')}</span>}
                     </button>
                 </div>
+
+                {/* Collapsible Mobile Search Input Row */}
+                {isMobile && showMobileSearch && (
+                    <form
+                        onSubmit={handleSearch}
+                        style={{ display: 'flex', width: '100%', alignItems: 'center', gap: '6px', marginTop: '4px' }}
+                    >
+                        <input
+                            type="search"
+                            value={searchQuery}
+                            onChange={(e) => {
+                                setSearchQuery(e.target.value);
+                                if (!e.target.value.trim()) setSearchResults(null);
+                            }}
+                            placeholder={t('agenda.searchPlaceholder', 'Ajandada ara...')}
+                            style={{
+                                flex: 1,
+                                minHeight: '38px',
+                                padding: '7px 11px',
+                                borderRadius: '9px',
+                                border: '1px solid var(--glass-border)',
+                                background: 'var(--bg-input)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.85rem',
+                            }}
+                        />
+                        <button
+                            type="submit"
+                            aria-label={t('agenda.searchBtnAria', 'Ajandada Ara')}
+                            style={{
+                                minHeight: '38px',
+                                padding: '8px 12px',
+                                borderRadius: '9px',
+                                border: '1px solid var(--accent-primary)',
+                                background: 'var(--accent-primary)',
+                                color: '#ffffff',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaSearch size={12} />
+                        </button>
+                    </form>
+                )}
             </header>
 
             {/* Search Results Overlay Strip */}
@@ -1030,8 +1130,9 @@ const AgendaWorkspace = () => {
                                                     <button
                                                         type="button"
                                                         onClick={() => handleSnoozeReminder10Min(rem.id)}
+                                                        title={t('agenda.snooze10MinBtn', '+10 dk Ertele')}
                                                         style={{
-                                                            padding: '4px 8px',
+                                                            padding: '5px 8px',
                                                             borderRadius: '6px',
                                                             border: '1px solid var(--glass-border)',
                                                             background: 'var(--bg-card)',
@@ -1041,14 +1142,18 @@ const AgendaWorkspace = () => {
                                                             cursor: 'pointer',
                                                         }}
                                                     >
-                                                        ⏰ {t('agenda.snooze10MinBtn', '+10 dk Ertele')}
+                                                        ⏰{' '}
+                                                        {isMobile
+                                                            ? '+10dk'
+                                                            : t('agenda.snooze10MinBtn', '+10 dk Ertele')}
                                                     </button>
 
                                                     <button
                                                         type="button"
                                                         onClick={() => handlePostponeReminderTomorrow(rem.id)}
+                                                        title={t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
                                                         style={{
-                                                            padding: '4px 8px',
+                                                            padding: '5px 8px',
                                                             borderRadius: '6px',
                                                             border: '1px solid var(--glass-border)',
                                                             background: 'var(--bg-card)',
@@ -1058,7 +1163,10 @@ const AgendaWorkspace = () => {
                                                             cursor: 'pointer',
                                                         }}
                                                     >
-                                                        📅 {t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
+                                                        📅{' '}
+                                                        {isMobile
+                                                            ? '09:00'
+                                                            : t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
                                                     </button>
                                                 </>
                                             )}
@@ -1066,11 +1174,14 @@ const AgendaWorkspace = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => handleUpdateEntry(rem.id, { status: 'done' })}
+                                                aria-label={t('agenda.completeReminderBtn', 'Tamamla')}
+                                                title={t('agenda.completeReminderBtn', 'Tamamla')}
                                                 style={{
                                                     display: 'inline-flex',
                                                     alignItems: 'center',
+                                                    justifyContent: 'center',
                                                     gap: '4px',
-                                                    padding: '4px 9px',
+                                                    padding: isMobile ? '6px 9px' : '4px 9px',
                                                     borderRadius: '6px',
                                                     border: 'none',
                                                     background: 'var(--accent-success)',
@@ -1080,8 +1191,8 @@ const AgendaWorkspace = () => {
                                                     cursor: 'pointer',
                                                 }}
                                             >
-                                                <FaCheck size={10} />
-                                                <span>{t('agenda.completeReminderBtn', 'Tamamla')}</span>
+                                                <FaCheck size={11} />
+                                                {!isMobile && <span>{t('agenda.completeReminderBtn', 'Tamamla')}</span>}
                                             </button>
                                         </div>
                                     )}
@@ -1100,6 +1211,7 @@ const AgendaWorkspace = () => {
                 canWrite={canWrite}
                 ownerId={effectiveOwnerId}
                 selectedDate={selectedDate}
+                isMobile={isMobile}
                 onCreateEntry={handleCreateEntry}
                 inputRef={quickInputRef}
             />

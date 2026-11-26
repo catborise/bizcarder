@@ -393,6 +393,8 @@
         "mobileTabSchedule": "Günlük Program",
         "mobileTabNotepad": "Not Defteri",
         "mobileQuickNoteFab": "Hızlı Ajanda Notu Ekle",
-        "mobileQuickNoteFabLabel": "Hızlı Not"
+        "mobileQuickNoteFabLabel": "Hızlı Not",
+        "quickEntryPlaceholderMobile": "14:30 @Kişi notu veya aşağıdan seçin...",
+        "addEntryBtnShort": "Ekle"
     }
 }

@@ -393,6 +393,8 @@
         "mobileTabSchedule": "Daily Schedule",
         "mobileTabNotepad": "Notepad",
         "mobileQuickNoteFab": "Add Quick Agenda Note",
-        "mobileQuickNoteFabLabel": "Quick Note"
+        "mobileQuickNoteFabLabel": "Quick Note",
+        "quickEntryPlaceholderMobile": "14:30 @Contact note or tap chips below...",
+        "addEntryBtnShort": "Add"
     }
 }

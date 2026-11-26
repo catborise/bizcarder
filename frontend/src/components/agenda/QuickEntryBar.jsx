@@ -48,6 +48,7 @@ const QuickEntryBar = ({
     canWrite = true,
     ownerId,
     selectedDate,
+    isMobile = false,
     onCreateEntry,
     inputRef: externalRef,
 }) => {
@@ -360,35 +361,39 @@ const QuickEntryBar = ({
                 background: 'var(--glass-bg)',
                 border: '1px solid var(--glass-border)',
                 borderRadius: '14px',
-                padding: '12px 14px',
-                marginBottom: '16px',
+                padding: isMobile ? '10px 12px' : '12px 14px',
+                marginBottom: isMobile ? '12px' : '16px',
                 position: 'relative',
                 boxShadow: 'var(--glass-shadow)',
             }}
         >
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: isMobile ? '6px' : '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <input
                     ref={inputRef}
                     type="text"
                     value={content}
                     onChange={handleTextChange}
                     onKeyDown={handleInputKeyDown}
-                    placeholder={t(
-                        'agenda.quickEntryPlaceholder',
-                        '14:30 @Kişi ile görüşme #etiket !yarın 10:00 (Enter ile anında ajandaya yazın...)',
-                    )}
+                    placeholder={
+                        isMobile
+                            ? t('agenda.quickEntryPlaceholderMobile', '14:30 @Kişi notu veya aşağıdan seçin...')
+                            : t(
+                                  'agenda.quickEntryPlaceholder',
+                                  '14:30 @Kişi ile görüşme #etiket !yarın 10:00 (Enter ile anında ajandaya yazın...)',
+                              )
+                    }
                     aria-label={t('agenda.quickEntryAria', 'Hızlı ajanda satırı ekle')}
                     aria-expanded={matchingContacts.length > 0}
                     aria-autocomplete="list"
                     style={{
-                        flex: '1 1 240px',
-                        minHeight: '44px',
-                        padding: '10px 14px',
+                        flex: isMobile ? '1 1 180px' : '1 1 240px',
+                        minHeight: isMobile ? '42px' : '44px',
+                        padding: isMobile ? '8px 12px' : '10px 14px',
                         borderRadius: '10px',
                         border: '1px solid var(--glass-border)',
                         background: 'var(--bg-input)',
                         color: 'var(--text-primary)',
-                        fontSize: '0.95rem',
+                        fontSize: isMobile ? '0.9rem' : '0.95rem',
                     }}
                 />
 
@@ -399,12 +404,12 @@ const QuickEntryBar = ({
                         aria-label={t('agenda.voiceInputBtnAria', 'Sesle ajanda notu yazdır')}
                         title={t('agenda.voiceInputBtnAria', 'Sesle ajanda notu yazdır')}
                         style={{
-                            minHeight: '44px',
-                            minWidth: '44px',
+                            minHeight: isMobile ? '42px' : '44px',
+                            minWidth: isMobile ? '40px' : '44px',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            padding: '10px 12px',
+                            padding: isMobile ? '8px 10px' : '10px 12px',
                             borderRadius: '10px',
                             border: isListening ? '1px solid var(--accent-error)' : '1px solid var(--glass-border)',
                             background: isListening ? 'var(--accent-error-transparent)' : 'var(--bg-card)',
@@ -420,16 +425,21 @@ const QuickEntryBar = ({
                     <button
                         type="button"
                         onClick={() => setIsPrivate((v) => !v)}
+                        aria-label={
+                            isPrivate ? t('agenda.privateBadge', 'Özel Not') : t('agenda.publicBadge', 'Standart')
+                        }
                         title={t(
                             'agenda.privateToggleHint',
                             'Özel işaretlenen notlar vekil sekretere ve dış paylaşım linklerine gizlenir',
                         )}
                         style={{
-                            minHeight: '44px',
+                            minHeight: isMobile ? '42px' : '44px',
+                            minWidth: isMobile ? '40px' : undefined,
                             display: 'flex',
                             alignItems: 'center',
+                            justifyContent: 'center',
                             gap: '6px',
-                            padding: '9px 12px',
+                            padding: isMobile ? '8px 10px' : '9px 12px',
                             borderRadius: '10px',
                             border: isPrivate ? '1px solid var(--accent-warning)' : '1px solid var(--glass-border)',
                             background: isPrivate ? 'rgba(245, 158, 11, 0.18)' : 'transparent',
@@ -440,33 +450,39 @@ const QuickEntryBar = ({
                         }}
                     >
                         {isPrivate ? <FaLock size={12} /> : <FaLockOpen size={12} />}
-                        <span>
-                            {isPrivate ? t('agenda.privateBadge', 'Özel Not') : t('agenda.publicBadge', 'Standart')}
-                        </span>
+                        {!isMobile && (
+                            <span>
+                                {isPrivate ? t('agenda.privateBadge', 'Özel Not') : t('agenda.publicBadge', 'Standart')}
+                            </span>
+                        )}
                     </button>
                 )}
 
                 <button
                     type="submit"
                     disabled={!content.trim() || submitting}
+                    aria-label={t('agenda.addEntryBtn', 'Ajandaya Yaz')}
                     style={{
-                        minHeight: '44px',
+                        minHeight: isMobile ? '42px' : '44px',
                         display: 'flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: '6px',
-                        padding: '10px 18px',
+                        padding: isMobile ? '8px 14px' : '10px 18px',
                         borderRadius: '10px',
                         border: 'none',
                         background: 'var(--accent-primary)',
                         color: '#ffffff',
                         fontWeight: 700,
-                        fontSize: '0.88rem',
+                        fontSize: isMobile ? '0.84rem' : '0.88rem',
                         cursor: content.trim() ? 'pointer' : 'not-allowed',
                         opacity: content.trim() ? 1 : 0.6,
                     }}
                 >
                     <FaPlus size={12} />
-                    <span>{t('agenda.addEntryBtn', 'Ajandaya Yaz')}</span>
+                    <span>
+                        {isMobile ? t('agenda.addEntryBtnShort', 'Ekle') : t('agenda.addEntryBtn', 'Ajandaya Yaz')}
+                    </span>
                 </button>
             </div>
 
@@ -575,11 +591,13 @@ const QuickEntryBar = ({
             <div
                 style={{
                     display: 'flex',
-                    flexWrap: 'wrap',
+                    flexWrap: isMobile ? 'nowrap' : 'wrap',
+                    overflowX: isMobile ? 'auto' : 'visible',
                     gap: '6px',
                     alignItems: 'center',
                     marginTop: '10px',
                     paddingTop: '8px',
+                    paddingBottom: isMobile ? '2px' : 0,
                     borderTop: '1px dashed var(--glass-border)',
                 }}
             >
@@ -589,6 +607,7 @@ const QuickEntryBar = ({
                     onClick={() => setShowContactPicker((prev) => !prev)}
                     style={{
                         minHeight: '34px',
+                        flexShrink: 0,
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '5px',
@@ -607,7 +626,15 @@ const QuickEntryBar = ({
                 </button>
 
                 {/* 1-Tap Quick Time Presets + Time Input */}
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                <div
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        flexWrap: isMobile ? 'nowrap' : 'wrap',
+                        flexShrink: 0,
+                    }}
+                >
                     {QUICK_TIME_PRESETS.map((slot) => {
                         const active = quickTimeSlot === slot;
                         return (
@@ -617,6 +644,7 @@ const QuickEntryBar = ({
                                 onClick={() => setQuickTimeSlot((prev) => (prev === slot ? '' : slot))}
                                 style={{
                                     minHeight: '34px',
+                                    flexShrink: 0,
                                     padding: '4px 9px',
                                     borderRadius: '8px',
                                     border: active
@@ -642,6 +670,7 @@ const QuickEntryBar = ({
                         onChange={(e) => setQuickTimeSlot(e.target.value)}
                         style={{
                             minHeight: '34px',
+                            flexShrink: 0,
                             padding: '3px 7px',
                             borderRadius: '8px',
                             border: '1px solid var(--glass-border)',
@@ -653,7 +682,15 @@ const QuickEntryBar = ({
                 </div>
 
                 {/* 1-Tap Quick Reminder Chips */}
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                <div
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        flexWrap: isMobile ? 'nowrap' : 'wrap',
+                        flexShrink: 0,
+                    }}
+                >
                     {reminderPresets.map((preset) => {
                         const active = quickReminderPreset === preset.key;
                         return (
@@ -665,6 +702,7 @@ const QuickEntryBar = ({
                                 }
                                 style={{
                                     minHeight: '34px',
+                                    flexShrink: 0,
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '4px',
@@ -746,12 +784,22 @@ const QuickEntryBar = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    flexWrap: 'wrap',
+                    flexWrap: isMobile ? 'nowrap' : 'wrap',
+                    overflowX: isMobile ? 'auto' : 'visible',
                     gap: '8px',
                     marginTop: '10px',
+                    paddingBottom: isMobile ? '2px' : 0,
                 }}
             >
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div
+                    style={{
+                        display: 'flex',
+                        gap: '6px',
+                        flexWrap: isMobile ? 'nowrap' : 'wrap',
+                        flexShrink: 0,
+                        alignItems: 'center',
+                    }}
+                >
                     {typeOptions.map((opt) => (
                         <button
                             key={opt.key}
@@ -759,6 +807,7 @@ const QuickEntryBar = ({
                             onClick={() => setEntryType(opt.key)}
                             style={{
                                 minHeight: '32px',
+                                flexShrink: 0,
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: '4px',
@@ -782,7 +831,15 @@ const QuickEntryBar = ({
                 </div>
 
                 {/* Selected Contact Chips & Quick Tag Selector */}
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div
+                    style={{
+                        display: 'flex',
+                        gap: '6px',
+                        flexWrap: isMobile ? 'nowrap' : 'wrap',
+                        flexShrink: 0,
+                        alignItems: 'center',
+                    }}
+                >
                     {selectedContacts.map((c) => (
                         <span
                             key={c.id}
