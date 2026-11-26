@@ -20,7 +20,25 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
     const monthNames = isTr ? TR_MONTHS : EN_MONTHS;
     const weekdayNames = isTr ? TR_WEEKDAYS : EN_WEEKDAYS;
 
-    const [mobileExpanded, setMobileExpanded] = useState(false);
+    const [calendarExpanded, setCalendarExpanded] = useState(() => {
+        try {
+            return localStorage.getItem('crm_agenda_calendar_expanded') === 'true';
+        } catch {
+            return false;
+        }
+    });
+
+    const toggleCalendarExpanded = () => {
+        setCalendarExpanded((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem('crm_agenda_calendar_expanded', String(next));
+            } catch {
+                // ignore storage issues
+            }
+            return next;
+        });
+    };
 
     const [yearStr, monthStr, dayStr] = selectedDate.split('-');
     const currentYear = Number(yearStr);
@@ -41,7 +59,7 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
     const handleDayClick = (dayNum) => {
         const nextDate = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
         onSelectDate(nextDate);
-        if (isMobile) setMobileExpanded(false);
+        if (isMobile) setCalendarExpanded(false);
     };
 
     const sevenDayWindow = [-3, -2, -1, 0, 1, 2, 3].map((offset) => {
@@ -52,119 +70,134 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
         return { dateKey, dayNum, weekdayLabel, isSelected: dateKey === selectedDate };
     });
 
-    const showFullCalendar = !isMobile || mobileExpanded;
+    const currentMonthStat = monthsSummary.find((m) => m.month === currentMonth);
+    const currentMonthOpen = currentMonthStat?.openEntries || 0;
+    const currentMonthTotal = currentMonthStat?.totalEntries || 0;
 
     return (
         <div
             style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '10px',
-                marginBottom: isMobile ? '12px' : '16px',
+                gap: '8px',
+                marginBottom: '12px',
             }}
         >
-            {/* Mobile Compact 7-Day Strip + Expand Full Calendar Toggle */}
-            {isMobile && (
+            {/* Compact 7-Day Quick Strip + Collapsible Full Year/Month Binder Toggle (Desktop & Mobile) */}
+            <div
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    padding: '6px 10px',
+                    borderRadius: '12px',
+                    background: 'var(--glass-bg)',
+                    border: '1px solid var(--glass-border)',
+                }}
+            >
                 <div
                     style={{
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '6px',
-                        padding: '8px',
-                        borderRadius: '12px',
-                        background: 'var(--glass-bg)',
-                        border: '1px solid var(--glass-border)',
+                        gap: isMobile ? '4px' : '6px',
+                        overflowX: 'auto',
+                        flex: 1,
                     }}
                 >
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: '4px',
-                            overflowX: 'auto',
-                            flex: 1,
-                        }}
-                    >
-                        {sevenDayWindow.map((item) => {
-                            const dayStat = daysMap[item.dateKey];
-                            const hasOpen = (dayStat?.open || 0) > 0;
-                            const hasAny = (dayStat?.total || 0) > 0 || dayStat?.hasNotes;
-                            return (
-                                <button
-                                    key={item.dateKey}
-                                    type="button"
-                                    aria-label={item.dateKey}
-                                    aria-pressed={item.isSelected}
-                                    title={item.dateKey}
-                                    onClick={() => onSelectDate(item.dateKey)}
-                                    style={{
-                                        minWidth: '42px',
-                                        minHeight: '48px',
-                                        flex: 1,
-                                        borderRadius: '10px',
-                                        border: item.isSelected
-                                            ? '2px solid var(--accent-primary)'
-                                            : '1px solid transparent',
-                                        background: item.isSelected
-                                            ? 'var(--accent-primary)'
-                                            : hasOpen
-                                              ? 'rgba(245, 158, 11, 0.16)'
-                                              : hasAny
-                                                ? 'rgba(16, 185, 129, 0.14)'
-                                                : 'var(--bg-card)',
-                                        color: item.isSelected ? '#ffffff' : 'var(--text-primary)',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: '2px',
-                                        cursor: 'pointer',
-                                        padding: '4px 2px',
-                                    }}
-                                >
-                                    <span style={{ fontSize: '0.66rem', opacity: 0.85, fontWeight: 600 }}>
-                                        {item.weekdayLabel}
-                                    </span>
-                                    <span style={{ fontSize: '0.88rem', fontWeight: 800 }}>{item.dayNum}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={() => setMobileExpanded((prev) => !prev)}
-                        aria-expanded={mobileExpanded}
-                        style={{
-                            minHeight: '48px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '3px',
-                            padding: '6px 10px',
-                            borderRadius: '10px',
-                            border: mobileExpanded
-                                ? '1px solid var(--accent-warning)'
-                                : '1px solid var(--glass-border)',
-                            background: mobileExpanded ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-card)',
-                            color: mobileExpanded ? 'var(--accent-warning)' : 'var(--text-primary)',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                        }}
-                    >
-                        <FaCalendarAlt size={12} />
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            {monthNames[currentMonth - 1]}
-                            {mobileExpanded ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
-                        </span>
-                    </button>
+                    {sevenDayWindow.map((item) => {
+                        const dayStat = daysMap[item.dateKey];
+                        const hasOpen = (dayStat?.open || 0) > 0;
+                        const hasAny = (dayStat?.total || 0) > 0 || dayStat?.hasNotes;
+                        return (
+                            <button
+                                key={item.dateKey}
+                                type="button"
+                                aria-label={item.dateKey}
+                                aria-pressed={item.isSelected}
+                                title={item.dateKey}
+                                onClick={() => onSelectDate(item.dateKey)}
+                                style={{
+                                    minWidth: isMobile ? '42px' : '54px',
+                                    minHeight: isMobile ? '44px' : '36px',
+                                    flex: isMobile ? 1 : '0 1 82px',
+                                    borderRadius: '9px',
+                                    border: item.isSelected
+                                        ? '2px solid var(--accent-primary)'
+                                        : '1px solid transparent',
+                                    background: item.isSelected
+                                        ? 'var(--accent-primary)'
+                                        : hasOpen
+                                          ? 'rgba(245, 158, 11, 0.16)'
+                                          : hasAny
+                                            ? 'rgba(16, 185, 129, 0.14)'
+                                            : 'var(--bg-card)',
+                                    color: item.isSelected ? '#ffffff' : 'var(--text-primary)',
+                                    display: 'flex',
+                                    flexDirection: isMobile ? 'column' : 'row',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: isMobile ? '2px' : '5px',
+                                    cursor: 'pointer',
+                                    padding: isMobile ? '4px 2px' : '4px 8px',
+                                }}
+                            >
+                                <span style={{ fontSize: '0.7rem', opacity: 0.85, fontWeight: 600 }}>
+                                    {item.weekdayLabel}
+                                </span>
+                                <span style={{ fontSize: '0.86rem', fontWeight: 800 }}>{item.dayNum}</span>
+                            </button>
+                        );
+                    })}
                 </div>
-            )}
 
-            {showFullCalendar && (
+                <button
+                    type="button"
+                    onClick={toggleCalendarExpanded}
+                    aria-expanded={calendarExpanded}
+                    title={t('agenda.toggleYearBinderHint', '12 Aylık Fihrist ve 30 Günlük Tam Şeridi Aç / Kapat')}
+                    style={{
+                        minHeight: isMobile ? '44px' : '36px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        padding: isMobile ? '6px 10px' : '6px 12px',
+                        borderRadius: '9px',
+                        border: calendarExpanded ? '1px solid var(--accent-warning)' : '1px solid var(--glass-border)',
+                        background: calendarExpanded ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-card)',
+                        color: calendarExpanded ? 'var(--accent-warning)' : 'var(--text-primary)',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                    }}
+                >
+                    <FaCalendarAlt size={12} />
+                    <span>
+                        {isMobile
+                            ? monthNames[currentMonth - 1]
+                            : `${t('agenda.yearBinderBtn', 'Yıllık Fihrist')} (${monthNames[currentMonth - 1]} ${currentYear})`}
+                    </span>
+                    {!isMobile && currentMonthTotal > 0 && (
+                        <span
+                            style={{
+                                fontSize: '0.68rem',
+                                padding: '1px 6px',
+                                borderRadius: '999px',
+                                background:
+                                    currentMonthOpen > 0 ? 'rgba(245, 158, 11, 0.25)' : 'rgba(16, 185, 129, 0.2)',
+                                color: currentMonthOpen > 0 ? 'var(--accent-warning)' : 'var(--accent-success)',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {currentMonthOpen > 0 ? `${currentMonthOpen}/${currentMonthTotal}` : currentMonthTotal}
+                        </span>
+                    )}
+                    {calendarExpanded ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
+                </button>
+            </div>
+
+            {calendarExpanded && (
                 <>
                     {/* 12-Month Physical Binder Tabs */}
                     <div

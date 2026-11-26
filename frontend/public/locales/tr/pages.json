@@ -451,6 +451,15 @@
         "preparingIcs": "Takvim Hazırlanıyor...",
         "downloadIcsBtn": "Takvime Aktar (.ics)",
         "icsDownloadError": "Takvim (.ics) dosyası oluşturulamadı.",
-        "exportSingleIcsHint": "Randevuyu Outlook / Google / Apple Takvime aktar (.ics)"
+        "exportSingleIcsHint": "Randevuyu Outlook / Google / Apple Takvime aktar (.ics)",
+        "toggleQuickToolsAria": "Hızlı Seçiciler",
+        "toggleQuickToolsHint": "Saat, @Kişi, Hatırlatıcı, Tür ve #Etiket seçicilerini aç/kapat",
+        "quickToolsBtn": "Seçenekler",
+        "toggleYearBinderHint": "12 Aylık Fihrist ve 30 Günlük Tam Şeridi Aç / Kapat",
+        "yearBinderBtn": "Yıllık Fihrist",
+        "toggleSummaryStripHint": "Sabah özet haplarını göster / gizle",
+        "daySummaryBadge": "Gün Özeti",
+        "callOutcomeTriggerBtn": "Sonuç İşle",
+        "closeOutcomeMenuAria": "Kapat"
     }
 }

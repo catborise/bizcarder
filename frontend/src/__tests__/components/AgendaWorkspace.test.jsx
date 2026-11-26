@@ -286,10 +286,10 @@ describe('AgendaWorkspace Component', () => {
 
         render(<AgendaWorkspace />);
 
-        // P0-1: Due & Overdue Reminders Inbox
-        await waitFor(() => {
-            expect(screen.getByText(/Bugün & Geciken Hatırlatmalar/i)).toBeInTheDocument();
-        });
+        // P0-1: Due & Overdue Reminders Inbox (expand collapsible reminders drawer)
+        const remToggleBtn = await screen.findByText(/Bugün & Geciken Hatırlatmalar/i);
+        expect(remToggleBtn).toBeInTheDocument();
+        fireEvent.click(remToggleBtn);
         expect(screen.getByText(/\+10 dk Ertele/i)).toBeInTheDocument();
 
         // P0-2: Time Conflict detection & Rolled over badge
@@ -306,7 +306,9 @@ describe('AgendaWorkspace Component', () => {
         fireEvent.click(selectiveBtn);
         expect(screen.getByText(/Günü Kapat & Açık İşleri Seçerek Devret/i)).toBeInTheDocument();
 
-        // Mobile-friendly 1-tap time chip & reminder preset + live parsed preview
+        // Expand QuickEntryBar smart options drawer ("Seçenekler") and pick time chip & reminder preset
+        const quickOptionsBtn = screen.getByLabelText(/Hızlı Seçiciler/i);
+        fireEvent.click(quickOptionsBtn);
         const timeChip = screen.getByText(/🕒 14:00/i);
         fireEvent.click(timeChip);
         const remChips = screen.getAllByText(/Yarın 09:00/i);

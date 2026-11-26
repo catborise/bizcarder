@@ -451,6 +451,15 @@
         "preparingIcs": "Preparing Calendar...",
         "downloadIcsBtn": "Export Calendar (.ics)",
         "icsDownloadError": "Failed to generate calendar (.ics) file.",
-        "exportSingleIcsHint": "Export appointment to Outlook / Google / Apple Calendar (.ics)"
+        "exportSingleIcsHint": "Export appointment to Outlook / Google / Apple Calendar (.ics)",
+        "toggleQuickToolsAria": "Quick Selectors",
+        "toggleQuickToolsHint": "Toggle Time, @Contact, Reminder, Type, and #Tag selectors",
+        "quickToolsBtn": "Options",
+        "toggleYearBinderHint": "Toggle 12-Month Binder and 30-Day Full Strip",
+        "yearBinderBtn": "Year Binder",
+        "toggleSummaryStripHint": "Show / hide morning summary pills",
+        "daySummaryBadge": "Day Summary",
+        "callOutcomeTriggerBtn": "Log Outcome",
+        "closeOutcomeMenuAria": "Close"
     }
 }

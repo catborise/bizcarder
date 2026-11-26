@@ -27,6 +27,8 @@ import {
     FaCheckSquare,
     FaLock,
     FaStickyNote,
+    FaChevronDown,
+    FaChevronUp,
 } from 'react-icons/fa';
 
 function getTodayLocal() {
@@ -69,6 +71,14 @@ const AgendaWorkspace = () => {
     const [showShareModal, setShowShareModal] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
+    const [showRemindersDrawer, setShowRemindersDrawer] = useState(false);
+    const [showMorningSummaryPills, setShowMorningSummaryPills] = useState(() => {
+        try {
+            return localStorage.getItem('crm_agenda_summary_collapsed') !== 'true';
+        } catch {
+            return true;
+        }
+    });
     const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth <= 768 : false));
 
     useEffect(() => {
@@ -1541,189 +1551,16 @@ const AgendaWorkspace = () => {
                 isMobile={isMobile}
             />
 
-            {/* P1: Single-Row Compact Morning Summary Cards (Next Appointment, Pending Calls, Open Tasks) */}
-            {showMorningSummaryStrip && (
+            {/* Unified Compact Morning Summary Pills & Collapsible Due Reminders Bar */}
+            {(showMorningSummaryStrip || dueReminders.length > 0) && (
                 <div
                     role="region"
                     aria-label={t('agenda.morningSummaryAria', 'Bugün Sabah Özeti')}
                     style={{
                         display: 'flex',
-                        flexWrap: isMobile ? 'nowrap' : 'wrap',
-                        overflowX: isMobile ? 'auto' : 'visible',
-                        gap: '8px',
-                        marginBottom: '12px',
-                        paddingBottom: isMobile ? '2px' : 0,
-                    }}
-                >
-                    {/* Card 1: Next Appointment */}
-                    <div
-                        style={{
-                            flex: isMobile ? '0 0 240px' : '1 1 220px',
-                            minWidth: isMobile ? '220px' : '0',
-                            maxWidth: isMobile ? '240px' : undefined,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 12px',
-                            borderRadius: '11px',
-                            background: 'var(--bg-card)',
-                            border: '1px solid var(--glass-border)',
-                            boxShadow: 'var(--glass-shadow)',
-                            fontSize: '0.8rem',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <FaClock size={13} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-                        <strong style={{ color: 'var(--text-primary)', flexShrink: 0 }}>
-                            {t('agenda.summaryNextAppointment', 'Sıradaki Randevu')}:
-                        </strong>
-                        {nextAppointment ? (
-                            <span
-                                style={{
-                                    color: 'var(--text-secondary)',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                }}
-                            >
-                                {`${nextAppointment.timeSlot || '--:--'} • ${nextAppointment.content}`}
-                            </span>
-                        ) : (
-                            <span style={{ color: 'var(--text-tertiary)' }}>{t('agenda.summaryNone', 'Yok')}</span>
-                        )}
-                        <span
-                            style={{
-                                marginLeft: 'auto',
-                                padding: '1px 7px',
-                                borderRadius: '999px',
-                                background: 'var(--accent-primary-transparent)',
-                                color: 'var(--accent-primary)',
-                                fontWeight: 700,
-                                fontSize: '0.72rem',
-                                flexShrink: 0,
-                            }}
-                        >
-                            {openTimedAppointments.length}
-                        </span>
-                    </div>
-
-                    {/* Card 2: Pending Phone / Callbacks */}
-                    <div
-                        style={{
-                            flex: isMobile ? '0 0 220px' : '1 1 200px',
-                            minWidth: isMobile ? '200px' : '0',
-                            maxWidth: isMobile ? '220px' : undefined,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 12px',
-                            borderRadius: '11px',
-                            background: 'var(--bg-card)',
-                            border: '1px solid var(--glass-border)',
-                            boxShadow: 'var(--glass-shadow)',
-                            fontSize: '0.8rem',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <FaPhoneAlt size={12} color="var(--accent-success)" style={{ flexShrink: 0 }} />
-                        <strong style={{ color: 'var(--text-primary)', flexShrink: 0 }}>
-                            {t('agenda.summaryPendingCalls', 'Geri Aramalar')}:
-                        </strong>
-                        <span
-                            style={{
-                                color: 'var(--text-secondary)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
-                            {openCallEntries[0]
-                                ? `• ${openCallEntries[0].content}`
-                                : t('agenda.summaryNoPendingCalls', 'Bekleyen arama yok')}
-                        </span>
-                        <span
-                            style={{
-                                marginLeft: 'auto',
-                                padding: '1px 7px',
-                                borderRadius: '999px',
-                                background: 'rgba(16, 185, 129, 0.16)',
-                                color: 'var(--accent-success)',
-                                fontWeight: 700,
-                                fontSize: '0.72rem',
-                                flexShrink: 0,
-                            }}
-                        >
-                            {openCallEntries.length}
-                        </span>
-                    </div>
-
-                    {/* Card 3: Open Tasks & Follow-ups */}
-                    <div
-                        style={{
-                            flex: isMobile ? '0 0 220px' : '1 1 200px',
-                            minWidth: isMobile ? '200px' : '0',
-                            maxWidth: isMobile ? '220px' : undefined,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 12px',
-                            borderRadius: '11px',
-                            background: 'var(--bg-card)',
-                            border: '1px solid var(--glass-border)',
-                            boxShadow: 'var(--glass-shadow)',
-                            fontSize: '0.8rem',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <FaCheckSquare size={12} color="var(--accent-warning)" style={{ flexShrink: 0 }} />
-                        <strong style={{ color: 'var(--text-primary)', flexShrink: 0 }}>
-                            {t('agenda.summaryOpenTasks', 'Açık Görevler')}:
-                        </strong>
-                        <span
-                            style={{
-                                color: 'var(--text-secondary)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                            }}
-                        >
-                            {openTaskEntries[0]
-                                ? `• ${openTaskEntries[0].content}`
-                                : t('agenda.summaryNoOpenTasks', 'Açık görev yok')}
-                        </span>
-                        <span
-                            style={{
-                                marginLeft: 'auto',
-                                padding: '1px 7px',
-                                borderRadius: '999px',
-                                background: 'rgba(245, 158, 11, 0.16)',
-                                color: 'var(--accent-warning)',
-                                fontWeight: 700,
-                                fontSize: '0.72rem',
-                                flexShrink: 0,
-                            }}
-                        >
-                            {openTaskEntries.length}
-                        </span>
-                    </div>
-                </div>
-            )}
-
-            {/* P0-1: Due & Overdue Reminders Inbox Strip */}
-            {dueReminders.length > 0 && (
-                <div
-                    role="region"
-                    aria-label={t('agenda.dueRemindersTitle', 'Bugün & Geciken Hatırlatmalar')}
-                    style={{
-                        padding: '12px 16px',
-                        marginBottom: '14px',
-                        borderRadius: '14px',
-                        background: 'var(--bg-card)',
-                        border: '1px solid var(--accent-warning)',
-                        boxShadow: 'var(--glass-shadow)',
-                        display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
+                        marginBottom: '12px',
                     }}
                 >
                     <div
@@ -1731,185 +1568,471 @@ const AgendaWorkspace = () => {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            flexWrap: 'wrap',
-                            gap: '8px',
+                            flexWrap: isMobile ? 'nowrap' : 'wrap',
+                            overflowX: isMobile ? 'auto' : 'visible',
+                            gap: '6px',
+                            padding: '6px 10px',
+                            borderRadius: '11px',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--glass-border)',
+                            boxShadow: 'var(--glass-shadow)',
                         }}
                     >
-                        <strong
+                        <div
                             style={{
-                                display: 'inline-flex',
+                                display: 'flex',
                                 alignItems: 'center',
-                                gap: '7px',
-                                fontSize: '0.86rem',
-                                color: 'var(--text-primary)',
+                                gap: '6px',
+                                flexWrap: isMobile ? 'nowrap' : 'wrap',
+                                flex: 1,
+                                minWidth: 0,
                             }}
                         >
-                            <FaBell size={13} color="var(--accent-warning)" />
-                            <span>
-                                {t('agenda.dueRemindersTitle', 'Bugün & Geciken Hatırlatmalar')} ({dueReminders.length})
-                            </span>
-                        </strong>
-                    </div>
-
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '6px',
-                            maxHeight: '190px',
-                            overflowY: 'auto',
-                        }}
-                    >
-                        {dueReminders.map((rem) => {
-                            const remTime = new Date(rem.reminderAt);
-                            const isOverdue = remTime.getTime() <= Date.now();
-                            const canModifyRem =
-                                canWrite &&
-                                (isOwner || Number(rem.createdBy?.id || rem.createdByUserId) === Number(user?.id));
-                            return (
-                                <div
-                                    key={rem.id}
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        flexWrap: 'wrap',
-                                        gap: '8px',
-                                        padding: '8px 10px',
-                                        borderRadius: '10px',
-                                        border: isOverdue
-                                            ? '1px solid var(--accent-error)'
-                                            : '1px solid var(--glass-border)',
-                                        background: isOverdue ? 'var(--accent-error-transparent)' : 'var(--glass-bg)',
-                                        fontSize: '0.83rem',
-                                    }}
-                                >
-                                    <div
-                                        style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+                            {showMorningSummaryStrip && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowMorningSummaryPills((prev) => {
+                                                const next = !prev;
+                                                try {
+                                                    localStorage.setItem('crm_agenda_summary_collapsed', String(!next));
+                                                } catch {
+                                                    // ignore storage errors
+                                                }
+                                                return next;
+                                            })
+                                        }
+                                        aria-expanded={showMorningSummaryPills}
+                                        title={t(
+                                            'agenda.toggleSummaryStripHint',
+                                            'Sabah özet haplarını göster / gizle',
+                                        )}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '4px',
+                                            padding: '4px 8px',
+                                            borderRadius: '8px',
+                                            border: '1px solid var(--glass-border)',
+                                            background: 'var(--glass-bg)',
+                                            color: 'var(--text-secondary)',
+                                            fontSize: '0.73rem',
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            flexShrink: 0,
+                                        }}
                                     >
-                                        <span
-                                            style={{
-                                                padding: '2px 7px',
-                                                borderRadius: '6px',
-                                                fontWeight: 700,
-                                                fontSize: '0.73rem',
-                                                background: isOverdue
-                                                    ? 'var(--accent-error)'
-                                                    : 'rgba(245, 158, 11, 0.2)',
-                                                color: isOverdue ? '#ffffff' : 'var(--accent-warning)',
-                                            }}
-                                        >
-                                            {isOverdue
-                                                ? t('agenda.reminderOverdueBadge', 'Gecikti')
-                                                : t('agenda.reminderTodayBadge', 'Bugün')}{' '}
-                                            •{' '}
-                                            {remTime.toLocaleTimeString(
-                                                (i18n.language || 'tr').startsWith('tr') ? 'tr-TR' : 'en-US',
-                                                {
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                },
-                                            )}
-                                        </span>
+                                        <span>📊 {t('agenda.daySummaryBadge', 'Gün Özeti')}</span>
+                                        {showMorningSummaryPills ? (
+                                            <FaChevronUp size={9} />
+                                        ) : (
+                                            <FaChevronDown size={9} />
+                                        )}
+                                    </button>
 
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedDate(rem.date)}
-                                            style={{
-                                                border: 'none',
-                                                background: 'transparent',
-                                                color: 'var(--accent-primary)',
-                                                fontWeight: 700,
-                                                cursor: 'pointer',
-                                                padding: 0,
-                                                fontSize: '0.8rem',
-                                            }}
-                                        >
-                                            [{rem.date}]
-                                        </button>
-
-                                        <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
-                                            {rem.content}
-                                        </span>
-                                    </div>
-
-                                    {canWrite && (
-                                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                                            {canModifyRem && (
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleSnoozeReminder10Min(rem.id)}
-                                                        title={t('agenda.snooze10MinBtn', '+10 dk Ertele')}
-                                                        style={{
-                                                            padding: '5px 8px',
-                                                            borderRadius: '6px',
-                                                            border: '1px solid var(--glass-border)',
-                                                            background: 'var(--bg-card)',
-                                                            color: 'var(--text-primary)',
-                                                            fontSize: '0.74rem',
-                                                            fontWeight: 600,
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        ⏰{' '}
-                                                        {isMobile
-                                                            ? t('agenda.snooze10MinBtnShort', '+10 dk')
-                                                            : t('agenda.snooze10MinBtn', '+10 dk Ertele')}
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handlePostponeReminderTomorrow(rem.id)}
-                                                        title={t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
-                                                        style={{
-                                                            padding: '5px 8px',
-                                                            borderRadius: '6px',
-                                                            border: '1px solid var(--glass-border)',
-                                                            background: 'var(--bg-card)',
-                                                            color: 'var(--text-primary)',
-                                                            fontSize: '0.74rem',
-                                                            fontWeight: 600,
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        📅{' '}
-                                                        {isMobile
-                                                            ? t('agenda.postponeTomorrowBtnShort', 'Yarın 09:00')
-                                                            : t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
-                                                    </button>
-                                                </>
-                                            )}
-
+                                    {showMorningSummaryPills && (
+                                        <>
+                                            {/* Pill 1: Next Appointment */}
                                             <button
                                                 type="button"
-                                                onClick={() => handleUpdateEntry(rem.id, { status: 'done' })}
-                                                aria-label={t('agenda.completeReminderBtn', 'Tamamla')}
-                                                title={t('agenda.completeReminderBtn', 'Tamamla')}
+                                                onClick={() =>
+                                                    setNotepadFocusRequest({
+                                                        seq: Date.now(),
+                                                        pageTab: 'left',
+                                                        filterTab: 'schedule',
+                                                    })
+                                                }
                                                 style={{
                                                     display: 'inline-flex',
                                                     alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    gap: '4px',
-                                                    padding: isMobile ? '6px 9px' : '4px 9px',
-                                                    borderRadius: '6px',
-                                                    border: 'none',
-                                                    background: 'var(--accent-success)',
-                                                    color: '#ffffff',
-                                                    fontSize: '0.74rem',
-                                                    fontWeight: 700,
+                                                    gap: '6px',
+                                                    padding: '4px 10px',
+                                                    borderRadius: '8px',
+                                                    background: 'var(--glass-bg)',
+                                                    border: '1px solid var(--glass-border)',
+                                                    fontSize: '0.76rem',
+                                                    color: 'var(--text-primary)',
+                                                    whiteSpace: 'nowrap',
+                                                    maxWidth: isMobile ? '220px' : '280px',
+                                                    overflow: 'hidden',
                                                     cursor: 'pointer',
                                                 }}
                                             >
-                                                <FaCheck size={11} />
-                                                {!isMobile && <span>{t('agenda.completeReminderBtn', 'Tamamla')}</span>}
+                                                <FaClock
+                                                    size={11}
+                                                    color="var(--accent-primary)"
+                                                    style={{ flexShrink: 0 }}
+                                                />
+                                                <strong style={{ flexShrink: 0 }}>
+                                                    {t('agenda.summaryNextAppointment', 'Sıradaki Randevu')}:
+                                                </strong>
+                                                {nextAppointment ? (
+                                                    <span
+                                                        style={{
+                                                            color: 'var(--text-secondary)',
+                                                            overflow: 'hidden',
+                                                            textOverflow: 'ellipsis',
+                                                        }}
+                                                    >
+                                                        {`${nextAppointment.timeSlot || '--:--'} • ${nextAppointment.content}`}
+                                                    </span>
+                                                ) : (
+                                                    <span style={{ color: 'var(--text-tertiary)' }}>
+                                                        {t('agenda.summaryNone', 'Yok')}
+                                                    </span>
+                                                )}
+                                                <span
+                                                    style={{
+                                                        padding: '1px 6px',
+                                                        borderRadius: '999px',
+                                                        background: 'var(--accent-primary-transparent)',
+                                                        color: 'var(--accent-primary)',
+                                                        fontWeight: 700,
+                                                        fontSize: '0.7rem',
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {openTimedAppointments.length}
+                                                </span>
                                             </button>
-                                        </div>
+
+                                            {/* Pill 2: Pending Phone / Callbacks */}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setNotepadFocusRequest({
+                                                        seq: Date.now(),
+                                                        pageTab: 'left',
+                                                        filterTab: 'call',
+                                                    })
+                                                }
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px',
+                                                    padding: '4px 10px',
+                                                    borderRadius: '8px',
+                                                    background: 'var(--glass-bg)',
+                                                    border: '1px solid var(--glass-border)',
+                                                    fontSize: '0.76rem',
+                                                    color: 'var(--text-primary)',
+                                                    whiteSpace: 'nowrap',
+                                                    maxWidth: isMobile ? '200px' : '240px',
+                                                    overflow: 'hidden',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                <FaPhoneAlt
+                                                    size={11}
+                                                    color="var(--accent-success)"
+                                                    style={{ flexShrink: 0 }}
+                                                />
+                                                <strong style={{ flexShrink: 0 }}>
+                                                    {t('agenda.summaryPendingCalls', 'Geri Aramalar')}:
+                                                </strong>
+                                                <span
+                                                    style={{
+                                                        color: 'var(--text-secondary)',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                    }}
+                                                >
+                                                    {openCallEntries[0]
+                                                        ? openCallEntries[0].content
+                                                        : t('agenda.summaryNoPendingCalls', 'Bekleyen arama yok')}
+                                                </span>
+                                                <span
+                                                    style={{
+                                                        padding: '1px 6px',
+                                                        borderRadius: '999px',
+                                                        background: 'rgba(16, 185, 129, 0.16)',
+                                                        color: 'var(--accent-success)',
+                                                        fontWeight: 700,
+                                                        fontSize: '0.7rem',
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {openCallEntries.length}
+                                                </span>
+                                            </button>
+
+                                            {/* Pill 3: Open Tasks & Follow-ups */}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setNotepadFocusRequest({
+                                                        seq: Date.now(),
+                                                        pageTab: 'left',
+                                                        filterTab: 'task',
+                                                    })
+                                                }
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px',
+                                                    padding: '4px 10px',
+                                                    borderRadius: '8px',
+                                                    background: 'var(--glass-bg)',
+                                                    border: '1px solid var(--glass-border)',
+                                                    fontSize: '0.76rem',
+                                                    color: 'var(--text-primary)',
+                                                    whiteSpace: 'nowrap',
+                                                    maxWidth: isMobile ? '200px' : '240px',
+                                                    overflow: 'hidden',
+                                                    cursor: 'pointer',
+                                                }}
+                                            >
+                                                <FaCheckSquare
+                                                    size={11}
+                                                    color="var(--accent-warning)"
+                                                    style={{ flexShrink: 0 }}
+                                                />
+                                                <strong style={{ flexShrink: 0 }}>
+                                                    {t('agenda.summaryOpenTasks', 'Açık Görevler')}:
+                                                </strong>
+                                                <span
+                                                    style={{
+                                                        color: 'var(--text-secondary)',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                    }}
+                                                >
+                                                    {openTaskEntries[0]
+                                                        ? openTaskEntries[0].content
+                                                        : t('agenda.summaryNoOpenTasks', 'Açık görev yok')}
+                                                </span>
+                                                <span
+                                                    style={{
+                                                        padding: '1px 6px',
+                                                        borderRadius: '999px',
+                                                        background: 'rgba(245, 158, 11, 0.16)',
+                                                        color: 'var(--accent-warning)',
+                                                        fontWeight: 700,
+                                                        fontSize: '0.7rem',
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {openTaskEntries.length}
+                                                </span>
+                                            </button>
+                                        </>
                                     )}
-                                </div>
-                            );
-                        })}
+                                </>
+                            )}
+                        </div>
+
+                        {/* Collapsible Due & Overdue Reminders Trigger Button */}
+                        {dueReminders.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setShowRemindersDrawer((prev) => !prev)}
+                                aria-expanded={showRemindersDrawer}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--accent-warning)',
+                                    background: showRemindersDrawer
+                                        ? 'rgba(245, 158, 11, 0.22)'
+                                        : 'rgba(245, 158, 11, 0.14)',
+                                    color: 'var(--accent-warning)',
+                                    fontSize: '0.76rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <FaBell size={11} />
+                                <span>
+                                    {t('agenda.dueRemindersTitle', 'Bugün & Geciken Hatırlatmalar')} (
+                                    {dueReminders.length})
+                                </span>
+                                {showRemindersDrawer ? <FaChevronUp size={9} /> : <FaChevronDown size={9} />}
+                            </button>
+                        )}
                     </div>
+
+                    {/* Collapsible Due & Overdue Reminders Drawer */}
+                    {dueReminders.length > 0 && showRemindersDrawer && (
+                        <div
+                            role="region"
+                            aria-label={t('agenda.dueRemindersTitle', 'Bugün & Geciken Hatırlatmalar')}
+                            style={{
+                                padding: '10px 14px',
+                                borderRadius: '12px',
+                                background: 'var(--bg-card)',
+                                border: '1px solid var(--accent-warning)',
+                                boxShadow: 'var(--glass-shadow)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '6px',
+                                maxHeight: '190px',
+                                overflowY: 'auto',
+                            }}
+                        >
+                            {dueReminders.map((rem) => {
+                                const remTime = new Date(rem.reminderAt);
+                                const isOverdue = remTime.getTime() <= Date.now();
+                                const canModifyRem =
+                                    canWrite &&
+                                    (isOwner || Number(rem.createdBy?.id || rem.createdByUserId) === Number(user?.id));
+                                return (
+                                    <div
+                                        key={rem.id}
+                                        style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            flexWrap: 'wrap',
+                                            gap: '8px',
+                                            padding: '7px 10px',
+                                            borderRadius: '9px',
+                                            border: isOverdue
+                                                ? '1px solid var(--accent-error)'
+                                                : '1px solid var(--glass-border)',
+                                            background: isOverdue
+                                                ? 'var(--accent-error-transparent)'
+                                                : 'var(--glass-bg)',
+                                            fontSize: '0.81rem',
+                                        }}
+                                    >
+                                        <div
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '8px',
+                                                flexWrap: 'wrap',
+                                            }}
+                                        >
+                                            <span
+                                                style={{
+                                                    padding: '2px 7px',
+                                                    borderRadius: '6px',
+                                                    fontWeight: 700,
+                                                    fontSize: '0.72rem',
+                                                    background: isOverdue
+                                                        ? 'var(--accent-error)'
+                                                        : 'rgba(245, 158, 11, 0.2)',
+                                                    color: isOverdue ? '#ffffff' : 'var(--accent-warning)',
+                                                }}
+                                            >
+                                                {isOverdue
+                                                    ? t('agenda.reminderOverdueBadge', 'Gecikti')
+                                                    : t('agenda.reminderTodayBadge', 'Bugün')}{' '}
+                                                •{' '}
+                                                {remTime.toLocaleTimeString(
+                                                    (i18n.language || 'tr').startsWith('tr') ? 'tr-TR' : 'en-US',
+                                                    {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                    },
+                                                )}
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedDate(rem.date)}
+                                                style={{
+                                                    border: 'none',
+                                                    background: 'transparent',
+                                                    color: 'var(--accent-primary)',
+                                                    fontWeight: 700,
+                                                    cursor: 'pointer',
+                                                    padding: 0,
+                                                    fontSize: '0.79rem',
+                                                }}
+                                            >
+                                                [{rem.date}]
+                                            </button>
+
+                                            <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
+                                                {rem.content}
+                                            </span>
+                                        </div>
+
+                                        {canWrite && (
+                                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                                {canModifyRem && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleSnoozeReminder10Min(rem.id)}
+                                                            title={t('agenda.snooze10MinBtn', '+10 dk Ertele')}
+                                                            style={{
+                                                                padding: '4px 8px',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid var(--glass-border)',
+                                                                background: 'var(--bg-card)',
+                                                                color: 'var(--text-primary)',
+                                                                fontSize: '0.73rem',
+                                                                fontWeight: 600,
+                                                                cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            ⏰{' '}
+                                                            {isMobile
+                                                                ? t('agenda.snooze10MinBtnShort', '+10 dk')
+                                                                : t('agenda.snooze10MinBtn', '+10 dk Ertele')}
+                                                        </button>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handlePostponeReminderTomorrow(rem.id)}
+                                                            title={t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
+                                                            style={{
+                                                                padding: '4px 8px',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid var(--glass-border)',
+                                                                background: 'var(--bg-card)',
+                                                                color: 'var(--text-primary)',
+                                                                fontSize: '0.73rem',
+                                                                fontWeight: 600,
+                                                                cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            📅{' '}
+                                                            {isMobile
+                                                                ? t('agenda.postponeTomorrowBtnShort', 'Yarın 09:00')
+                                                                : t('agenda.postponeTomorrowBtn', 'Yarın 09:00')}
+                                                        </button>
+                                                    </>
+                                                )}
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleUpdateEntry(rem.id, { status: 'done' })}
+                                                    aria-label={t('agenda.completeReminderBtn', 'Tamamla')}
+                                                    title={t('agenda.completeReminderBtn', 'Tamamla')}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        gap: '4px',
+                                                        padding: isMobile ? '6px 9px' : '4px 9px',
+                                                        borderRadius: '6px',
+                                                        border: 'none',
+                                                        background: 'var(--accent-success)',
+                                                        color: '#ffffff',
+                                                        fontSize: '0.73rem',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    <FaCheck size={11} />
+                                                    {!isMobile && (
+                                                        <span>{t('agenda.completeReminderBtn', 'Tamamla')}</span>
+                                                    )}
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             )}
 

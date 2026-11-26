@@ -14,6 +14,9 @@ import {
     FaMicrophone,
     FaMicrophoneSlash,
     FaTimes,
+    FaSlidersH,
+    FaChevronDown,
+    FaChevronUp,
 } from 'react-icons/fa';
 
 const QUICK_TIME_PRESETS = ['09:30', '11:00', '14:00', '15:30', '17:00'];
@@ -72,10 +75,17 @@ const QuickEntryBar = ({
     const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
     const [submitting, setSubmitting] = useState(false);
 
-    // Mobile-friendly 1-tap chips state
+    // Mobile-friendly 1-tap chips state & collapsible smart drawer
     const [quickTimeSlot, setQuickTimeSlot] = useState('');
     const [quickReminderPreset, setQuickReminderPreset] = useState(''); // '' | 'plus1h' | 'today16' | 'tomorrow09'
     const [isListening, setIsListening] = useState(false);
+    const [showQuickTools, setShowQuickTools] = useState(false);
+    const activeQuickOptionsCount =
+        (quickTimeSlot ? 1 : 0) +
+        (quickReminderPreset ? 1 : 0) +
+        (entryType !== 'auto' ? 1 : 0) +
+        selectedContacts.length +
+        selectedTags.length;
 
     const ownerIdRef = useRef(ownerId);
     ownerIdRef.current = ownerId;
@@ -485,6 +495,59 @@ const QuickEntryBar = ({
                     </button>
                 )}
 
+                <button
+                    type="button"
+                    onClick={() => setShowQuickTools((prev) => !prev)}
+                    aria-expanded={showQuickTools}
+                    aria-label={t('agenda.toggleQuickToolsAria', 'Hızlı Seçiciler')}
+                    title={t(
+                        'agenda.toggleQuickToolsHint',
+                        'Saat, @Kişi, Hatırlatıcı, Tür ve #Etiket seçicilerini aç/kapat',
+                    )}
+                    style={{
+                        minHeight: isMobile ? '42px' : '44px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        padding: isMobile ? '8px 10px' : '9px 12px',
+                        borderRadius: '10px',
+                        border:
+                            showQuickTools || activeQuickOptionsCount > 0
+                                ? '1px solid var(--accent-primary)'
+                                : '1px solid var(--glass-border)',
+                        background:
+                            showQuickTools || activeQuickOptionsCount > 0
+                                ? 'var(--accent-primary-transparent)'
+                                : 'var(--bg-card)',
+                        color:
+                            showQuickTools || activeQuickOptionsCount > 0
+                                ? 'var(--accent-primary)'
+                                : 'var(--text-secondary)',
+                        fontWeight: 600,
+                        fontSize: '0.8rem',
+                        cursor: 'pointer',
+                    }}
+                >
+                    <FaSlidersH size={12} />
+                    {!isMobile && <span>{t('agenda.quickToolsBtn', 'Seçenekler')}</span>}
+                    {activeQuickOptionsCount > 0 && (
+                        <span
+                            style={{
+                                padding: '1px 6px',
+                                borderRadius: '999px',
+                                background: 'var(--accent-primary)',
+                                color: '#ffffff',
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                            }}
+                        >
+                            {activeQuickOptionsCount}
+                        </span>
+                    )}
+                    {showQuickTools ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
+                </button>
+
                 {isOwner && (
                     <button
                         type="button"
@@ -651,147 +714,8 @@ const QuickEntryBar = ({
                 </div>
             )}
 
-            {/* Mobile-Friendly 1-Tap Smart Toolbar: Quick Time Chips + @Kişi Picker + Quick Reminder Chips */}
-            <div
-                style={{
-                    display: 'flex',
-                    flexWrap: isMobile ? 'nowrap' : 'wrap',
-                    overflowX: isMobile ? 'auto' : 'visible',
-                    gap: '6px',
-                    alignItems: 'center',
-                    marginTop: '10px',
-                    paddingTop: '8px',
-                    paddingBottom: isMobile ? '2px' : 0,
-                    borderTop: '1px dashed var(--glass-border)',
-                }}
-            >
-                {/* 1-Tap @Contact Picker Button */}
-                <button
-                    type="button"
-                    onClick={() => setShowContactPicker((prev) => !prev)}
-                    style={{
-                        minHeight: '34px',
-                        flexShrink: 0,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '5px 10px',
-                        borderRadius: '8px',
-                        border: showContactPicker ? '1px solid var(--accent-success)' : '1px solid var(--glass-border)',
-                        background: showContactPicker ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-card)',
-                        color: showContactPicker ? 'var(--accent-success)' : 'var(--text-secondary)',
-                        fontSize: '0.76rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                    }}
-                >
-                    <FaUserTag size={11} />
-                    <span>{t('agenda.pickContactChipBtn', '@Kişi Seç')}</span>
-                </button>
-
-                {/* 1-Tap Quick Time Presets + Time Input */}
-                <div
-                    style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        flexWrap: isMobile ? 'nowrap' : 'wrap',
-                        flexShrink: 0,
-                    }}
-                >
-                    {QUICK_TIME_PRESETS.map((slot) => {
-                        const active = quickTimeSlot === slot;
-                        return (
-                            <button
-                                key={slot}
-                                type="button"
-                                onClick={() => setQuickTimeSlot((prev) => (prev === slot ? '' : slot))}
-                                style={{
-                                    minHeight: '34px',
-                                    flexShrink: 0,
-                                    padding: '4px 9px',
-                                    borderRadius: '8px',
-                                    border: active
-                                        ? '1px solid var(--accent-primary)'
-                                        : '1px solid var(--glass-border)',
-                                    background: active ? 'var(--accent-primary-transparent)' : 'var(--bg-card)',
-                                    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                                    fontSize: '0.75rem',
-                                    fontFamily: 'monospace',
-                                    fontWeight: active ? 700 : 600,
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                🕒 {slot}
-                            </button>
-                        );
-                    })}
-
-                    <input
-                        type="time"
-                        aria-label={t('agenda.customQuickTimeAria', 'Özel saat seç')}
-                        value={quickTimeSlot}
-                        onChange={(e) => setQuickTimeSlot(e.target.value)}
-                        style={{
-                            minHeight: '34px',
-                            flexShrink: 0,
-                            padding: '3px 7px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--glass-border)',
-                            background: 'var(--bg-input)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.76rem',
-                        }}
-                    />
-                </div>
-
-                {/* 1-Tap Quick Reminder Chips */}
-                <div
-                    style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        flexWrap: isMobile ? 'nowrap' : 'wrap',
-                        flexShrink: 0,
-                    }}
-                >
-                    {reminderPresets.map((preset) => {
-                        const active = quickReminderPreset === preset.key;
-                        return (
-                            <button
-                                key={preset.key}
-                                type="button"
-                                onClick={() =>
-                                    setQuickReminderPreset((prev) => (prev === preset.key ? '' : preset.key))
-                                }
-                                style={{
-                                    minHeight: '34px',
-                                    flexShrink: 0,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '4px 9px',
-                                    borderRadius: '8px',
-                                    border: active
-                                        ? '1px solid var(--accent-warning)'
-                                        : '1px solid var(--glass-border)',
-                                    background: active ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-card)',
-                                    color: active ? 'var(--accent-warning)' : 'var(--text-secondary)',
-                                    fontSize: '0.74rem',
-                                    fontWeight: active ? 700 : 500,
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <FaBell size={10} />
-                                <span>{preset.label}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {/* Live Parsed Summary Strip (shows what system understood before hitting Enter) */}
-            {livePreview.hasAnySignal && (
+            {/* Live Parsed Summary Strip & Selected @Contact Chips (visible whenever user types or selects options) */}
+            {(livePreview.hasAnySignal || selectedContacts.length > 0) && (
                 <div
                     style={{
                         display: 'flex',
@@ -839,71 +763,7 @@ const QuickEntryBar = ({
                             🔔 {livePreview.reminderLabel}
                         </span>
                     )}
-                </div>
-            )}
 
-            {/* Quick Type Pills, Linked @Contacts & #Tags */}
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: isMobile ? 'nowrap' : 'wrap',
-                    overflowX: isMobile ? 'auto' : 'visible',
-                    gap: '8px',
-                    marginTop: '10px',
-                    paddingBottom: isMobile ? '2px' : 0,
-                }}
-            >
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: '6px',
-                        flexWrap: isMobile ? 'nowrap' : 'wrap',
-                        flexShrink: 0,
-                        alignItems: 'center',
-                    }}
-                >
-                    {typeOptions.map((opt) => (
-                        <button
-                            key={opt.key}
-                            type="button"
-                            onClick={() => setEntryType(opt.key)}
-                            style={{
-                                minHeight: '32px',
-                                flexShrink: 0,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '5px 11px',
-                                borderRadius: '999px',
-                                border:
-                                    entryType === opt.key
-                                        ? '1px solid var(--accent-primary)'
-                                        : '1px solid var(--glass-border)',
-                                background: entryType === opt.key ? 'var(--accent-primary-transparent)' : 'transparent',
-                                color: entryType === opt.key ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                                fontSize: '0.76rem',
-                                fontWeight: entryType === opt.key ? 700 : 500,
-                                cursor: 'pointer',
-                            }}
-                        >
-                            {opt.icon}
-                            <span>{opt.label}</span>
-                        </button>
-                    ))}
-                </div>
-
-                {/* Selected Contact Chips & Quick Tag Selector */}
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: '6px',
-                        flexWrap: isMobile ? 'nowrap' : 'wrap',
-                        flexShrink: 0,
-                        alignItems: 'center',
-                    }}
-                >
                     {selectedContacts.map((c) => (
                         <span
                             key={c.id}
@@ -911,15 +771,15 @@ const QuickEntryBar = ({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '5px',
-                                padding: '4px 10px',
+                                padding: '2px 8px',
                                 borderRadius: '999px',
                                 background: 'rgba(16, 185, 129, 0.16)',
                                 color: 'var(--accent-success)',
-                                fontSize: '0.76rem',
+                                fontSize: '0.74rem',
                                 fontWeight: 600,
                             }}
                         >
-                            <FaUserTag size={11} />@{c.displayName}
+                            <FaUserTag size={10} />@{c.displayName}
                             <button
                                 type="button"
                                 onClick={() => removeContactChip(c.id)}
@@ -935,32 +795,243 @@ const QuickEntryBar = ({
                             </button>
                         </span>
                     ))}
-
-                    {tags.slice(0, 8).map((tag) => {
-                        const active = selectedTags.some((st) => st.id === tag.id);
-                        return (
-                            <button
-                                key={tag.id}
-                                type="button"
-                                onClick={() => toggleTag(tag)}
-                                style={{
-                                    minHeight: '32px',
-                                    padding: '4px 9px',
-                                    borderRadius: '999px',
-                                    border: active ? `1px solid ${tag.color}` : '1px solid var(--glass-border)',
-                                    background: active ? `${tag.color}22` : 'transparent',
-                                    color: active ? tag.color : 'var(--text-tertiary)',
-                                    fontSize: '0.73rem',
-                                    fontWeight: active ? 700 : 400,
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                #{tag.name}
-                            </button>
-                        );
-                    })}
                 </div>
-            </div>
+            )}
+
+            {/* Collapsible 1-Tap Smart Toolbar Drawer (Quick Time + @Kişi + Reminder + Type + #Tags) */}
+            {showQuickTools && (
+                <div>
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexWrap: isMobile ? 'nowrap' : 'wrap',
+                            overflowX: isMobile ? 'auto' : 'visible',
+                            gap: '6px',
+                            alignItems: 'center',
+                            marginTop: '10px',
+                            paddingTop: '8px',
+                            paddingBottom: isMobile ? '2px' : 0,
+                            borderTop: '1px dashed var(--glass-border)',
+                        }}
+                    >
+                        {/* 1-Tap @Contact Picker Button */}
+                        <button
+                            type="button"
+                            onClick={() => setShowContactPicker((prev) => !prev)}
+                            style={{
+                                minHeight: '34px',
+                                flexShrink: 0,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '5px 10px',
+                                borderRadius: '8px',
+                                border: showContactPicker
+                                    ? '1px solid var(--accent-success)'
+                                    : '1px solid var(--glass-border)',
+                                background: showContactPicker ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-card)',
+                                color: showContactPicker ? 'var(--accent-success)' : 'var(--text-secondary)',
+                                fontSize: '0.76rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaUserTag size={11} />
+                            <span>{t('agenda.pickContactChipBtn', '@Kişi Seç')}</span>
+                        </button>
+
+                        {/* 1-Tap Quick Time Presets + Time Input */}
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                flexWrap: isMobile ? 'nowrap' : 'wrap',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {QUICK_TIME_PRESETS.map((slot) => {
+                                const active = quickTimeSlot === slot;
+                                return (
+                                    <button
+                                        key={slot}
+                                        type="button"
+                                        onClick={() => setQuickTimeSlot((prev) => (prev === slot ? '' : slot))}
+                                        style={{
+                                            minHeight: '34px',
+                                            flexShrink: 0,
+                                            padding: '4px 9px',
+                                            borderRadius: '8px',
+                                            border: active
+                                                ? '1px solid var(--accent-primary)'
+                                                : '1px solid var(--glass-border)',
+                                            background: active ? 'var(--accent-primary-transparent)' : 'var(--bg-card)',
+                                            color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                                            fontSize: '0.75rem',
+                                            fontFamily: 'monospace',
+                                            fontWeight: active ? 700 : 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        🕒 {slot}
+                                    </button>
+                                );
+                            })}
+
+                            <input
+                                type="time"
+                                aria-label={t('agenda.customQuickTimeAria', 'Özel saat seç')}
+                                value={quickTimeSlot}
+                                onChange={(e) => setQuickTimeSlot(e.target.value)}
+                                style={{
+                                    minHeight: '34px',
+                                    flexShrink: 0,
+                                    padding: '3px 7px',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-input)',
+                                    color: 'var(--text-primary)',
+                                    fontSize: '0.76rem',
+                                }}
+                            />
+                        </div>
+
+                        {/* 1-Tap Quick Reminder Chips */}
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                flexWrap: isMobile ? 'nowrap' : 'wrap',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {reminderPresets.map((preset) => {
+                                const active = quickReminderPreset === preset.key;
+                                return (
+                                    <button
+                                        key={preset.key}
+                                        type="button"
+                                        onClick={() =>
+                                            setQuickReminderPreset((prev) => (prev === preset.key ? '' : preset.key))
+                                        }
+                                        style={{
+                                            minHeight: '34px',
+                                            flexShrink: 0,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '4px',
+                                            padding: '4px 9px',
+                                            borderRadius: '8px',
+                                            border: active
+                                                ? '1px solid var(--accent-warning)'
+                                                : '1px solid var(--glass-border)',
+                                            background: active ? 'rgba(245, 158, 11, 0.18)' : 'var(--bg-card)',
+                                            color: active ? 'var(--accent-warning)' : 'var(--text-secondary)',
+                                            fontSize: '0.74rem',
+                                            fontWeight: active ? 700 : 500,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <FaBell size={10} />
+                                        <span>{preset.label}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Quick Type Pills & #Tags */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: isMobile ? 'nowrap' : 'wrap',
+                            overflowX: isMobile ? 'auto' : 'visible',
+                            gap: '8px',
+                            marginTop: '8px',
+                            paddingBottom: isMobile ? '2px' : 0,
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'flex',
+                                gap: '6px',
+                                flexWrap: isMobile ? 'nowrap' : 'wrap',
+                                flexShrink: 0,
+                                alignItems: 'center',
+                            }}
+                        >
+                            {typeOptions.map((opt) => (
+                                <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() => setEntryType(opt.key)}
+                                    style={{
+                                        minHeight: '32px',
+                                        flexShrink: 0,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                        padding: '5px 11px',
+                                        borderRadius: '999px',
+                                        border:
+                                            entryType === opt.key
+                                                ? '1px solid var(--accent-primary)'
+                                                : '1px solid var(--glass-border)',
+                                        background:
+                                            entryType === opt.key ? 'var(--accent-primary-transparent)' : 'transparent',
+                                        color:
+                                            entryType === opt.key ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                                        fontSize: '0.76rem',
+                                        fontWeight: entryType === opt.key ? 700 : 500,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {opt.icon}
+                                    <span>{opt.label}</span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Quick Tag Selector */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                gap: '6px',
+                                flexWrap: isMobile ? 'nowrap' : 'wrap',
+                                flexShrink: 0,
+                                alignItems: 'center',
+                            }}
+                        >
+                            {tags.slice(0, 8).map((tag) => {
+                                const active = selectedTags.some((st) => st.id === tag.id);
+                                return (
+                                    <button
+                                        key={tag.id}
+                                        type="button"
+                                        onClick={() => toggleTag(tag)}
+                                        style={{
+                                            minHeight: '32px',
+                                            padding: '4px 9px',
+                                            borderRadius: '999px',
+                                            border: active ? `1px solid ${tag.color}` : '1px solid var(--glass-border)',
+                                            background: active ? `${tag.color}22` : 'transparent',
+                                            color: active ? tag.color : 'var(--text-tertiary)',
+                                            fontSize: '0.73rem',
+                                            fontWeight: active ? 700 : 400,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        #{tag.name}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
         </form>
     );
 };

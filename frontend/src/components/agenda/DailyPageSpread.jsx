@@ -17,6 +17,7 @@ import {
     FaExclamationTriangle,
     FaSlidersH,
     FaBell,
+    FaChevronDown,
 } from 'react-icons/fa';
 
 function timeToMinutes(timeStr) {
@@ -92,6 +93,8 @@ const DailyPageSpread = ({
     const [savingNotes, setSavingNotes] = useState(false);
     const [notesDirty, setNotesDirty] = useState(false);
     const [resolvingCallId, setResolvingCallId] = useState(null);
+    const [activeCallOutcomeEntryId, setActiveCallOutcomeEntryId] = useState(null);
+    const [hoveredEntryId, setHoveredEntryId] = useState(null);
 
     // P0-2: Inline entry editing / rescheduling state
     const [editingEntryId, setEditingEntryId] = useState(null);
@@ -128,6 +131,9 @@ const DailyPageSpread = ({
 
     useEffect(() => {
         if (!notepadFocusRequest) return;
+        if (notepadFocusRequest.filterTab) {
+            setFilterTab(notepadFocusRequest.filterTab);
+        }
         if (notepadFocusRequest.pageTab === 'left') {
             setMobilePageTab('left');
             return;
@@ -155,6 +161,7 @@ const DailyPageSpread = ({
     useEffect(() => {
         setEditingEntryId(null);
         setShowSelectiveRollover(false);
+        setActiveCallOutcomeEntryId(null);
     }, [selectedDate, ownerId]);
 
     // P0-2: Compute overlapping open timed entries on the current day
@@ -729,11 +736,16 @@ const DailyPageSpread = ({
                                 return (
                                     <div
                                         key={entry.id}
+                                        onMouseEnter={() => setHoveredEntryId(entry.id)}
+                                        onMouseLeave={() =>
+                                            setHoveredEntryId((prev) => (prev === entry.id ? null : prev))
+                                        }
+                                        onFocus={() => setHoveredEntryId(entry.id)}
                                         style={{
                                             display: 'flex',
                                             flexDirection: 'column',
-                                            gap: '8px',
-                                            padding: '10px 12px',
+                                            gap: '6px',
+                                            padding: '9px 12px',
                                             borderRadius: '10px',
                                             border: hasTimeConflict
                                                 ? '1px solid var(--accent-error)'
@@ -1083,7 +1095,7 @@ const DailyPageSpread = ({
                                                             </span>
                                                         )}
 
-                                                        {/* P1 Group B: 1-Tap Call Outcome & CRM InteractionLog Sync Buttons (Only on call entries) */}
+                                                        {/* P1 Group B: Collapsible 1-Tap Call Outcome & CRM InteractionLog Sync Trigger (Only on call entries) */}
                                                         {canWrite &&
                                                             entry.status === 'open' &&
                                                             entry.entryType === 'call' &&
@@ -1096,123 +1108,204 @@ const DailyPageSpread = ({
                                                                         flexWrap: 'wrap',
                                                                     }}
                                                                 >
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={resolvingCallId === entry.id}
-                                                                        onClick={async () => {
-                                                                            setResolvingCallId(entry.id);
-                                                                            try {
-                                                                                await onRecordCallOutcome(
-                                                                                    entry.id,
-                                                                                    'reached',
-                                                                                );
-                                                                            } finally {
-                                                                                setResolvingCallId(null);
+                                                                    {activeCallOutcomeEntryId !== entry.id ? (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                setActiveCallOutcomeEntryId(entry.id)
                                                                             }
-                                                                        }}
-                                                                        title={t(
-                                                                            'agenda.outcomeReachedHint',
-                                                                            'Ulaşıldı işaretle ve kartvizit etkileşim geçmişine kaydet',
-                                                                        )}
-                                                                        style={{
-                                                                            padding: '2px 8px',
-                                                                            borderRadius: '999px',
-                                                                            border: '1px solid rgba(16, 185, 129, 0.45)',
-                                                                            background: 'rgba(16, 185, 129, 0.14)',
-                                                                            color: 'var(--accent-success)',
-                                                                            fontSize: '0.7rem',
-                                                                            fontWeight: 700,
-                                                                            cursor:
-                                                                                resolvingCallId === entry.id
-                                                                                    ? 'not-allowed'
-                                                                                    : 'pointer',
-                                                                        }}
-                                                                    >
-                                                                        📞✓ {t('agenda.outcomeReachedBtn', 'Ulaşıldı')}
-                                                                    </button>
+                                                                            style={{
+                                                                                display: 'inline-flex',
+                                                                                alignItems: 'center',
+                                                                                gap: '4px',
+                                                                                padding: '2px 8px',
+                                                                                borderRadius: '999px',
+                                                                                border: '1px solid rgba(16, 185, 129, 0.4)',
+                                                                                background: 'rgba(16, 185, 129, 0.1)',
+                                                                                color: 'var(--accent-success)',
+                                                                                fontSize: '0.7rem',
+                                                                                fontWeight: 700,
+                                                                                cursor: 'pointer',
+                                                                            }}
+                                                                        >
+                                                                            <span>
+                                                                                📞{' '}
+                                                                                {t(
+                                                                                    'agenda.callOutcomeTriggerBtn',
+                                                                                    'Sonuç İşle',
+                                                                                )}
+                                                                            </span>
+                                                                            <FaChevronDown size={8} />
+                                                                        </button>
+                                                                    ) : (
+                                                                        <>
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={resolvingCallId === entry.id}
+                                                                                onClick={async () => {
+                                                                                    setResolvingCallId(entry.id);
+                                                                                    try {
+                                                                                        await onRecordCallOutcome(
+                                                                                            entry.id,
+                                                                                            'reached',
+                                                                                        );
+                                                                                        setActiveCallOutcomeEntryId(
+                                                                                            null,
+                                                                                        );
+                                                                                    } finally {
+                                                                                        setResolvingCallId(null);
+                                                                                    }
+                                                                                }}
+                                                                                title={t(
+                                                                                    'agenda.outcomeReachedHint',
+                                                                                    'Ulaşıldı işaretle ve kartvizit etkileşim geçmişine kaydet',
+                                                                                )}
+                                                                                style={{
+                                                                                    padding: '2px 8px',
+                                                                                    borderRadius: '999px',
+                                                                                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                                                                                    background:
+                                                                                        'rgba(16, 185, 129, 0.14)',
+                                                                                    color: 'var(--accent-success)',
+                                                                                    fontSize: '0.7rem',
+                                                                                    fontWeight: 700,
+                                                                                    cursor:
+                                                                                        resolvingCallId === entry.id
+                                                                                            ? 'not-allowed'
+                                                                                            : 'pointer',
+                                                                                }}
+                                                                            >
+                                                                                📞✓{' '}
+                                                                                {t(
+                                                                                    'agenda.outcomeReachedBtn',
+                                                                                    'Ulaşıldı',
+                                                                                )}
+                                                                            </button>
 
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={resolvingCallId === entry.id}
-                                                                        onClick={async () => {
-                                                                            setResolvingCallId(entry.id);
-                                                                            try {
-                                                                                await onRecordCallOutcome(
-                                                                                    entry.id,
-                                                                                    'no_answer',
-                                                                                );
-                                                                            } finally {
-                                                                                setResolvingCallId(null);
-                                                                            }
-                                                                        }}
-                                                                        title={t(
-                                                                            'agenda.outcomeNoAnswerHint',
-                                                                            'Ulaşılamadı olarak tamamla ve etkileşim geçmişine kaydet',
-                                                                        )}
-                                                                        style={{
-                                                                            padding: '2px 8px',
-                                                                            borderRadius: '999px',
-                                                                            border: '1px solid var(--glass-border)',
-                                                                            background: 'var(--bg-card)',
-                                                                            color: 'var(--text-secondary)',
-                                                                            fontSize: '0.7rem',
-                                                                            fontWeight: 600,
-                                                                            cursor:
-                                                                                resolvingCallId === entry.id
-                                                                                    ? 'not-allowed'
-                                                                                    : 'pointer',
-                                                                        }}
-                                                                    >
-                                                                        📞✗{' '}
-                                                                        {t('agenda.outcomeNoAnswerBtn', 'Ulaşılamadı')}
-                                                                    </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={resolvingCallId === entry.id}
+                                                                                onClick={async () => {
+                                                                                    setResolvingCallId(entry.id);
+                                                                                    try {
+                                                                                        await onRecordCallOutcome(
+                                                                                            entry.id,
+                                                                                            'no_answer',
+                                                                                        );
+                                                                                        setActiveCallOutcomeEntryId(
+                                                                                            null,
+                                                                                        );
+                                                                                    } finally {
+                                                                                        setResolvingCallId(null);
+                                                                                    }
+                                                                                }}
+                                                                                title={t(
+                                                                                    'agenda.outcomeNoAnswerHint',
+                                                                                    'Ulaşılamadı olarak tamamla ve etkileşim geçmişine kaydet',
+                                                                                )}
+                                                                                style={{
+                                                                                    padding: '2px 8px',
+                                                                                    borderRadius: '999px',
+                                                                                    border: '1px solid var(--glass-border)',
+                                                                                    background: 'var(--bg-card)',
+                                                                                    color: 'var(--text-secondary)',
+                                                                                    fontSize: '0.7rem',
+                                                                                    fontWeight: 600,
+                                                                                    cursor:
+                                                                                        resolvingCallId === entry.id
+                                                                                            ? 'not-allowed'
+                                                                                            : 'pointer',
+                                                                                }}
+                                                                            >
+                                                                                📞✗{' '}
+                                                                                {t(
+                                                                                    'agenda.outcomeNoAnswerBtn',
+                                                                                    'Ulaşılamadı',
+                                                                                )}
+                                                                            </button>
 
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={resolvingCallId === entry.id}
-                                                                        onClick={async () => {
-                                                                            setResolvingCallId(entry.id);
-                                                                            try {
-                                                                                await onRecordCallOutcome(
-                                                                                    entry.id,
-                                                                                    'callback_tomorrow',
-                                                                                );
-                                                                            } finally {
-                                                                                setResolvingCallId(null);
-                                                                            }
-                                                                        }}
-                                                                        title={t(
-                                                                            'agenda.outcomeCallbackTomorrowHint',
-                                                                            'Yarına yeni geri arama kaydı aç ve etkileşim geçmişine kaydet',
-                                                                        )}
-                                                                        style={{
-                                                                            padding: '2px 8px',
-                                                                            borderRadius: '999px',
-                                                                            border: '1px solid rgba(245, 158, 11, 0.45)',
-                                                                            background: 'rgba(245, 158, 11, 0.14)',
-                                                                            color: 'var(--accent-warning)',
-                                                                            fontSize: '0.7rem',
-                                                                            fontWeight: 700,
-                                                                            cursor:
-                                                                                resolvingCallId === entry.id
-                                                                                    ? 'not-allowed'
-                                                                                    : 'pointer',
-                                                                        }}
-                                                                    >
-                                                                        ↻{' '}
-                                                                        {t(
-                                                                            'agenda.outcomeCallbackTomorrowBtn',
-                                                                            'Yarına Arama',
-                                                                        )}
-                                                                    </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                disabled={resolvingCallId === entry.id}
+                                                                                onClick={async () => {
+                                                                                    setResolvingCallId(entry.id);
+                                                                                    try {
+                                                                                        await onRecordCallOutcome(
+                                                                                            entry.id,
+                                                                                            'callback_tomorrow',
+                                                                                        );
+                                                                                        setActiveCallOutcomeEntryId(
+                                                                                            null,
+                                                                                        );
+                                                                                    } finally {
+                                                                                        setResolvingCallId(null);
+                                                                                    }
+                                                                                }}
+                                                                                title={t(
+                                                                                    'agenda.outcomeCallbackTomorrowHint',
+                                                                                    'Yarına yeni geri arama kaydı aç ve etkileşim geçmişine kaydet',
+                                                                                )}
+                                                                                style={{
+                                                                                    padding: '2px 8px',
+                                                                                    borderRadius: '999px',
+                                                                                    border: '1px solid rgba(245, 158, 11, 0.45)',
+                                                                                    background:
+                                                                                        'rgba(245, 158, 11, 0.14)',
+                                                                                    color: 'var(--accent-warning)',
+                                                                                    fontSize: '0.7rem',
+                                                                                    fontWeight: 700,
+                                                                                    cursor:
+                                                                                        resolvingCallId === entry.id
+                                                                                            ? 'not-allowed'
+                                                                                            : 'pointer',
+                                                                                }}
+                                                                            >
+                                                                                ↻{' '}
+                                                                                {t(
+                                                                                    'agenda.outcomeCallbackTomorrowBtn',
+                                                                                    'Yarına Arama',
+                                                                                )}
+                                                                            </button>
+
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    setActiveCallOutcomeEntryId(null)
+                                                                                }
+                                                                                aria-label={t(
+                                                                                    'agenda.closeOutcomeMenuAria',
+                                                                                    'Kapat',
+                                                                                )}
+                                                                                style={{
+                                                                                    border: 'none',
+                                                                                    background: 'transparent',
+                                                                                    color: 'var(--text-tertiary)',
+                                                                                    cursor: 'pointer',
+                                                                                    fontSize: '0.75rem',
+                                                                                    padding: '0 4px',
+                                                                                }}
+                                                                            >
+                                                                                ×
+                                                                            </button>
+                                                                        </>
+                                                                    )}
                                                                 </div>
                                                             )}
                                                     </div>
                                                 </div>
                                             </div>
 
-                                            {/* Right: ICS Export, Edit/Reschedule, Quick Cancel & Delete Controls */}
-                                            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                            {/* Right: ICS Export, Edit/Reschedule, Quick Cancel & Delete Controls (Calm opacity until row hover/focus on desktop) */}
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    gap: '4px',
+                                                    alignItems: 'center',
+                                                    opacity:
+                                                        isMobile || hoveredEntryId === entry.id || isEditing ? 1 : 0.35,
+                                                    transition: 'opacity 0.15s ease',
+                                                }}
+                                            >
                                                 {entry.timeSlot && entry.status !== 'cancelled' && onExportEntryIcs && (
                                                     <button
                                                         type="button"
