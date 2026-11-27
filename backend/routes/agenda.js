@@ -15,6 +15,7 @@ router.get('/export/ics', resolveAgendaAccess('read'), agendaController.exportAg
 // Entries CRUD & roll-over migration
 router.post('/entries', resolveAgendaAccess('write'), agendaController.createEntry);
 router.post('/entries/migrate-unfinished', resolveAgendaAccess('write'), agendaController.migrateUnfinishedEntries);
+router.post('/entries/undo-migrate', resolveAgendaAccess('write'), agendaController.undoMigrateEntries);
 router.post('/entries/:id/restore', resolveAgendaAccess('write'), agendaController.restoreEntry);
 router.post('/entries/:id/call-outcome', resolveAgendaAccess('write'), agendaController.recordCallOutcome);
 router.patch('/entries/:id', resolveAgendaAccess('write'), agendaController.updateEntry);

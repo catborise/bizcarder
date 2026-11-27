@@ -466,6 +466,9 @@
         "statusMigrated": "Devredildi",
         "statusCancelled": "İptal",
         "handoverTruncatedNotice": "Not: Toplam kayıt sayısı yüksek olduğu için listede ilk kayıtlar gösterilmektedir.",
-        "icsEmptyRangeError": "Seçili tarih aralığında takvime aktarılacak saatli randevu yok."
+        "icsEmptyRangeError": "Seçili tarih aralığında takvime aktarılacak saatli randevu yok.",
+        "undoMigrateBtn": "Devri Geri Al",
+        "migrateUndoneSuccess": "Devir işlemi geri alındı; kayıtlar tekrar açık duruma getirildi.",
+        "migrateUndoError": "Devir işlemi geri alınamadı."
     }
 }

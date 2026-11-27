@@ -112,7 +112,16 @@ describe('AgendaWorkspace Component', () => {
             return Promise.resolve({ data: {} });
         });
 
-        api.post.mockResolvedValue({ data: { id: 102, migratedCount: 1, toDate: '2026-11-25' } });
+        api.post.mockResolvedValue({
+            data: {
+                id: 102,
+                fromDate: '2026-11-24',
+                toDate: '2026-11-25',
+                migratedCount: 1,
+                sourceIds: [101],
+                createdCloneIds: [102],
+            },
+        });
 
         render(<AgendaWorkspace />);
 
@@ -154,6 +163,21 @@ describe('AgendaWorkspace Component', () => {
             expect(api.post).toHaveBeenCalledWith(
                 '/api/agenda/entries/migrate-unfinished',
                 expect.objectContaining({ fromDate: expect.any(String) }),
+                expect.any(Object),
+            );
+        });
+
+        // 10-second Rollover Undo banner appears and clicking "Devri Geri Al" calls /api/agenda/entries/undo-migrate
+        const undoMigrateBtn = await screen.findByText(/Devri Geri Al/i);
+        fireEvent.click(undoMigrateBtn);
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith(
+                '/api/agenda/entries/undo-migrate',
+                expect.objectContaining({
+                    sourceIds: [101],
+                    createdCloneIds: [102],
+                }),
                 expect.any(Object),
             );
         });

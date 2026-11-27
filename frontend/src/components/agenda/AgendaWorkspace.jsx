@@ -53,6 +53,7 @@ const AgendaWorkspace = () => {
     const searchInputRef = useRef(null);
     const mobileSearchInputRef = useRef(null);
     const undoTimerRef = useRef(null);
+    const undoMigrateTimerRef = useRef(null);
     const dayRequestSeqRef = useRef(0);
     const searchRequestSeqRef = useRef(0);
 
@@ -97,9 +98,11 @@ const AgendaWorkspace = () => {
     const [notepadFocusRequest, setNotepadFocusRequest] = useState(null);
     const [nowHhMm, setNowHhMm] = useState(() => new Date().toTimeString().slice(0, 5));
 
-    // 8-second soft-delete Undo banner state
+    // 8-second soft-delete Undo banner state & 10-second Rollover Undo banner state
     const [undoDeleteState, setUndoDeleteState] = useState(null);
     const [restoringUndo, setRestoringUndo] = useState(false);
+    const [undoMigrateState, setUndoMigrateState] = useState(null);
+    const [restoringMigrateUndo, setRestoringMigrateUndo] = useState(false);
     const [prefillRequest, setPrefillRequest] = useState(null);
 
     // Contact history drawer state
@@ -138,8 +141,14 @@ const AgendaWorkspace = () => {
             clearTimeout(undoTimerRef.current);
             undoTimerRef.current = null;
         }
+        if (undoMigrateTimerRef.current) {
+            clearTimeout(undoMigrateTimerRef.current);
+            undoMigrateTimerRef.current = null;
+        }
         setUndoDeleteState(null);
         setRestoringUndo(false);
+        setUndoMigrateState(null);
+        setRestoringMigrateUndo(false);
         searchRequestSeqRef.current += 1;
         setSearchResults(null);
         setSearchPagesResults([]);
@@ -187,6 +196,9 @@ const AgendaWorkspace = () => {
             clearInterval(intervalId);
             if (undoTimerRef.current) {
                 clearTimeout(undoTimerRef.current);
+            }
+            if (undoMigrateTimerRef.current) {
+                clearTimeout(undoMigrateTimerRef.current);
             }
         };
     }, []);
@@ -507,6 +519,30 @@ const AgendaWorkspace = () => {
                 'success',
             );
             if (
+                res.data?.migratedCount > 0 &&
+                Array.isArray(res.data?.sourceIds) &&
+                res.data.sourceIds.length > 0 &&
+                Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
+            ) {
+                if (undoMigrateTimerRef.current) {
+                    clearTimeout(undoMigrateTimerRef.current);
+                }
+                const batchKey = `${targetDate}:${res.data.toDate}:${res.data.sourceIds.join(',')}`;
+                setUndoMigrateState({
+                    batchKey,
+                    fromDate: res.data.fromDate || targetDate,
+                    toDate: res.data.toDate,
+                    migratedCount: res.data.migratedCount,
+                    sourceIds: res.data.sourceIds,
+                    createdCloneIds: res.data.createdCloneIds || [],
+                    ownerId: targetOwnerId,
+                });
+                undoMigrateTimerRef.current = setTimeout(() => {
+                    setUndoMigrateState((prev) => (prev && prev.batchKey === batchKey ? null : prev));
+                    undoMigrateTimerRef.current = null;
+                }, 10000);
+            }
+            if (
                 targetDate === selectedDateRef.current &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
@@ -518,6 +554,50 @@ const AgendaWorkspace = () => {
         } catch {
             showNotification(t('agenda.migrateError', 'Yarına devretme işlemi başarısız.'), 'error');
             return false;
+        }
+    };
+
+    const handleUndoMigrate = async () => {
+        if (!undoMigrateState || restoringMigrateUndo) return;
+        const { batchKey, fromDate, toDate, sourceIds, createdCloneIds, ownerId: targetOwnerId } = undoMigrateState;
+        if (undoMigrateTimerRef.current) {
+            clearTimeout(undoMigrateTimerRef.current);
+            undoMigrateTimerRef.current = null;
+        }
+        setRestoringMigrateUndo(true);
+        try {
+            await api.post(
+                '/api/agenda/entries/undo-migrate',
+                {
+                    fromDate,
+                    toDate,
+                    sourceIds,
+                    createdCloneIds,
+                },
+                { headers: buildHeadersForOwner(targetOwnerId) },
+            );
+            if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
+                setUndoMigrateState((prev) => (prev && prev.batchKey === batchKey ? null : prev));
+            }
+            showNotification(
+                t('agenda.migrateUndoneSuccess', 'Devir işlemi geri alındı; kayıtlar tekrar açık duruma getirildi.'),
+                'success',
+            );
+            if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
+                await Promise.all([fetchDailyPage(selectedDateRef.current, targetOwnerId), fetchYearOverview()]);
+            } else {
+                fetchYearOverview();
+            }
+        } catch {
+            showNotification(t('agenda.migrateUndoError', 'Devir işlemi geri alınamadı.'), 'error');
+            if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
+                undoMigrateTimerRef.current = setTimeout(() => {
+                    setUndoMigrateState((prev) => (prev && prev.batchKey === batchKey ? null : prev));
+                    undoMigrateTimerRef.current = null;
+                }, 10000);
+            }
+        } finally {
+            setRestoringMigrateUndo(false);
         }
     };
 
@@ -1527,6 +1607,80 @@ const AgendaWorkspace = () => {
                             onClick={() => {
                                 if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
                                 setUndoDeleteState(null);
+                            }}
+                            aria-label={t('agenda.dismissUndoAria', 'Kapat')}
+                            style={{
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'var(--text-tertiary)',
+                                cursor: 'pointer',
+                                padding: '4px',
+                            }}
+                        >
+                            <FaTimes size={12} />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* 10-Second Rollover (Migrate Unfinished) Undo Banner */}
+            {undoMigrateState && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        padding: '10px 14px',
+                        marginBottom: '12px',
+                        borderRadius: '12px',
+                        background: 'var(--bg-card)',
+                        border: '1px solid var(--accent-warning)',
+                        boxShadow: 'var(--glass-shadow)',
+                        fontSize: '0.84rem',
+                    }}
+                >
+                    <span style={{ color: 'var(--text-primary)' }}>
+                        ↩️{' '}
+                        <strong>
+                            {t('agenda.migratedSuccess', {
+                                defaultValue: `${undoMigrateState.migratedCount} açık kayıt ${undoMigrateState.toDate} sayfasına devredildi.`,
+                                count: undoMigrateState.migratedCount,
+                                toDate: undoMigrateState.toDate,
+                            })}
+                        </strong>
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                            type="button"
+                            disabled={restoringMigrateUndo}
+                            onClick={handleUndoMigrate}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '6px 12px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                background: 'var(--accent-warning)',
+                                color: '#111827',
+                                fontWeight: 800,
+                                fontSize: '0.8rem',
+                                cursor: restoringMigrateUndo ? 'not-allowed' : 'pointer',
+                                opacity: restoringMigrateUndo ? 0.65 : 1,
+                            }}
+                        >
+                            <FaUndo size={11} />
+                            <span>{t('agenda.undoMigrateBtn', 'Devri Geri Al')}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (undoMigrateTimerRef.current) clearTimeout(undoMigrateTimerRef.current);
+                                setUndoMigrateState(null);
                             }}
                             aria-label={t('agenda.dismissUndoAria', 'Kapat')}
                             style={{

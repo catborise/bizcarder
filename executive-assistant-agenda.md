@@ -180,6 +180,7 @@
 - **Hızlı Giriş (`QuickEntryBar`) Canlı Ayrıştırma Önizlemesi:** `14:30 @Ayşe sunum !yarın 10:00` yazılırken algılanan saat, kategori, kişi ve mutlak hatırlatma tarihinin canlı rozet olarak gösterilmesi ve telefon notu şablonu.
 - **`Ctrl/Cmd + K` Hızlı Arama & Filtreleme:** Klavye kısayoluyla arama kutusuna odaklanma, durum/tarih filtreleri ve sağ sayfa notlarında (`freeformNotes`) arama.
 - **Yanlışlıkla Silmeye Karşı Geri Al (Undo) & Klavye Erişilebilirliği:** Silinen ajanda kaydını tek tıkla geri alma.
+- **Yanlışlıkla Günü Devretmeye Karşı Geri Al (Rollover Undo — 10 Saniye) `[TODO]`:** `"Açıkları Yarına Devret"` veya `"Seçerek Devret"` tıklandığında 10 saniyelik **"X kayıt [Tarih] gününe devredildi — [↩ Devri Geri Al]"** barı gösterme; tıklandığında hedef günde oluşturulan klon kayıtları kaldırıp kaynak kayıtları tekrar `open` (`migratedToDate: null`) durumuna döndürme (`POST /api/agenda/entries/undo-migrate`).
 
 ### 6.3. Kartvizit / Fihrist ile Ajanda Arasındaki Entegrasyonu Güçlendirecek Özellikler (`P1 / P2`)
 
@@ -194,3 +195,13 @@
 - **Somut İzin Devri & Toplantı Sonrası Takip (`P1`):** Vekâlet süresince yapılan değişikliklerin ve bekleyen işlerin devir-teslim özeti.
 - **Kurumsal Takvim (`.ics` / Outlook / Google Calendar) Entegrasyonu (`P2`):** Randevuları `.ics` olarak dışa aktarma ve müsait/meşgul görünümü.
 - **Karar Verdiren Sabah Brifingi & Haftalık Özet Raporları (`P2`):** Geciken işler, teyitsiz randevular ve devreden görevlerin analizi.
+
+---
+
+### 6.5. Sıradaki Yapılacaklar (Backlog / Todo)
+
+- [x] **Günü Devretme Geri Al (`Rollover Undo` — 10 Saniye):** Kullanıcı yanlışlıkla günün açık işlerini yarına/başka güne devrederse, üstte çıkan 10 saniyelik **"Devri Geri Al"** butonu ile kaynak kayıtları `open` durumuna döndürüp hedef günde açılan kopyaları geri çekme (`POST /api/agenda/entries/undo-migrate`).
+- [ ] **Grup D (`P2` Kurumsal & Operasyonel Olgunluk):**
+    - A4 Kurumsal PDF Çıktısı Zenginleştirmesi ("HİZMETE ÖZEL / GİZLİ" filigranı + alt bilgi `Sayfa X / Y`)
+    - Klavye Kısayolları & Sekreter Hızlı Giriş Rehberi Modalı (`?` butonu)
+    - Ajanda İşlem Geçmişi (Audit Log) Paneli / Modalı

@@ -466,6 +466,9 @@
         "statusMigrated": "Rolled Over",
         "statusCancelled": "Cancelled",
         "handoverTruncatedNotice": "Note: Showing the first entries because the total count exceeds the display limit.",
-        "icsEmptyRangeError": "No timed appointments found in the selected date range to export."
+        "icsEmptyRangeError": "No timed appointments found in the selected date range to export.",
+        "undoMigrateBtn": "Undo Rollover",
+        "migrateUndoneSuccess": "Rollover undone; entries have been restored to open status.",
+        "migrateUndoError": "Could not undo rollover."
     }
 }

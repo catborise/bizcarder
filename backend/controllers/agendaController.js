@@ -1151,6 +1151,7 @@ exports.migrateUnfinishedEntries = async (req, res) => {
         });
 
         const migratedIds = [];
+        const sourceIds = [];
 
         for (const source of lockedSources) {
             const [contactLinks, tags] = await Promise.all([
@@ -1236,13 +1237,14 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             source.migratedToDate = toDate;
             source.updatedByUserId = actorUserId;
             await source.save({ transaction: t });
+            sourceIds.push(source.id);
         }
 
         await t.commit();
 
         await logAction({
             action: 'AGENDA_ENTRIES_MIGRATE',
-            details: `${migratedIds.length} tamamlanmayan kayıt ${fromDate} -> ${toDate} tarihine devredildi (ownerId=${ownerId}, actorId=${actorUserId})`,
+            details: `${sourceIds.length} tamamlanmayan kayıt ${fromDate} -> ${toDate} tarihine devredildi (ownerId=${ownerId}, actorId=${actorUserId})`,
             req,
         });
 
@@ -1250,12 +1252,119 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             messageCode: 'AGENDA_ENTRIES_MIGRATED',
             fromDate,
             toDate,
-            migratedCount: migratedIds.length,
+            migratedCount: sourceIds.length,
+            sourceIds,
+            createdCloneIds: migratedIds,
         });
     } catch (error) {
         if (t && !t.finished) await t.rollback();
         console.error('[AGENDA MIGRATE ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_MIGRATE_FAILED' });
+    }
+};
+
+exports.undoMigrateEntries = async (req, res) => {
+    const t = await sequelize.transaction();
+    try {
+        const { ownerId, actorUserId, isOwner } = req.agendaAccess;
+        const { fromDate, toDate, sourceIds, createdCloneIds } = req.body;
+
+        if (!isValidDateString(fromDate) || !isValidDateString(toDate)) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+        }
+
+        if (!Array.isArray(sourceIds) || sourceIds.length === 0 || sourceIds.length > 200) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_ENTRY_IDS' });
+        }
+
+        const validSourceIds = [...new Set(sourceIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+        if (validSourceIds.length === 0) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_ENTRY_IDS' });
+        }
+
+        const validCloneIds = Array.isArray(createdCloneIds)
+            ? [...new Set(createdCloneIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))]
+            : [];
+
+        const lockedSources = await AgendaEntry.findAll({
+            where: {
+                ownerId,
+                id: { [Op.in]: validSourceIds },
+                date: fromDate,
+                status: 'migrated',
+                migratedToDate: toDate,
+                deletedAt: null,
+                ...(isOwner ? {} : { isPrivate: false }),
+            },
+            lock: t.LOCK.UPDATE,
+            transaction: t,
+        });
+
+        if (lockedSources.length === 0) {
+            await t.rollback();
+            return res.status(404).json({ errorCode: 'AGENDA_MIGRATE_UNDO_NOTHING_TO_RESTORE' });
+        }
+
+        const revertedSourceIds = [];
+        for (const source of lockedSources) {
+            source.status = 'open';
+            source.migratedToDate = null;
+            source.updatedByUserId = actorUserId;
+            await source.save({ transaction: t });
+            revertedSourceIds.push(source.id);
+        }
+
+        // Remove the target clones created by this rollover batch so re-migrating works cleanly
+        const clonesToRemove = await AgendaEntry.findAll({
+            where: {
+                ownerId,
+                date: toDate,
+                migratedFromEntryId: { [Op.in]: revertedSourceIds },
+                ...(validCloneIds.length > 0 ? { id: { [Op.in]: validCloneIds } } : {}),
+                ...(isOwner ? {} : { isPrivate: false }),
+            },
+            lock: t.LOCK.UPDATE,
+            transaction: t,
+        });
+
+        const cloneIdsToDelete = clonesToRemove.map((c) => c.id);
+        if (cloneIdsToDelete.length > 0) {
+            await AgendaEntryContact.destroy({
+                where: { entryId: { [Op.in]: cloneIdsToDelete } },
+                transaction: t,
+            });
+            await AgendaEntryTag.destroy({
+                where: { entryId: { [Op.in]: cloneIdsToDelete } },
+                transaction: t,
+            });
+            await AgendaEntry.destroy({
+                where: { id: { [Op.in]: cloneIdsToDelete } },
+                transaction: t,
+            });
+        }
+
+        await t.commit();
+
+        await logAction({
+            action: 'AGENDA_ENTRIES_MIGRATE_UNDO',
+            details: `${revertedSourceIds.length} kaydın ${fromDate} -> ${toDate} devir işlemi geri alındı (ownerId=${ownerId}, actorId=${actorUserId})`,
+            req,
+        });
+
+        return res.json({
+            messageCode: 'AGENDA_ENTRIES_MIGRATE_UNDONE',
+            fromDate,
+            toDate,
+            revertedCount: revertedSourceIds.length,
+            revertedSourceIds,
+        });
+    } catch (error) {
+        if (t && !t.finished) await t.rollback();
+        console.error('[AGENDA UNDO MIGRATE ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_MIGRATE_UNDO_FAILED' });
     }
 };
 
