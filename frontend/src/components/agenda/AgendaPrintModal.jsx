@@ -49,6 +49,7 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
     const [startDate, setStartDate] = useState(selectedDate);
     const [endDate, setEndDate] = useState(selectedDate);
     const [includePrivate, setIncludePrivate] = useState(false);
+    const [includeWatermark, setIncludeWatermark] = useState(false);
     const [includeContactPhones, setIncludeContactPhones] = useState(true);
     const [includeBlankLines, setIncludeBlankLines] = useState(true);
 
@@ -61,6 +62,7 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
     useEffect(() => {
         if (isOpen) {
             setIncludePrivate(false);
+            setIncludeWatermark(false);
         }
     }, [isOpen]);
 
@@ -190,6 +192,7 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
                 startDate,
                 endDate,
                 includePrivate: String(Boolean(isOwner && includePrivate)),
+                includeWatermark: String(Boolean(includeWatermark)),
                 includeContactPhones: String(includeContactPhones),
                 includeBlankLines: String(includeBlankLines),
                 lang: isTr ? 'tr' : 'en',
@@ -432,6 +435,24 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
                             </span>
                         </label>
 
+                        <label
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                cursor: 'pointer',
+                                color: includeWatermark ? 'var(--accent-error)' : 'var(--text-primary)',
+                                fontWeight: includeWatermark ? 700 : 500,
+                            }}
+                        >
+                            <input
+                                type="checkbox"
+                                checked={includeWatermark}
+                                onChange={(e) => setIncludeWatermark(e.target.checked)}
+                            />
+                            <span>{t('agenda.printIncludeWatermark', "📄 'HİZMETE ÖZEL / GİZLİ' Filigranı Ekle")}</span>
+                        </label>
+
                         {isOwner && (
                             <label
                                 style={{
@@ -446,7 +467,13 @@ const AgendaPrintModal = ({ isOpen, onClose, selectedDate, isOwner = true, owner
                                 <input
                                     type="checkbox"
                                     checked={includePrivate}
-                                    onChange={(e) => setIncludePrivate(e.target.checked)}
+                                    onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setIncludePrivate(checked);
+                                        if (checked) {
+                                            setIncludeWatermark(true);
+                                        }
+                                    }}
                                 />
                                 <span>
                                     {t('agenda.printIncludePrivate', '🔒 Özel notları ve özel karalamayı dahil et')}

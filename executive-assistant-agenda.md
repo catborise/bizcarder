@@ -201,7 +201,7 @@
 ### 6.5. Sıradaki Yapılacaklar (Backlog / Todo)
 
 - [x] **Günü Devretme Geri Al (`Rollover Undo` — 10 Saniye):** Kullanıcı yanlışlıkla günün açık işlerini yarına/başka güne devrederse, üstte çıkan 10 saniyelik **"Devri Geri Al"** butonu ile kaynak kayıtları `open` durumuna döndürüp hedef günde açılan kopyaları geri çekme (`POST /api/agenda/entries/undo-migrate`).
-- [ ] **Grup D (`P2` Kurumsal & Operasyonel Olgunluk):**
+- [x] **Grup D (`P2` Kurumsal & Operasyonel Olgunluk):**
     - A4 Kurumsal PDF Çıktısı Zenginleştirmesi ("HİZMETE ÖZEL / GİZLİ" filigranı + alt bilgi `Sayfa X / Y`)
     - Klavye Kısayolları & Sekreter Hızlı Giriş Rehberi Modalı (`?` butonu)
     - Ajanda İşlem Geçmişi (Audit Log) Paneli / Modalı

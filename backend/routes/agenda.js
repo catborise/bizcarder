@@ -32,9 +32,10 @@ router.get('/delegations/:id/handover', delegationController.getDelegationHandov
 router.post('/delegations', delegationController.createDelegation);
 router.delete('/delegations/:id', delegationController.revokeDelegation);
 
-// Selective Page Shares (Owner only)
+// Selective Page Shares & Owner-Only Agenda Audit Log
 router.get('/shares', resolveAgendaAccess('read', { requireOwner: true }), agendaShareController.listShares);
 router.post('/shares', resolveAgendaAccess('write', { requireOwner: true }), agendaShareController.createShare);
 router.delete('/shares/:id', resolveAgendaAccess('write', { requireOwner: true }), agendaShareController.revokeShare);
+router.get('/audit-logs', resolveAgendaAccess('read', { requireOwner: true }), agendaController.getAgendaAuditLogs);
 
 module.exports = router;

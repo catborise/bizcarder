@@ -9,6 +9,7 @@ const {
     AgendaEntryTag,
     BusinessCard,
     Interaction,
+    AuditLog,
     Tag,
     User,
 } = require('../models');
@@ -1719,6 +1720,7 @@ exports.exportAgendaPdf = async (req, res) => {
             startDate,
             endDate: rawEndDate,
             includePrivate: rawIncludePrivate,
+            includeWatermark: rawIncludeWatermark,
             includeContactPhones: rawIncludePhones,
             includeBlankLines: rawIncludeBlankLines,
         } = req.query;
@@ -1740,6 +1742,7 @@ exports.exportAgendaPdf = async (req, res) => {
 
         // Only the actual agenda owner can opt into including private notes in the PDF
         const includePrivate = isOwner && rawIncludePrivate === 'true';
+        const includeWatermark = rawIncludeWatermark !== undefined ? rawIncludeWatermark === 'true' : includePrivate;
         const includeContactPhones = rawIncludePhones !== 'false';
         const includeBlankLines = rawIncludeBlankLines !== 'false';
 
@@ -1772,7 +1775,7 @@ exports.exportAgendaPdf = async (req, res) => {
 
         const entries = rawEntries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess));
 
-        const doc = new PDFDocument({ margin: 36, size: 'A4', layout: 'portrait' });
+        const doc = new PDFDocument({ margin: 36, size: 'A4', layout: 'portrait', bufferPages: true });
         const buffers = [];
 
         const fontPathRegular = path.join(__dirname, '../fonts/Roboto-Regular.ttf');
@@ -1945,10 +1948,56 @@ exports.exportAgendaPdf = async (req, res) => {
             doc.moveDown(0.3);
             for (let i = 0; i < 7; i++) {
                 const lineY = doc.y + 18;
-                if (lineY > 780) break;
+                if (lineY > 775) break;
                 doc.moveTo(36, lineY).lineTo(559, lineY).strokeColor('#cbd5e1').lineWidth(0.6).stroke();
                 doc.y = lineY + 4;
             }
+        }
+
+        // P2-1: Stamp diagonal "HİZMETE ÖZEL / GİZLİ" watermark (when enabled) and "Sayfa X / Y" footer on every buffered page
+        const bufferedRange = doc.bufferedPageRange();
+        const totalPages = bufferedRange.count || 1;
+        for (let i = 0; i < totalPages; i++) {
+            const pageIndex = bufferedRange.start + i;
+            doc.switchToPage(pageIndex);
+            const prevBottomMargin = doc.page.margins.bottom;
+            doc.page.margins.bottom = 0;
+
+            if (includeWatermark) {
+                doc.save();
+                doc.opacity(0.08);
+                doc.translate(297, 420).rotate(-38);
+                doc.font('Roboto-Bold')
+                    .fontSize(38)
+                    .fillColor('#b91c1c')
+                    .text(isEn ? 'CONFIDENTIAL' : 'HİZMETE ÖZEL / GİZLİ', -230, -20, {
+                        width: 460,
+                        align: 'center',
+                        lineBreak: false,
+                    });
+                doc.restore();
+            }
+
+            doc.save();
+            doc.opacity(1);
+            doc.moveTo(36, 796).lineTo(559, 796).strokeColor('#cbd5e1').lineWidth(0.6).stroke();
+            const footerLeft = `${ownerTitle} • ${startDate === endDate ? startDate : `${startDate} — ${endDate}`}${
+                includeWatermark ? (isEn ? ' • CONFIDENTIAL' : ' • HİZMETE ÖZEL / GİZLİ') : ''
+            }`;
+            const footerRight = `${isEn ? 'Page' : 'Sayfa'} ${i + 1} / ${totalPages}`;
+            doc.font('Roboto-Regular').fontSize(8.5).fillColor('#64748b').text(footerLeft, 36, 802, {
+                width: 380,
+                align: 'left',
+                lineBreak: false,
+            });
+            doc.font('Roboto-Bold').fontSize(8.5).fillColor('#475569').text(footerRight, 36, 802, {
+                width: 523,
+                align: 'right',
+                lineBreak: false,
+            });
+            doc.restore();
+
+            doc.page.margins.bottom = prevBottomMargin;
         }
 
         doc.end();
@@ -2174,5 +2223,67 @@ exports.exportAgendaIcs = async (req, res) => {
     } catch (error) {
         console.error('[AGENDA ICS EXPORT ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_ICS_EXPORT_FAILED' });
+    }
+};
+
+exports.getAgendaAuditLogs = async (req, res) => {
+    try {
+        const { ownerId, isOwner } = req.agendaAccess;
+        // Strict owner-only enforcement
+        if (!isOwner || Number(ownerId) !== Number(req.user.id)) {
+            return res.status(403).json({ errorCode: 'AGENDA_OWNER_ONLY' });
+        }
+
+        const rawLimit = Number(req.query.limit);
+        const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+        const actionFilter = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+
+        const allowedActionCond =
+            actionFilter && actionFilter.startsWith('AGENDA_') ? actionFilter : { [Op.like]: 'AGENDA_%' };
+
+        const logs = await AuditLog.findAll({
+            where: {
+                action: allowedActionCond,
+                [Op.or]: [
+                    { details: { [Op.like]: `%ownerId=${ownerId},%` } },
+                    { details: { [Op.like]: `%ownerId=${ownerId})%` } },
+                    { details: { [Op.like]: `%principal=${ownerId} %` } },
+                    { details: { [Op.like]: `%principal=${ownerId},%` } },
+                ],
+            },
+            include: [
+                {
+                    model: User,
+                    as: 'user',
+                    attributes: ['id', 'username', 'displayName'],
+                },
+            ],
+            order: [
+                ['createdAt', 'DESC'],
+                ['id', 'DESC'],
+            ],
+            limit,
+        });
+
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+            logs: logs.map((logItem) => ({
+                id: logItem.id,
+                action: logItem.action,
+                details: logItem.details,
+                createdAt: logItem.createdAt,
+                actor: logItem.user
+                    ? {
+                          id: logItem.user.id,
+                          username: logItem.user.username,
+                          displayName: logItem.user.displayName,
+                          isSubstitute: Number(logItem.user.id) !== Number(ownerId),
+                      }
+                    : null,
+            })),
+        });
+    } catch (error) {
+        console.error('[AGENDA AUDIT LOGS ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_AUDIT_LOGS_LOAD_FAILED' });
     }
 };

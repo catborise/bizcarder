@@ -565,6 +565,13 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
             expect(icsRes.headers['content-type']).toMatch(/text\/calendar/);
             expect(icsRes.text).toContain('BEGIN:VCALENDAR');
             expect(icsRes.text).toContain('BEGIN:VEVENT');
+
+            // P2-3: Owner can fetch agenda audit logs, while non-owners / substitutes get 403
+            const auditRes = await agentA.get('/api/agenda/audit-logs').expect(200);
+            expect(Array.isArray(auditRes.body.logs)).toBe(true);
+            expect(auditRes.body.logs.length).toBeGreaterThan(0);
+
+            await agentB.get('/api/agenda/audit-logs').set('X-Agenda-Owner-Id', String(secA.id)).expect(403);
         });
     });
 });

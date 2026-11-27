@@ -191,7 +191,16 @@ describe('AgendaWorkspace Component', () => {
             expect(screen.getByText(/Günlük Ajanda Yaprağı \(1 Gün\)/i)).toBeInTheDocument();
             expect(screen.getByText(/Haftalık Program \(7 Gün\)/i)).toBeInTheDocument();
             expect(screen.getByText(/Kurumsal PDF İndir/i)).toBeInTheDocument();
+            expect(screen.getByText(/'HİZMETE ÖZEL \/ GİZLİ' Filigranı Ekle/i)).toBeInTheDocument();
         });
+
+        // Open Shortcuts Guide Modal via header "?" button
+        const shortcutsBtn = screen.getByLabelText(/Kısayol Rehberi/i);
+        fireEvent.click(shortcutsBtn);
+        expect(screen.getByText(/Sekreter Hızlı Giriş Sözdizimi & Klavye Kısayolları/i)).toBeInTheDocument();
+
+        // Owner sees Audit History button ("İşlem Geçmişi")
+        expect(screen.getByLabelText(/İşlem Geçmişi/i)).toBeInTheDocument();
     });
 
     it('enforces Substitute (Vekâlet) UI restrictions: shows banner and hides private scratchpad, share, and delegation buttons', async () => {
@@ -246,10 +255,11 @@ describe('AgendaWorkspace Component', () => {
         expect(screen.getByText(/Cuma gününe kadar izindeyim/i)).toBeInTheDocument();
         expect(screen.getByText(/Vekâleten: Ayşe Sekreter/i)).toBeInTheDocument();
 
-        // Private scratchpad tab, Share button, and Delegation button must be hidden in substitute mode
+        // Private scratchpad tab, Share button, Delegation button, and Audit History button must be hidden in substitute mode
         expect(screen.queryByText(/Özel Karalama/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/Sayfayı Paylaş/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/Vekâlet \/ İzin/i)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/İşlem Geçmişi/i)).not.toBeInTheDocument();
     });
 
     it('renders P0 due reminders inbox, time conflict warning badge, inline edit form, and selective rollover panel', async () => {

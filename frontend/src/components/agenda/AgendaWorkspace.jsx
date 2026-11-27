@@ -9,6 +9,8 @@ import DailyPageSpread from './DailyPageSpread';
 import DelegationModal from './DelegationModal';
 import AgendaShareModal from './AgendaShareModal';
 import AgendaPrintModal from './AgendaPrintModal';
+import AgendaShortcutsModal from './AgendaShortcutsModal';
+import AgendaAuditLogModal from './AgendaAuditLogModal';
 import {
     FaChevronLeft,
     FaChevronRight,
@@ -29,6 +31,8 @@ import {
     FaStickyNote,
     FaChevronDown,
     FaChevronUp,
+    FaHistory,
+    FaQuestionCircle,
 } from 'react-icons/fa';
 
 function getTodayLocal() {
@@ -71,6 +75,8 @@ const AgendaWorkspace = () => {
     const [showDelegationModal, setShowDelegationModal] = useState(false);
     const [showShareModal, setShowShareModal] = useState(false);
     const [showPrintModal, setShowPrintModal] = useState(false);
+    const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+    const [showAuditModal, setShowAuditModal] = useState(false);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [showRemindersDrawer, setShowRemindersDrawer] = useState(false);
     const [showMorningSummaryPills, setShowMorningSummaryPills] = useState(() => {
@@ -335,7 +341,15 @@ const AgendaWorkspace = () => {
                 return;
             }
 
-            if (showDelegationModal || showShareModal || showPrintModal || contactDrawer) return;
+            if (
+                showDelegationModal ||
+                showShareModal ||
+                showPrintModal ||
+                showShortcutsModal ||
+                showAuditModal ||
+                contactDrawer
+            )
+                return;
             if (e.ctrlKey || e.metaKey || e.altKey) return;
 
             const tag = document.activeElement?.tagName?.toLowerCase();
@@ -349,6 +363,12 @@ const AgendaWorkspace = () => {
                 document.activeElement?.isContentEditable;
 
             if (isEditable) return;
+
+            if (e.key === '?') {
+                e.preventDefault();
+                setShowShortcutsModal(true);
+                return;
+            }
 
             if (e.key === 'ArrowLeft') {
                 e.preventDefault();
@@ -364,7 +384,16 @@ const AgendaWorkspace = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [showDelegationModal, showShareModal, showPrintModal, contactDrawer, isMobile, searchResults]);
+    }, [
+        showDelegationModal,
+        showShareModal,
+        showPrintModal,
+        showShortcutsModal,
+        showAuditModal,
+        contactDrawer,
+        isMobile,
+        searchResults,
+    ]);
 
     const handleCreateEntry = async (payload) => {
         const targetDate = selectedDate;
@@ -1267,6 +1296,52 @@ const AgendaWorkspace = () => {
                     >
                         <FaPrint size={13} color="var(--accent-primary)" />
                         {!isMobile && <span>{t('agenda.printSheetBtn', 'Yazdır / PDF')}</span>}
+                    </button>
+
+                    {isOwner && (
+                        <button
+                            type="button"
+                            onClick={() => setShowAuditModal(true)}
+                            aria-label={t('agenda.auditLogsBtn', 'İşlem Geçmişi')}
+                            title={t('agenda.auditLogsBtnHint', 'Ajanda İşlem Geçmişi & Denetim İzi')}
+                            style={{
+                                minWidth: '36px',
+                                minHeight: '36px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '8px',
+                                borderRadius: '9px',
+                                border: '1px solid var(--glass-border)',
+                                background: 'var(--glass-bg)',
+                                color: 'var(--text-secondary)',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaHistory size={13} />
+                        </button>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => setShowShortcutsModal(true)}
+                        aria-label={t('agenda.shortcutsGuideBtn', 'Kısayol Rehberi')}
+                        title={t('agenda.shortcutsGuideBtnHint', 'Hızlı Giriş Sözdizimi & Klavye Kısayolları (?)')}
+                        style={{
+                            minWidth: '36px',
+                            minHeight: '36px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '8px',
+                            borderRadius: '9px',
+                            border: '1px solid var(--glass-border)',
+                            background: 'var(--glass-bg)',
+                            color: 'var(--text-secondary)',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <FaQuestionCircle size={14} />
                     </button>
                 </div>
 
@@ -2443,6 +2518,10 @@ const AgendaWorkspace = () => {
                 currentUserId={user?.id}
                 onError={(msg) => showNotification(msg, 'error')}
             />
+
+            <AgendaShortcutsModal isOpen={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
+
+            {isOwner && <AgendaAuditLogModal isOpen={showAuditModal} onClose={() => setShowAuditModal(false)} />}
         </div>
     );
 };
