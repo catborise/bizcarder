@@ -6,7 +6,8 @@ import { FaHistory, FaUserShield, FaSyncAlt } from 'react-icons/fa';
 
 const AgendaAuditLogModal = ({ isOpen, onClose }) => {
     const { t, i18n } = useTranslation('pages');
-    const locale = (i18n.language || 'tr').startsWith('tr') ? 'tr-TR' : 'en-US';
+    const isTr = (i18n.language || 'tr').startsWith('tr');
+    const locale = isTr ? 'tr-TR' : 'en-US';
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
@@ -68,6 +69,34 @@ const AgendaAuditLogModal = ({ isOpen, onClose }) => {
             AGENDA_PDF_EXPORT: t('agenda.auditActionPdfExport', 'Kurumsal PDF Çıktısı Alındı'),
         };
         return labels[action] || action;
+    };
+
+    const formatAuditDetails = (item) => {
+        const raw = String(item?.details || '')
+            .replace(/,?\s*ownerId=\d+(?:,\s*actor(?:Id)?=\d+)?\)$/, ')')
+            .replace(/\(\s*\)$/, '')
+            .trim();
+        if (isTr) return raw;
+        return raw
+            .replace(/^Ajanda kaydı eklendi/, 'Agenda entry created')
+            .replace(/^Ajanda kaydı güncellendi/, 'Agenda entry updated')
+            .replace(/^Ajanda kaydı silindi/, 'Agenda entry deleted')
+            .replace(/^Silinen ajanda kaydı geri yüklendi/, 'Deleted agenda entry restored')
+            .replace(/^Ajanda arama sonucu işlendi/, 'Agenda call outcome logged')
+            .replace(/^Ajanda sayfa notu güncellendi/, 'Agenda page note updated')
+            .replace(/^Ajanda vekâleti tanımlandı/, 'Agenda delegation created')
+            .replace(/^Ajanda vekâleti sonlandırıldı/, 'Agenda delegation revoked')
+            .replace(/^Ajanda sayfa paylaşımı oluşturuldu/, 'Agenda page share created')
+            .replace(/^Ajanda sayfa paylaşımı iptal edildi/, 'Agenda page share revoked')
+            .replace(/^Ajanda PDF çıktısı alındı/, 'Corporate agenda PDF exported')
+            .replace(
+                /^(\d+) tamamlanmayan kayıt (\S+) -> (\S+) tarihine devredildi/,
+                '$1 unfinished entries rolled over from $2 to $3',
+            )
+            .replace(
+                /^(\d+) kaydın (\S+) -> (\S+) devir işlemi geri alındı/,
+                'Rollover of $1 entries ($2 -> $3) undone',
+            );
     };
 
     return (
@@ -269,7 +298,9 @@ const AgendaAuditLogModal = ({ isOpen, onClose }) => {
                                     </span>
                                 </div>
 
-                                <div style={{ color: 'var(--text-primary)', fontSize: '0.8rem' }}>{item.details}</div>
+                                <div style={{ color: 'var(--text-primary)', fontSize: '0.8rem' }}>
+                                    {formatAuditDetails(item)}
+                                </div>
                             </div>
                         ))}
                     </div>

@@ -572,6 +572,32 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
             expect(auditRes.body.logs.length).toBeGreaterThan(0);
 
             await agentB.get('/api/agenda/audit-logs').set('X-Agenda-Owner-Id', String(secA.id)).expect(403);
+
+            // Rollover Undo: migrate an open entry and undo it via server-side single-use undoToken
+            const rollEntry = await agentA
+                .post('/api/agenda/entries')
+                .send({ date: '2026-11-27', content: 'Devredilip geri alınacak görev' })
+                .expect(201);
+
+            const migRes = await agentA
+                .post('/api/agenda/entries/migrate-unfinished')
+                .send({ fromDate: '2026-11-27', toDate: '2026-11-28', entryIds: [rollEntry.body.id] })
+                .expect(200);
+
+            expect(migRes.body.undoToken).toBeTruthy();
+
+            const undoRes = await agentA
+                .post('/api/agenda/entries/undo-migrate')
+                .send({ undoToken: migRes.body.undoToken })
+                .expect(200);
+
+            expect(undoRes.body.revertedCount).toBe(1);
+
+            // Single-use token cannot be replayed
+            await agentA
+                .post('/api/agenda/entries/undo-migrate')
+                .send({ undoToken: migRes.body.undoToken })
+                .expect(404);
         });
     });
 });

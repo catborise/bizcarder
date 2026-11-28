@@ -10,7 +10,7 @@ const AgendaShortcutsModal = ({ isOpen, onClose }) => {
     const syntaxItems = [
         {
             icon: <FaClock size={12} color="var(--accent-primary)" />,
-            code: '14:30 Yönetim kurulu toplantısı',
+            code: t('agenda.guideSyntaxTimeExample', '14:30 Yönetim kurulu toplantısı'),
             desc: t(
                 'agenda.guideSyntaxTime',
                 'Başlangıca saat yazıldığında otomatik Saatli Randevu olarak kaydedilir.',
@@ -18,7 +18,7 @@ const AgendaShortcutsModal = ({ isOpen, onClose }) => {
         },
         {
             icon: <FaUserTag size={12} color="var(--accent-success)" />,
-            code: '@Ahmet Yılmaz',
+            code: t('agenda.guideSyntaxContactExample', '@Ahmet Yılmaz'),
             desc: t(
                 'agenda.guideSyntaxContact',
                 '@ işaretinden sonra ad, soyad, şirket veya telefon yazarak fihristten kartvizit bağlar.',
@@ -26,17 +26,17 @@ const AgendaShortcutsModal = ({ isOpen, onClose }) => {
         },
         {
             icon: <FaBell size={12} color="var(--accent-warning)" />,
-            code: '!yarın 10:00  /  !bugün 16:00  /  !2026-12-01 09:30',
+            code: t('agenda.guideSyntaxReminderExample', '!yarın 10:00  /  !bugün 16:00  /  !2026-12-01 09:30'),
             desc: t('agenda.guideSyntaxReminder', 'Kayda belirtilen tarih ve saat için otomatik hatırlatıcı kurar.'),
         },
         {
             icon: <FaCheckSquare size={12} color="var(--accent-warning)" />,
-            code: '[] Protokol listesini hazırla',
+            code: t('agenda.guideSyntaxTaskExample', '[] Protokol listesini hazırla'),
             desc: t('agenda.guideSyntaxTask', 'Satır başına [] yazıldığında Yapılacak Görev olarak sınıflandırır.'),
         },
         {
             icon: <FaPhoneAlt size={12} color="var(--accent-success)" />,
-            code: '☎ @Mehmet Bey geri aranacak  /  [arama] ...',
+            code: t('agenda.guideSyntaxCallExample', '☎ @Mehmet Bey geri aranacak  /  [arama] ...'),
             desc: t(
                 'agenda.guideSyntaxCall',
                 'Satır başına ☎ veya [arama] yazıldığında Telefon / Geri Arama kaydı açar.',
@@ -44,7 +44,7 @@ const AgendaShortcutsModal = ({ isOpen, onClose }) => {
         },
         {
             icon: <FaBolt size={12} color="var(--accent-primary)" />,
-            code: '#finans #acil',
+            code: t('agenda.guideSyntaxTagExample', '#finans #acil'),
             desc: t('agenda.guideSyntaxTag', '# işaretinden sonra mevcut etiket adını yazarak kaydı etiketler.'),
         },
     ];

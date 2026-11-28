@@ -1,4 +1,5 @@
 const path = require('path');
+const crypto = require('crypto');
 const PDFDocument = require('pdfkit-table');
 const { Op } = require('sequelize');
 const {
@@ -19,6 +20,55 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAX_CONTENT_LENGTH = 5000;
 const MAX_NOTES_LENGTH = 50000;
+const ROLLOVER_UNDO_TTL_MS = 30 * 1000;
+const rolloverUndoBatches = new Map();
+
+const ALLOWED_AGENDA_AUDIT_ACTIONS = new Set([
+    'AGENDA_ENTRY_CREATE',
+    'AGENDA_ENTRY_UPDATE',
+    'AGENDA_ENTRY_DELETE',
+    'AGENDA_ENTRY_RESTORE',
+    'AGENDA_ENTRIES_MIGRATE',
+    'AGENDA_ENTRIES_MIGRATE_UNDO',
+    'AGENDA_CALL_OUTCOME',
+    'AGENDA_PAGE_NOTES_UPDATE',
+    'AGENDA_DELEGATION_CREATE',
+    'AGENDA_DELEGATION_REVOKE',
+    'AGENDA_SHARE_CREATE',
+    'AGENDA_SHARE_REVOKE',
+    'AGENDA_PDF_EXPORT',
+]);
+
+function pruneExpiredRolloverBatches() {
+    const now = Date.now();
+    for (const [token, batch] of rolloverUndoBatches.entries()) {
+        if (!batch || now > batch.expiresAt) {
+            rolloverUndoBatches.delete(token);
+        }
+    }
+}
+
+function belongsToAgendaOwner(logItem, ownerId) {
+    const details = String(logItem?.details || '');
+    const target = String(Number(ownerId));
+    // Match the system-generated trailing ownership metadata at the very end of details: "(..., ownerId=123)" or "(..., ownerId=123, actorId=456)"
+    const tailOwnerMatch = details.match(/ownerId=(\d+)(?:,\s*actor(?:Id)?=\d+)?\)$/);
+    if (tailOwnerMatch) {
+        return tailOwnerMatch[1] === target;
+    }
+    // Legacy delegation log formats generated before trailing ownerId standardization
+    const delegationCreatePrefix = details.match(/^Ajanda vekâleti tanımlandı: principal=(\d+) -> /);
+    if (delegationCreatePrefix) {
+        return delegationCreatePrefix[1] === target;
+    }
+    const delegationRevokeMatch = details.match(
+        /^Ajanda vekâleti sonlandırıldı \(id=\d+, principal=(\d+), delegate=\d+, actor=\d+\)$/,
+    );
+    if (delegationRevokeMatch) {
+        return delegationRevokeMatch[1] === target;
+    }
+    return false;
+}
 
 function isValidDateString(dateStr) {
     if (!DATE_REGEX.test(String(dateStr || ''))) return false;
@@ -1153,6 +1203,9 @@ exports.migrateUnfinishedEntries = async (req, res) => {
 
         const migratedIds = [];
         const sourceIds = [];
+        const sourceSnapshots = [];
+        const createdClones = [];
+        const reusedClones = [];
 
         for (const source of lockedSources) {
             const [contactLinks, tags] = await Promise.all([
@@ -1222,7 +1275,18 @@ exports.migrateUnfinishedEntries = async (req, res) => {
                 }
 
                 migratedIds.push(clone.id);
+                createdClones.push({
+                    id: clone.id,
+                    updatedAtMs: new Date(clone.updatedAt).getTime(),
+                });
             } else {
+                const prevCloneSnapshot = {
+                    id: existingClone.id,
+                    prevDeletedAt: existingClone.deletedAt ? new Date(existingClone.deletedAt).toISOString() : null,
+                    prevStatus: existingClone.status,
+                    prevIsPrivate: Boolean(existingClone.isPrivate),
+                    prevUpdatedByUserId: existingClone.updatedByUserId,
+                };
                 // Never downgrade privacy on an existing target clone (Kritik-3)
                 existingClone.isPrivate = Boolean(existingClone.isPrivate || source.isPrivate);
                 if (existingClone.deletedAt !== null && isOwner) {
@@ -1232,6 +1296,10 @@ exports.migrateUnfinishedEntries = async (req, res) => {
                     migratedIds.push(existingClone.id);
                 }
                 await existingClone.save({ transaction: t });
+                reusedClones.push({
+                    ...prevCloneSnapshot,
+                    updatedAtMs: new Date(existingClone.updatedAt).getTime(),
+                });
             }
 
             source.status = 'migrated';
@@ -1239,15 +1307,36 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             source.updatedByUserId = actorUserId;
             await source.save({ transaction: t });
             sourceIds.push(source.id);
+            sourceSnapshots.push({
+                id: source.id,
+                updatedAtMs: new Date(source.updatedAt).getTime(),
+            });
         }
-
-        await t.commit();
 
         await logAction({
             action: 'AGENDA_ENTRIES_MIGRATE',
             details: `${sourceIds.length} tamamlanmayan kayıt ${fromDate} -> ${toDate} tarihine devredildi (ownerId=${ownerId}, actorId=${actorUserId})`,
             req,
+            transaction: t,
         });
+
+        await t.commit();
+
+        pruneExpiredRolloverBatches();
+        let undoToken = null;
+        if (sourceSnapshots.length > 0) {
+            undoToken = crypto.randomBytes(24).toString('hex');
+            rolloverUndoBatches.set(undoToken, {
+                ownerId: Number(ownerId),
+                actorUserId: Number(actorUserId),
+                fromDate,
+                toDate,
+                expiresAt: Date.now() + ROLLOVER_UNDO_TTL_MS,
+                sourceSnapshots,
+                createdClones,
+                reusedClones,
+            });
+        }
 
         return res.json({
             messageCode: 'AGENDA_ENTRIES_MIGRATED',
@@ -1256,6 +1345,7 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             migratedCount: sourceIds.length,
             sourceIds,
             createdCloneIds: migratedIds,
+            undoToken,
         });
     } catch (error) {
         if (t && !t.finished) await t.rollback();
@@ -1268,70 +1358,114 @@ exports.undoMigrateEntries = async (req, res) => {
     const t = await sequelize.transaction();
     try {
         const { ownerId, actorUserId, isOwner } = req.agendaAccess;
-        const { fromDate, toDate, sourceIds, createdCloneIds } = req.body;
+        const { undoToken } = req.body;
 
-        if (!isValidDateString(fromDate) || !isValidDateString(toDate)) {
+        pruneExpiredRolloverBatches();
+        const batch = typeof undoToken === 'string' && undoToken ? rolloverUndoBatches.get(undoToken) : null;
+        if (!batch || Date.now() > batch.expiresAt) {
             await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+            return res.status(404).json({ errorCode: 'AGENDA_MIGRATE_UNDO_EXPIRED_OR_INVALID' });
         }
 
-        if (!Array.isArray(sourceIds) || sourceIds.length === 0 || sourceIds.length > 200) {
+        if (Number(batch.ownerId) !== Number(ownerId) || Number(batch.actorUserId) !== Number(actorUserId)) {
             await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_ENTRY_IDS' });
+            return res.status(403).json({ errorCode: 'AGENDA_MIGRATE_UNDO_FORBIDDEN' });
         }
 
-        const validSourceIds = [...new Set(sourceIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
-        if (validSourceIds.length === 0) {
-            await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_ENTRY_IDS' });
-        }
-
-        const validCloneIds = Array.isArray(createdCloneIds)
-            ? [...new Set(createdCloneIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))]
-            : [];
+        const { fromDate, toDate, sourceSnapshots, createdClones, reusedClones } = batch;
+        const expectedSourceMap = new Map(sourceSnapshots.map((s) => [Number(s.id), s]));
+        const expectedCreatedMap = new Map(createdClones.map((c) => [Number(c.id), c]));
+        const expectedReusedMap = new Map(reusedClones.map((c) => [Number(c.id), c]));
 
         const lockedSources = await AgendaEntry.findAll({
             where: {
                 ownerId,
-                id: { [Op.in]: validSourceIds },
-                date: fromDate,
-                status: 'migrated',
-                migratedToDate: toDate,
-                deletedAt: null,
+                id: { [Op.in]: [...expectedSourceMap.keys()] },
                 ...(isOwner ? {} : { isPrivate: false }),
             },
             lock: t.LOCK.UPDATE,
             transaction: t,
         });
 
-        if (lockedSources.length === 0) {
+        if (lockedSources.length !== expectedSourceMap.size) {
             await t.rollback();
-            return res.status(404).json({ errorCode: 'AGENDA_MIGRATE_UNDO_NOTHING_TO_RESTORE' });
+            return res.status(409).json({ errorCode: 'AGENDA_MIGRATE_UNDO_CONFLICT' });
         }
 
-        const revertedSourceIds = [];
         for (const source of lockedSources) {
-            source.status = 'open';
-            source.migratedToDate = null;
-            source.updatedByUserId = actorUserId;
-            await source.save({ transaction: t });
-            revertedSourceIds.push(source.id);
+            const snap = expectedSourceMap.get(Number(source.id));
+            if (
+                !snap ||
+                source.deletedAt !== null ||
+                source.date !== fromDate ||
+                source.status !== 'migrated' ||
+                source.migratedToDate !== toDate ||
+                new Date(source.updatedAt).getTime() !== snap.updatedAtMs
+            ) {
+                await t.rollback();
+                return res.status(409).json({ errorCode: 'AGENDA_MIGRATE_UNDO_CONFLICT' });
+            }
         }
 
-        // Remove the target clones created by this rollover batch so re-migrating works cleanly
-        const clonesToRemove = await AgendaEntry.findAll({
-            where: {
-                ownerId,
-                date: toDate,
-                migratedFromEntryId: { [Op.in]: revertedSourceIds },
-                ...(validCloneIds.length > 0 ? { id: { [Op.in]: validCloneIds } } : {}),
-                ...(isOwner ? {} : { isPrivate: false }),
-            },
-            lock: t.LOCK.UPDATE,
-            transaction: t,
-        });
+        let lockedCreatedClones = [];
+        if (expectedCreatedMap.size > 0) {
+            lockedCreatedClones = await AgendaEntry.findAll({
+                where: {
+                    ownerId,
+                    id: { [Op.in]: [...expectedCreatedMap.keys()] },
+                    ...(isOwner ? {} : { isPrivate: false }),
+                },
+                lock: t.LOCK.UPDATE,
+                transaction: t,
+            });
 
-        const cloneIdsToDelete = clonesToRemove.map((c) => c.id);
+            if (lockedCreatedClones.length !== expectedCreatedMap.size) {
+                await t.rollback();
+                return res.status(409).json({ errorCode: 'AGENDA_MIGRATE_UNDO_CONFLICT' });
+            }
+
+            for (const clone of lockedCreatedClones) {
+                const snap = expectedCreatedMap.get(Number(clone.id));
+                if (
+                    !snap ||
+                    clone.deletedAt !== null ||
+                    clone.date !== toDate ||
+                    clone.status !== 'open' ||
+                    new Date(clone.updatedAt).getTime() !== snap.updatedAtMs
+                ) {
+                    await t.rollback();
+                    return res.status(409).json({ errorCode: 'AGENDA_MIGRATE_UNDO_CONFLICT' });
+                }
+            }
+        }
+
+        let lockedReusedClones = [];
+        if (expectedReusedMap.size > 0) {
+            lockedReusedClones = await AgendaEntry.findAll({
+                where: {
+                    ownerId,
+                    id: { [Op.in]: [...expectedReusedMap.keys()] },
+                    ...(isOwner ? {} : { isPrivate: false }),
+                },
+                lock: t.LOCK.UPDATE,
+                transaction: t,
+            });
+
+            if (lockedReusedClones.length !== expectedReusedMap.size) {
+                await t.rollback();
+                return res.status(409).json({ errorCode: 'AGENDA_MIGRATE_UNDO_CONFLICT' });
+            }
+
+            for (const clone of lockedReusedClones) {
+                const snap = expectedReusedMap.get(Number(clone.id));
+                if (!snap || clone.date !== toDate || new Date(clone.updatedAt).getTime() !== snap.updatedAtMs) {
+                    await t.rollback();
+                    return res.status(409).json({ errorCode: 'AGENDA_MIGRATE_UNDO_CONFLICT' });
+                }
+            }
+        }
+
+        const cloneIdsToDelete = lockedCreatedClones.map((c) => c.id);
         if (cloneIdsToDelete.length > 0) {
             await AgendaEntryContact.destroy({
                 where: { entryId: { [Op.in]: cloneIdsToDelete } },
@@ -1347,13 +1481,33 @@ exports.undoMigrateEntries = async (req, res) => {
             });
         }
 
-        await t.commit();
+        for (const reused of lockedReusedClones) {
+            const snap = expectedReusedMap.get(Number(reused.id));
+            reused.deletedAt = snap.prevDeletedAt ? new Date(snap.prevDeletedAt) : null;
+            reused.status = snap.prevStatus;
+            reused.isPrivate = snap.prevIsPrivate;
+            reused.updatedByUserId = snap.prevUpdatedByUserId;
+            await reused.save({ transaction: t });
+        }
+
+        const revertedSourceIds = [];
+        for (const source of lockedSources) {
+            source.status = 'open';
+            source.migratedToDate = null;
+            source.updatedByUserId = actorUserId;
+            await source.save({ transaction: t });
+            revertedSourceIds.push(source.id);
+        }
 
         await logAction({
             action: 'AGENDA_ENTRIES_MIGRATE_UNDO',
             details: `${revertedSourceIds.length} kaydın ${fromDate} -> ${toDate} devir işlemi geri alındı (ownerId=${ownerId}, actorId=${actorUserId})`,
             req,
+            transaction: t,
         });
+
+        await t.commit();
+        rolloverUndoBatches.delete(undoToken);
 
         return res.json({
             messageCode: 'AGENDA_ENTRIES_MIGRATE_UNDONE',
@@ -1775,7 +1929,12 @@ exports.exportAgendaPdf = async (req, res) => {
 
         const entries = rawEntries.map((e) => sanitizeEntryForAccess(e, req.agendaAccess));
 
-        const doc = new PDFDocument({ margin: 36, size: 'A4', layout: 'portrait', bufferPages: true });
+        const doc = new PDFDocument({
+            margins: { top: 36, left: 36, right: 36, bottom: 56 },
+            size: 'A4',
+            layout: 'portrait',
+            bufferPages: true,
+        });
         const buffers = [];
 
         const fontPathRegular = path.join(__dirname, '../fonts/Roboto-Regular.ttf');
@@ -1812,8 +1971,13 @@ exports.exportAgendaPdf = async (req, res) => {
             return isEn ? '[OPEN]' : '[AÇIK]';
         };
 
-        // Header Banner
-        const ownerTitle = owner?.displayName || owner?.username || (isEn ? 'Agenda' : 'Ajanda');
+        // Header Banner (sanitize single-line ownerTitle so footer never wraps onto extra pages)
+        const rawOwnerTitle = owner?.displayName || owner?.username || (isEn ? 'Agenda' : 'Ajanda');
+        const ownerTitle =
+            String(rawOwnerTitle)
+                .replace(/[\r\n\t]+/g, ' ')
+                .trim()
+                .slice(0, 48) || (isEn ? 'Agenda' : 'Ajanda');
         const headerRangeText =
             startDate === endDate
                 ? new Date(`${startDate}T00:00:00`).toLocaleDateString(locale, {
@@ -1948,7 +2112,7 @@ exports.exportAgendaPdf = async (req, res) => {
             doc.moveDown(0.3);
             for (let i = 0; i < 7; i++) {
                 const lineY = doc.y + 18;
-                if (lineY > 775) break;
+                if (lineY > 758) break;
                 doc.moveTo(36, lineY).lineTo(559, lineY).strokeColor('#cbd5e1').lineWidth(0.6).stroke();
                 doc.y = lineY + 4;
             }
@@ -1961,20 +2125,18 @@ exports.exportAgendaPdf = async (req, res) => {
             const pageIndex = bufferedRange.start + i;
             doc.switchToPage(pageIndex);
             const prevBottomMargin = doc.page.margins.bottom;
+            const prevX = doc.x;
+            const prevY = doc.y;
             doc.page.margins.bottom = 0;
 
             if (includeWatermark) {
+                const wmText = isEn ? 'CONFIDENTIAL' : 'HİZMETE ÖZEL / GİZLİ';
                 doc.save();
                 doc.opacity(0.08);
                 doc.translate(297, 420).rotate(-38);
-                doc.font('Roboto-Bold')
-                    .fontSize(38)
-                    .fillColor('#b91c1c')
-                    .text(isEn ? 'CONFIDENTIAL' : 'HİZMETE ÖZEL / GİZLİ', -230, -20, {
-                        width: 460,
-                        align: 'center',
-                        lineBreak: false,
-                    });
+                doc.font('Roboto-Bold').fontSize(38).fillColor('#b91c1c');
+                const wmWidth = doc.widthOfString(wmText);
+                doc.text(wmText, -wmWidth / 2, -18, { lineBreak: false });
                 doc.restore();
             }
 
@@ -1985,18 +2147,15 @@ exports.exportAgendaPdf = async (req, res) => {
                 includeWatermark ? (isEn ? ' • CONFIDENTIAL' : ' • HİZMETE ÖZEL / GİZLİ') : ''
             }`;
             const footerRight = `${isEn ? 'Page' : 'Sayfa'} ${i + 1} / ${totalPages}`;
-            doc.font('Roboto-Regular').fontSize(8.5).fillColor('#64748b').text(footerLeft, 36, 802, {
-                width: 380,
-                align: 'left',
-                lineBreak: false,
-            });
-            doc.font('Roboto-Bold').fontSize(8.5).fillColor('#475569').text(footerRight, 36, 802, {
-                width: 523,
-                align: 'right',
-                lineBreak: false,
-            });
+            doc.font('Roboto-Regular').fontSize(8.5).fillColor('#64748b');
+            doc.text(footerLeft, 36, 802, { lineBreak: false });
+            doc.font('Roboto-Bold').fontSize(8.5).fillColor('#475569');
+            const rightWidth = doc.widthOfString(footerRight);
+            doc.text(footerRight, Math.max(36, 559 - rightWidth), 802, { lineBreak: false });
             doc.restore();
 
+            doc.x = prevX;
+            doc.y = prevY;
             doc.page.margins.bottom = prevBottomMargin;
         }
 
@@ -2238,17 +2397,24 @@ exports.getAgendaAuditLogs = async (req, res) => {
         const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
         const actionFilter = typeof req.query.action === 'string' ? req.query.action.trim() : '';
 
-        const allowedActionCond =
-            actionFilter && actionFilter.startsWith('AGENDA_') ? actionFilter : { [Op.like]: 'AGENDA_%' };
+        if (actionFilter && !ALLOWED_AGENDA_AUDIT_ACTIONS.has(actionFilter)) {
+            return res.status(400).json({ errorCode: 'INVALID_AUDIT_ACTION_FILTER' });
+        }
 
-        const logs = await AuditLog.findAll({
+        const allowedActionCond = actionFilter || { [Op.in]: [...ALLOWED_AGENDA_AUDIT_ACTIONS] };
+
+        const candidateLogs = await AuditLog.findAll({
             where: {
                 action: allowedActionCond,
                 [Op.or]: [
                     { details: { [Op.like]: `%ownerId=${ownerId},%` } },
-                    { details: { [Op.like]: `%ownerId=${ownerId})%` } },
-                    { details: { [Op.like]: `%principal=${ownerId} %` } },
-                    { details: { [Op.like]: `%principal=${ownerId},%` } },
+                    { details: { [Op.like]: `%ownerId=${ownerId})` } },
+                    { details: { [Op.like]: `Ajanda vekâleti tanımlandı: principal=${ownerId} -> %` } },
+                    {
+                        details: {
+                            [Op.like]: `Ajanda vekâleti sonlandırıldı (%principal=${ownerId},%`,
+                        },
+                    },
                 ],
             },
             include: [
@@ -2262,8 +2428,10 @@ exports.getAgendaAuditLogs = async (req, res) => {
                 ['createdAt', 'DESC'],
                 ['id', 'DESC'],
             ],
-            limit,
+            limit: Math.min(limit * 2, 200),
         });
+
+        const logs = candidateLogs.filter((logItem) => belongsToAgendaOwner(logItem, ownerId)).slice(0, limit);
 
         res.setHeader('Cache-Control', 'no-store');
         return res.json({

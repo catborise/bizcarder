@@ -142,7 +142,7 @@ exports.createDelegation = async (req, res) => {
 
         await logAction({
             action: 'AGENDA_DELEGATION_CREATE',
-            details: `Ajanda vekâleti tanımlandı: principal=${principalUserId} -> delegate=${delegateUser.username} (${startDate.toISOString()} - ${endDate.toISOString()})`,
+            details: `Ajanda vekâleti tanımlandı: principal=${principalUserId} -> delegate=${delegateUser.username} (${startDate.toISOString()} - ${endDate.toISOString()}, ownerId=${principalUserId}, actorId=${principalUserId})`,
             req,
         });
 
@@ -191,7 +191,7 @@ exports.revokeDelegation = async (req, res) => {
 
         await logAction({
             action: 'AGENDA_DELEGATION_REVOKE',
-            details: `Ajanda vekâleti sonlandırıldı (id=${delegation.id}, principal=${delegation.principalUserId}, delegate=${delegation.delegateUserId}, actor=${actorId})`,
+            details: `Ajanda vekâleti sonlandırıldı (id=${delegation.id}, principal=${delegation.principalUserId}, delegate=${delegation.delegateUserId}, ownerId=${delegation.principalUserId}, actor=${actorId})`,
             req,
         });
 

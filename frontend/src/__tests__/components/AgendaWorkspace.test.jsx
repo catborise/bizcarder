@@ -120,6 +120,7 @@ describe('AgendaWorkspace Component', () => {
                 migratedCount: 1,
                 sourceIds: [101],
                 createdCloneIds: [102],
+                undoToken: 'tok-rollover-101',
             },
         });
 
@@ -175,8 +176,7 @@ describe('AgendaWorkspace Component', () => {
             expect(api.post).toHaveBeenCalledWith(
                 '/api/agenda/entries/undo-migrate',
                 expect.objectContaining({
-                    sourceIds: [101],
-                    createdCloneIds: [102],
+                    undoToken: 'tok-rollover-101',
                 }),
                 expect.any(Object),
             );

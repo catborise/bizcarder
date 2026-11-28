@@ -254,25 +254,34 @@ const AgendaWorkspace = () => {
 
     const yearRequestSeqRef = useRef(0);
 
-    const fetchYearOverview = useCallback(async () => {
-        const seq = ++yearRequestSeqRef.current;
-        const requestedYear = currentYear;
-        const requestedOwnerId = effectiveOwnerId;
-        try {
-            const res = await api.get(`/api/agenda/year-overview/${requestedYear}`, {
-                headers: buildHeadersForOwner(requestedOwnerId),
-            });
-            if (
-                seq === yearRequestSeqRef.current &&
-                requestedYear === selectedDateRef.current.slice(0, 4) &&
-                Number(requestedOwnerId) === Number(effectiveOwnerIdRef.current)
-            ) {
-                setYearOverview(res.data);
+    const fetchYearOverview = useCallback(
+        async (overrideYear, overrideOwnerId) => {
+            const seq = ++yearRequestSeqRef.current;
+            const requestedYear =
+                typeof overrideYear === 'string' && overrideYear
+                    ? overrideYear
+                    : selectedDateRef.current
+                      ? selectedDateRef.current.slice(0, 4)
+                      : currentYear;
+            const requestedOwnerId =
+                overrideOwnerId !== undefined ? overrideOwnerId : effectiveOwnerIdRef.current || effectiveOwnerId;
+            try {
+                const res = await api.get(`/api/agenda/year-overview/${requestedYear}`, {
+                    headers: buildHeadersForOwner(requestedOwnerId),
+                });
+                if (
+                    seq === yearRequestSeqRef.current &&
+                    requestedYear === selectedDateRef.current.slice(0, 4) &&
+                    Number(requestedOwnerId) === Number(effectiveOwnerIdRef.current)
+                ) {
+                    setYearOverview(res.data);
+                }
+            } catch (err) {
+                console.error('Agenda year overview fetch error:', err);
             }
-        } catch (err) {
-            console.error('Agenda year overview fetch error:', err);
-        }
-    }, [currentYear, effectiveOwnerId, buildHeadersForOwner]);
+        },
+        [currentYear, effectiveOwnerId, buildHeadersForOwner],
+    );
 
     const fetchDelegations = useCallback(async () => {
         try {
@@ -549,21 +558,20 @@ const AgendaWorkspace = () => {
             );
             if (
                 res.data?.migratedCount > 0 &&
-                Array.isArray(res.data?.sourceIds) &&
-                res.data.sourceIds.length > 0 &&
+                typeof res.data?.undoToken === 'string' &&
+                res.data.undoToken &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
                 if (undoMigrateTimerRef.current) {
                     clearTimeout(undoMigrateTimerRef.current);
                 }
-                const batchKey = `${targetDate}:${res.data.toDate}:${res.data.sourceIds.join(',')}`;
+                const batchKey = res.data.undoToken;
                 setUndoMigrateState({
                     batchKey,
+                    undoToken: res.data.undoToken,
                     fromDate: res.data.fromDate || targetDate,
                     toDate: res.data.toDate,
                     migratedCount: res.data.migratedCount,
-                    sourceIds: res.data.sourceIds,
-                    createdCloneIds: res.data.createdCloneIds || [],
                     ownerId: targetOwnerId,
                 });
                 undoMigrateTimerRef.current = setTimeout(() => {
@@ -576,7 +584,7 @@ const AgendaWorkspace = () => {
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
                 await Promise.all([fetchDailyPage(), fetchYearOverview()]);
-            } else {
+            } else if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
                 fetchYearOverview();
             }
             return true;
@@ -588,7 +596,7 @@ const AgendaWorkspace = () => {
 
     const handleUndoMigrate = async () => {
         if (!undoMigrateState || restoringMigrateUndo) return;
-        const { batchKey, fromDate, toDate, sourceIds, createdCloneIds, ownerId: targetOwnerId } = undoMigrateState;
+        const { batchKey, undoToken, ownerId: targetOwnerId } = undoMigrateState;
         if (undoMigrateTimerRef.current) {
             clearTimeout(undoMigrateTimerRef.current);
             undoMigrateTimerRef.current = null;
@@ -598,10 +606,7 @@ const AgendaWorkspace = () => {
             await api.post(
                 '/api/agenda/entries/undo-migrate',
                 {
-                    fromDate,
-                    toDate,
-                    sourceIds,
-                    createdCloneIds,
+                    undoToken,
                 },
                 { headers: buildHeadersForOwner(targetOwnerId) },
             );
@@ -614,8 +619,6 @@ const AgendaWorkspace = () => {
             );
             if (Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)) {
                 await Promise.all([fetchDailyPage(selectedDateRef.current, targetOwnerId), fetchYearOverview()]);
-            } else {
-                fetchYearOverview();
             }
         } catch {
             showNotification(t('agenda.migrateUndoError', 'Devir işlemi geri alınamadı.'), 'error');

@@ -44,23 +44,29 @@ if (process.env.NODE_ENV !== 'production') {
  * İş Kritik Denetim Kaydı (Audit Log) - Veritabanına yazar.
  * KVKK/GDPR uyumu ve önemli kullanıcı hareketleri için.
  */
-const logAction = async ({ action, userId, details, req }) => {
+const logAction = async ({ action, userId, details, req, transaction }) => {
     try {
         const ipAddress = req ? req.headers['x-forwarded-for'] || req.connection.remoteAddress : null;
         const userAgent = req ? req.headers['user-agent'] : null;
 
-        await AuditLog.create({
-            action,
-            userId: userId || (req && req.user ? req.user.id : null),
-            details: typeof details === 'object' ? JSON.stringify(details) : details,
-            ipAddress,
-            userAgent,
-        });
+        await AuditLog.create(
+            {
+                action,
+                userId: userId || (req && req.user ? req.user.id : null),
+                details: typeof details === 'object' ? JSON.stringify(details) : details,
+                ipAddress,
+                userAgent,
+            },
+            transaction ? { transaction } : undefined,
+        );
 
         // Aynı zamanda winston log'una da ekle
         logger.info(`Audit: ${action}`, { userId, ipAddress, details });
     } catch (error) {
         logger.error('Loglama hatası (DB):', error);
+        if (transaction) {
+            throw error;
+        }
     }
 };
 
