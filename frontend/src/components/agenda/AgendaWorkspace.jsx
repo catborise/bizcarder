@@ -1253,24 +1253,20 @@ const AgendaWorkspace = () => {
                                 aria-label={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
                                 title={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
                                 style={{
-                                    minWidth: isMobile ? '38px' : undefined,
-                                    minHeight: isMobile ? '38px' : undefined,
+                                    minWidth: isMobile ? '38px' : '36px',
+                                    minHeight: isMobile ? '38px' : '36px',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    gap: '6px',
-                                    padding: isMobile ? '8px' : '8px 12px',
+                                    padding: '8px',
                                     borderRadius: '9px',
                                     border: '1px solid var(--glass-border)',
                                     background: 'var(--glass-bg)',
                                     color: 'var(--text-primary)',
-                                    fontSize: '0.82rem',
-                                    fontWeight: 600,
                                     cursor: 'pointer',
                                 }}
                             >
                                 <FaShareAlt size={13} color="var(--accent-success)" />
-                                {!isMobile && <span>{t('agenda.sharePageBtn', 'Sayfayı Paylaş')}</span>}
                             </button>
                         </>
                     )}

@@ -132,7 +132,7 @@ describe('AgendaWorkspace Component', () => {
 
         // Owner sees Private Scratchpad tab and Share/Delegation buttons
         expect(screen.getByText(/Özel Karalama/i)).toBeInTheDocument();
-        expect(screen.getByText(/Sayfayı Paylaş/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Sayfayı Paylaş/i)).toBeInTheDocument();
         expect(screen.getByText(/Vekâlet \/ İzin/i)).toBeInTheDocument();
 
         // Type @Ahmet to trigger contact autocomplete
@@ -257,7 +257,7 @@ describe('AgendaWorkspace Component', () => {
 
         // Private scratchpad tab, Share button, Delegation button, and Audit History button must be hidden in substitute mode
         expect(screen.queryByText(/Özel Karalama/i)).not.toBeInTheDocument();
-        expect(screen.queryByText(/Sayfayı Paylaş/i)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/Sayfayı Paylaş/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/Vekâlet \/ İzin/i)).not.toBeInTheDocument();
         expect(screen.queryByLabelText(/İşlem Geçmişi/i)).not.toBeInTheDocument();
     });
