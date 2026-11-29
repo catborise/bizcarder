@@ -491,7 +491,7 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
             const callEntry = await agentA
                 .post('/api/agenda/entries')
                 .send({
-                    date: '2026-11-26',
+                    date: '2099-11-26',
                     entryType: 'call',
                     content: '@Ahmet Yılmaz geri aranacak',
                     contactIds: [cardAhmet.id],
@@ -505,7 +505,7 @@ describe('Executive Assistant Agenda, Delegation & Share Security Matrix', () =>
 
             expect(outcomeRes.body.entry.status).toBe('done');
             expect(outcomeRes.body.crmLogStatus).toBe('logged');
-            expect(outcomeRes.body.followUpDate).toBe('2026-11-27');
+            expect(outcomeRes.body.followUpDate).toBe('2099-11-27');
 
             const privCallEntry = await agentA
                 .post('/api/agenda/entries')
