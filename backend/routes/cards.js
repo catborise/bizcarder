@@ -1,8 +1,9 @@
 const express = require('express');
-const { Op, fn, col } = require('sequelize');
+const { Op, fn, col, where: sequelizeWhere } = require('sequelize');
 const sequelize = require('../config/database');
 const { validate } = require('../middleware/validator');
-const { BusinessCard, User, BusinessCardHistory, Tag } = require('../models');
+const { BusinessCard, User, BusinessCardHistory, Tag, Interaction, AgendaEntryContact } = require('../models');
+const { findBestDuplicateMatch, normalizePhone, normalizeText } = require('../utils/duplicateMatcher');
 const { toTitleCase } = require('../utils/helpers');
 const { logger, logAction } = require('../utils/logger');
 const { cleanupUploadedFiles, validateUploadedImages } = require('../utils/fileSecurity');
@@ -76,50 +77,85 @@ router.get('/personal', async (req, res) => {
     }
 });
 
-// Mükerrer Kayıt Kontrolü (yetki ve wildcard korumalı)
+// Mükerrer Kayıt Kontrolü (önce kesin eşleşme, sonra daraltılmış fuzzy aday havuzu; yetki korumalı)
 router.get('/check-duplicate', async (req, res) => {
     try {
-        const { firstName, lastName, email, phone } = req.query;
-        const conditions = [];
+        const { firstName, lastName, email, phone, excludeId } = req.query;
+        const hasName =
+            typeof firstName === 'string' && typeof lastName === 'string' && firstName.trim() && lastName.trim();
+        const hasEmail = typeof email === 'string' && email.trim();
+        const normPhone = typeof phone === 'string' ? normalizePhone(phone) : '';
+        const hasPhone = normPhone.length >= 7;
 
-        if (typeof firstName === 'string' && typeof lastName === 'string' && firstName.trim() && lastName.trim()) {
-            conditions.push({
-                [Op.and]: [
+        if (!hasName && !hasEmail && !hasPhone) {
+            return res.json(null);
+        }
+
+        const baseWhere = {
+            deletedAt: null,
+        };
+
+        if (excludeId && !Number.isNaN(parseInt(excludeId, 10))) {
+            baseWhere.id = { [Op.ne]: parseInt(excludeId, 10) };
+        }
+
+        if (req.user && req.user.role !== 'admin') {
+            baseWhere[Op.or] = [{ ownerId: req.user.id }, { visibility: 'public' }];
+        }
+
+        const filterOr = [];
+        if (hasEmail) {
+            filterOr.push({ email: { [Op.iLike]: escapeLikeWildcards(email.trim()) } });
+        }
+        if (hasPhone) {
+            filterOr.push(
+                sequelizeWhere(fn('regexp_replace', col('phone'), '[^0-9]', '', 'g'), {
+                    [Op.like]: `%${escapeLikeWildcards(normPhone.slice(-7))}`,
+                }),
+            );
+        }
+        if (hasName) {
+            const f1 = escapeLikeWildcards(normalizeText(firstName).slice(0, 1));
+            const l1 = escapeLikeWildcards(normalizeText(lastName).slice(0, 1));
+            const normCol = (colName) => fn('translate', fn('lower', col(colName)), 'çğıöşü', 'cgiosu');
+            filterOr.push({
+                [Op.or]: [
                     { firstName: { [Op.iLike]: escapeLikeWildcards(firstName.trim()) } },
                     { lastName: { [Op.iLike]: escapeLikeWildcards(lastName.trim()) } },
+                    sequelizeWhere(normCol('firstName'), { [Op.like]: `${f1}%` }),
+                    sequelizeWhere(normCol('lastName'), { [Op.like]: `${l1}%` }),
                 ],
             });
         }
 
-        if (typeof email === 'string' && email.trim()) {
-            conditions.push({ email: { [Op.iLike]: escapeLikeWildcards(email.trim()) } });
-        }
+        const candidates = await BusinessCard.findAll({
+            where: { [Op.and]: [baseWhere, { [Op.or]: filterOr }] },
+            attributes: ['id', 'firstName', 'lastName', 'company', 'email', 'phone', 'ownerId'],
+            limit: 500,
+        });
 
-        if (typeof phone === 'string' && phone.trim()) {
-            conditions.push({ phone: { [Op.like]: `%${escapeLikeWildcards(phone.trim())}%` } });
-        }
-
-        if (conditions.length === 0) {
+        const bestMatch = findBestDuplicateMatch({ firstName, lastName, email, phone }, candidates);
+        if (!bestMatch) {
             return res.json(null);
         }
 
-        const whereClause = {
-            deletedAt: null,
-            [Op.and]: [{ [Op.or]: conditions }],
-        };
-
-        if (req.user && req.user.role !== 'admin') {
-            whereClause[Op.and].push({
-                [Op.or]: [{ ownerId: req.user.id }, { visibility: 'public' }],
-            });
-        }
-
         const existingCard = await BusinessCard.findOne({
-            where: whereClause,
-            include: [{ model: User, as: 'owner', attributes: ['displayName'] }],
+            where: { [Op.and]: [baseWhere, { id: bestMatch.candidate.id }] },
+            include: [
+                { model: User, as: 'owner', attributes: ['id', 'displayName'] },
+                { model: Tag, as: 'tags', through: { attributes: [] } },
+            ],
         });
 
-        res.json(existingCard);
+        if (!existingCard) {
+            return res.json(null);
+        }
+
+        res.json({
+            ...existingCard.toJSON(),
+            matchReason: bestMatch.matchReason,
+            matchScore: bestMatch.score,
+        });
     } catch (error) {
         console.error('Duplicate check error:', error);
         res.status(500).json({ errorCode: 'DUPLICATE_CHECK_FAILED' });
@@ -563,5 +599,251 @@ router.delete('/trash/empty', cardsBulkController.emptyTrash);
 // Bulk Import Rotaları
 router.get('/import/template', importController.downloadTemplate);
 router.post('/import/bulk', importUpload.single('file'), importController.importCards);
+
+// Mükerrer Kart Birleştirme (OCR verisini veya başka bir kartı hedef karta birleştirir)
+router.post('/:id/merge', uploadFields, validateUploadedImages, async (req, res) => {
+    const { tags } = req.body || {};
+    let parsedTags = null;
+    if (tags !== undefined && tags !== null && tags !== '') {
+        try {
+            parsedTags = Array.isArray(tags) ? tags : JSON.parse(tags);
+            if (!Array.isArray(parsedTags)) {
+                cleanupUploadedFiles(req);
+                return res.status(400).json({ errorCode: 'INVALID_PARAMS' });
+            }
+        } catch {
+            cleanupUploadedFiles(req);
+            return res.status(400).json({ errorCode: 'INVALID_PARAMS' });
+        }
+    }
+
+    const targetId = parseInt(req.params.id, 10);
+    if (Number.isNaN(targetId)) {
+        cleanupUploadedFiles(req);
+        return res.status(400).json({ errorCode: 'INVALID_PARAMS' });
+    }
+
+    const t = await sequelize.transaction();
+    let committed = false;
+    try {
+        const targetCard = await BusinessCard.findByPk(targetId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!targetCard || targetCard.deletedAt) {
+            await t.rollback();
+            cleanupUploadedFiles(req);
+            return res.status(404).json({ errorCode: 'CARD_NOT_FOUND' });
+        }
+
+        if (targetCard.ownerId !== req.user.id && req.user.role !== 'admin') {
+            await t.rollback();
+            cleanupUploadedFiles(req);
+            return res.status(403).json({ errorCode: 'CARD_UPDATE_FORBIDDEN' });
+        }
+
+        const {
+            firstName,
+            lastName,
+            company,
+            title,
+            email,
+            phone,
+            address,
+            city,
+            country,
+            website,
+            ocrText,
+            notes,
+            visibility,
+            reminderDate,
+            leadStatus,
+            priority,
+            source,
+            sourceCardId,
+            confirmVisibilityExposure,
+        } = req.body || {};
+
+        let sourceCard = null;
+        if (sourceCardId !== undefined && sourceCardId !== null && sourceCardId !== '') {
+            const parsedSourceId = parseInt(sourceCardId, 10);
+            if (Number.isNaN(parsedSourceId) || parsedSourceId === targetCard.id) {
+                await t.rollback();
+                cleanupUploadedFiles(req);
+                return res.status(400).json({ errorCode: 'INVALID_PARAMS' });
+            }
+            sourceCard = await BusinessCard.findByPk(parsedSourceId, { transaction: t, lock: t.LOCK.UPDATE });
+            if (!sourceCard || sourceCard.deletedAt) {
+                await t.rollback();
+                cleanupUploadedFiles(req);
+                return res.status(404).json({ errorCode: 'CARD_NOT_FOUND' });
+            }
+            if (sourceCard.ownerId !== req.user.id && req.user.role !== 'admin') {
+                await t.rollback();
+                cleanupUploadedFiles(req);
+                return res.status(403).json({ errorCode: 'CARD_UPDATE_FORBIDDEN' });
+            }
+        }
+
+        const effectiveVisibility = visibility || targetCard.visibility;
+        if (
+            sourceCard &&
+            sourceCard.visibility === 'private' &&
+            effectiveVisibility === 'public' &&
+            String(confirmVisibilityExposure) !== 'true'
+        ) {
+            await t.rollback();
+            cleanupUploadedFiles(req);
+            return res.status(409).json({ errorCode: 'MERGE_PRIVACY_CONFLICT' });
+        }
+
+        const inheritedFront = !req.files?.['frontImage'] && !targetCard.frontImageUrl && sourceCard?.frontImageUrl;
+        const inheritedBack = !req.files?.['backImage'] && !targetCard.backImageUrl && sourceCard?.backImageUrl;
+        const inheritedLogo = !req.files?.['logoImage'] && !targetCard.logoUrl && sourceCard?.logoUrl;
+
+        const frontImageUrl =
+            req.files && req.files['frontImage']
+                ? `/uploads/${req.files['frontImage'][0].filename}`
+                : targetCard.frontImageUrl || (sourceCard ? sourceCard.frontImageUrl : null);
+        const backImageUrl =
+            req.files && req.files['backImage']
+                ? `/uploads/${req.files['backImage'][0].filename}`
+                : targetCard.backImageUrl || (sourceCard ? sourceCard.backImageUrl : null);
+        const logoUrl =
+            req.files && req.files['logoImage']
+                ? `/uploads/${req.files['logoImage'][0].filename}`
+                : targetCard.logoUrl || (sourceCard ? sourceCard.logoUrl : null);
+
+        const pickField = (incoming, targetVal, sourceVal) => {
+            if (incoming !== undefined) return incoming || null;
+            if (targetVal !== undefined && targetVal !== null && String(targetVal) !== '') return targetVal;
+            return sourceVal !== undefined ? sourceVal : null;
+        };
+
+        const updatePayload = {
+            firstName:
+                firstName !== undefined && String(firstName).trim()
+                    ? toTitleCase(String(firstName).trim())
+                    : targetCard.firstName,
+            lastName:
+                lastName !== undefined && String(lastName).trim()
+                    ? String(lastName).trim().toUpperCase()
+                    : targetCard.lastName,
+            company: pickField(company, targetCard.company, sourceCard?.company),
+            title: pickField(title, targetCard.title, sourceCard?.title),
+            email: pickField(email, targetCard.email, sourceCard?.email),
+            phone: pickField(phone, targetCard.phone, sourceCard?.phone),
+            address: pickField(address, targetCard.address, sourceCard?.address),
+            city:
+                city !== undefined
+                    ? city
+                        ? String(city).trim().toUpperCase()
+                        : null
+                    : targetCard.city || sourceCard?.city || null,
+            country:
+                country !== undefined
+                    ? country
+                        ? String(country).trim().toUpperCase()
+                        : null
+                    : targetCard.country || sourceCard?.country || null,
+            website: pickField(website, targetCard.website, sourceCard?.website),
+            frontImageUrl,
+            backImageUrl,
+            logoUrl,
+            ocrText: pickField(ocrText, targetCard.ocrText, sourceCard?.ocrText),
+            notes: pickField(notes, targetCard.notes, sourceCard?.notes),
+            visibility: effectiveVisibility,
+            reminderDate: pickField(reminderDate, targetCard.reminderDate, sourceCard?.reminderDate),
+            leadStatus: leadStatus || targetCard.leadStatus,
+            priority: priority !== undefined && priority !== '' ? parseInt(priority, 10) : targetCard.priority,
+            source: pickField(source, targetCard.source, sourceCard?.source),
+        };
+
+        await targetCard.update(updatePayload, { transaction: t, req });
+
+        // Etiketleri birleştir (mevcut + gelen + kaynak kart etiketleri)
+        const existingTags = await targetCard.getTags({ transaction: t });
+        const mergedTagIds = new Set(existingTags.map((tag) => tag.id));
+        if (parsedTags && parsedTags.length > 0) {
+            const authorizedTagIds = await getAuthorizedTagIds(parsedTags, req.user, t);
+            authorizedTagIds.forEach((tid) => mergedTagIds.add(tid));
+        }
+        if (sourceCard) {
+            const sourceTags = await sourceCard.getTags({ transaction: t });
+            sourceTags.forEach((tag) => mergedTagIds.add(tag.id));
+        }
+        await targetCard.setTags(Array.from(mergedTagIds), { transaction: t });
+
+        // İkinci mevcut kart birleştiriliyorsa etkileşim, lastInteractionDate, görsel sahipliği ve ajanda bağlantılarını taşı
+        if (sourceCard) {
+            await Interaction.update({ cardId: targetCard.id }, { where: { cardId: sourceCard.id }, transaction: t });
+
+            const latestInteraction = await Interaction.max('date', {
+                where: { cardId: targetCard.id },
+                transaction: t,
+            });
+            const candidateDates = [targetCard.lastInteractionDate, sourceCard.lastInteractionDate, latestInteraction]
+                .filter(Boolean)
+                .map((d) => new Date(d).getTime())
+                .filter((ms) => !Number.isNaN(ms));
+            if (candidateDates.length > 0) {
+                const maxDate = new Date(Math.max(...candidateDates));
+                if (!targetCard.lastInteractionDate || maxDate > new Date(targetCard.lastInteractionDate)) {
+                    await targetCard.update({ lastInteractionDate: maxDate }, { transaction: t, req });
+                }
+            }
+
+            const existingTargetLinks = await AgendaEntryContact.findAll({
+                where: { cardId: targetCard.id },
+                attributes: ['entryId'],
+                transaction: t,
+            });
+            const targetEntryIds = new Set(existingTargetLinks.map((l) => l.entryId));
+
+            const sourceLinks = await AgendaEntryContact.findAll({
+                where: { cardId: sourceCard.id },
+                transaction: t,
+            });
+            for (const link of sourceLinks) {
+                if (targetEntryIds.has(link.entryId)) {
+                    await link.destroy({ transaction: t });
+                } else {
+                    await link.update({ cardId: targetCard.id }, { transaction: t });
+                    targetEntryIds.add(link.entryId);
+                }
+            }
+
+            const sourceDeleteUpdates = { deletedAt: new Date(), deletedBy: req.user.id };
+            if (inheritedFront) sourceDeleteUpdates.frontImageUrl = null;
+            if (inheritedBack) sourceDeleteUpdates.backImageUrl = null;
+            if (inheritedLogo) sourceDeleteUpdates.logoUrl = null;
+            await sourceCard.update(sourceDeleteUpdates, { transaction: t, req });
+        }
+
+        await t.commit();
+        committed = true;
+
+        const mergedCard = await BusinessCard.findByPk(targetCard.id, {
+            include: [
+                { model: User, as: 'owner', attributes: ['id', 'displayName'] },
+                { model: Tag, as: 'tags', through: { attributes: [] } },
+            ],
+        });
+
+        await logAction({
+            action: 'CARD_MERGE',
+            details: sourceCard
+                ? `Kart #${sourceCard.id} -> #${targetCard.id} (${mergedCard.firstName} ${mergedCard.lastName}) ile birleştirildi`
+                : `OCR/Form verisi mevcut kart #${targetCard.id} (${mergedCard.firstName} ${mergedCard.lastName}) ile birleştirildi`,
+            req,
+        });
+
+        res.json(mergedCard);
+    } catch (error) {
+        if (!committed) {
+            await t.rollback();
+            cleanupUploadedFiles(req);
+        }
+        logger.error('Card merge error:', error);
+        res.status(500).json({ errorCode: 'CARD_MERGE_FAILED' });
+    }
+});
 
 module.exports = router;

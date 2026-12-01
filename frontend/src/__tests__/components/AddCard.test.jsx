@@ -142,4 +142,52 @@ describe('AddCard component', () => {
             expect(onCardAdded).toHaveBeenCalled();
         });
     });
+
+    it('allows side-by-side field selection and merges into existing duplicate card', async () => {
+        const onCardAdded = vi.fn();
+        api.get.mockImplementation((url) => {
+            if (url === '/api/tags') return Promise.resolve({ data: [] });
+            if (url === '/api/cards/check-duplicate') {
+                return Promise.resolve({
+                    data: {
+                        id: 99,
+                        ownerId: 1,
+                        firstName: 'Ali',
+                        lastName: 'Yilmaz',
+                        company: 'Old Co',
+                        email: 'ali@acme.com',
+                        matchReason: 'email',
+                    },
+                });
+            }
+            return Promise.resolve({ data: null });
+        });
+        api.post.mockResolvedValue({ data: { id: 99, firstName: 'Ali', lastName: 'Yilmaz', company: 'New Co' } });
+
+        render(<AddCard onCardAdded={onCardAdded} />);
+
+        fireEvent.change(screen.getByPlaceholderText('addCard.placeholder.firstName'), { target: { value: 'Ali' } });
+        fireEvent.change(screen.getByPlaceholderText('addCard.placeholder.lastName'), { target: { value: 'Yilmaz' } });
+        fireEvent.change(screen.getByPlaceholderText('addCard.placeholder.company'), { target: { value: 'New Co' } });
+        fireEvent.change(screen.getByPlaceholderText('addCard.placeholder.email'), {
+            target: { value: 'ali@acme.com' },
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
+
+        const incomingBtn = await screen.findByTitle('New Co');
+        fireEvent.click(incomingBtn);
+
+        const mergeBtn = screen.getByRole('button', { name: /addCard\.btn\.mergeAndSave/i });
+        fireEvent.click(mergeBtn);
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith(
+                '/api/cards/99/merge',
+                expect.any(FormData),
+                expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } }),
+            );
+            expect(onCardAdded).toHaveBeenCalledWith(null, expect.objectContaining({ id: 99, company: 'New Co' }));
+        });
+    });
 });

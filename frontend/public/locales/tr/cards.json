@@ -38,6 +38,7 @@
         "notify": {
             "updated": "Kartvizit başarıyla güncellendi!",
             "created": "Kartvizit başarıyla eklendi!",
+            "merged": "Kartvizitler başarıyla birleştirildi!",
             "saveFailed": "Hata oluştu: {{error}}",
             "contactImported": "Rehberden bilgiler aktarıldı.",
             "tagCreated": "Etiket oluşturuldu.",
@@ -70,7 +71,17 @@
             "description": "<1>{{firstName}} {{lastName}}</1> adına zaten bir kayıt mevcut.",
             "company": "Şirket:",
             "email": "E-Posta:",
-            "addedBy": "Ekleyen:"
+            "addedBy": "Ekleyen:",
+            "matchEmail": "E-posta eşleşmesi",
+            "matchPhone": "Telefon eşleşmesi",
+            "matchNameExact": "Ad Soyad eşleşmesi",
+            "matchNameFuzzy": "Benzer isim eşleşmesi",
+            "mergeCompareTitle": "Alanları Yan Yana Seçerek Birleştir",
+            "existingLabel": "Mevcut",
+            "incomingLabel": "Yeni",
+            "mergePreservesNote": "Etiketler, görüşme geçmişi ve ajanda bağlantıları korunarak birleştirilir.",
+            "mergePrivacyWarning": "Seçtiğiniz yeni veriler özel (private) olmasına rağmen hedef kart herkese açık (public). Birleştirilen veriler diğer kullanıcılar tarafından görülebilecektir.",
+            "mergePrivacyConfirm": "Birleştirilen verilerin herkese açık olacağını onaylıyorum."
         },
         "placeholder": {
             "firstName": "Ad *",
@@ -126,8 +137,10 @@
             "selectFromFile": "Dosyadan Seç",
             "confirmAndApply": "Onayla ve Aktar",
             "updateExisting": "Mevcut Kaydı Güncelle",
+            "mergeAndSave": "Seçilenleri Birleştir ve Kaydet",
             "createAnyway": "Yine de Yeni Oluştur",
-            "cancelAction": "İptal Et"
+            "cancelAction": "İptal Et",
+            "cancelAndEdit": "İptal Et ve Düzenlemeye Dön"
         },
         "step": {
             "basic": "Temel",
@@ -264,7 +277,8 @@
             "agendaContent": "Ajanda Notu / Gündem",
             "defaultAgendaContent": "@{{name}} ile görüşme / geri arama",
             "openInAgendaBtn": "Ajandada Aç →",
-            "saveToAgendaBtn": "Ajandaya Kaydet"
+            "saveToAgendaBtn": "Ajandaya Kaydet",
+            "postSaveFollowUpSubtitle": "Kart kaydedildi. İsterseniz hemen bu kişi için ajandanıza bir takip / geri arama planlayabilirsiniz."
         }
     }
 }

@@ -38,6 +38,7 @@
         "notify": {
             "updated": "Business card updated successfully!",
             "created": "Business card added successfully!",
+            "merged": "Business cards merged successfully!",
             "saveFailed": "Error occurred: {{error}}",
             "contactImported": "Contact info imported from phonebook.",
             "tagCreated": "Tag created.",
@@ -70,7 +71,17 @@
             "description": "A record already exists for <1>{{firstName}} {{lastName}}</1>.",
             "company": "Company:",
             "email": "Email:",
-            "addedBy": "Added by:"
+            "addedBy": "Added by:",
+            "matchEmail": "Email match",
+            "matchPhone": "Phone match",
+            "matchNameExact": "Exact name match",
+            "matchNameFuzzy": "Similar name match",
+            "mergeCompareTitle": "Compare & Select Fields to Merge",
+            "existingLabel": "Existing",
+            "incomingLabel": "New",
+            "mergePreservesNote": "Tags, interaction history, and agenda links are preserved and merged.",
+            "mergePrivacyWarning": "Your draft is private while the target card is public. Merged data will become visible to other users.",
+            "mergePrivacyConfirm": "I confirm that the merged data will be publicly visible."
         },
         "placeholder": {
             "firstName": "First Name *",
@@ -126,8 +137,10 @@
             "selectFromFile": "Select from File",
             "confirmAndApply": "Confirm & Apply",
             "updateExisting": "Update Existing Record",
+            "mergeAndSave": "Merge & Save Selected",
             "createAnyway": "Create New Anyway",
-            "cancelAction": "Cancel"
+            "cancelAction": "Cancel",
+            "cancelAndEdit": "Cancel & Continue Editing"
         },
         "step": {
             "basic": "Basic",
@@ -264,7 +277,8 @@
             "agendaContent": "Agenda Note / Topic",
             "defaultAgendaContent": "Call / meeting with @{{name}}",
             "openInAgendaBtn": "Open in Agenda →",
-            "saveToAgendaBtn": "Save to Agenda"
+            "saveToAgendaBtn": "Save to Agenda",
+            "postSaveFollowUpSubtitle": "Card saved. You can schedule a follow-up or callback in your agenda right away."
         }
     }
 }

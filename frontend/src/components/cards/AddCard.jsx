@@ -60,6 +60,7 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
     const [logoBlob, setLogoBlob] = useState(null);
     const [logoTempSrc, setLogoTempSrc] = useState(null);
     const [showLogoCrop, setShowLogoCrop] = useState(false);
+    const [mergingDuplicate, setMergingDuplicate] = useState(false);
 
     const [formData, setFormData] = useState({
         firstName: '',
@@ -355,20 +356,22 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                 return;
             }
 
+            let savedCard = null;
             if (activeCard) {
                 await api.put(`/api/cards/${activeCard.id}`, data, {
                     headers: { 'Content-Type': 'multipart/form-data' },
                 });
                 showNotification(t('addCard.notify.updated'), 'success');
             } else {
-                await api.post('/api/cards', data, {
+                const res = await api.post('/api/cards', data, {
                     headers: { 'Content-Type': 'multipart/form-data' },
                 });
+                savedCard = res?.data || null;
                 showNotification(t('addCard.notify.created'), 'success');
             }
 
             clearDraft();
-            if (onCardAdded) onCardAdded();
+            if (onCardAdded) onCardAdded(null, !isPersonal ? savedCard : null);
         } catch (error) {
             console.error('Kaydetme hatası:', error);
             showNotification(
@@ -402,6 +405,41 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
         fontWeight: '600',
         transition: 'all 0.2s ease',
         boxShadow: 'var(--glass-shadow)',
+    };
+
+    const handleMergeDuplicate = async (mergedFields) => {
+        if (!duplicateCard?.id || mergingDuplicate) return;
+        setMergingDuplicate(true);
+        try {
+            const data = new FormData();
+            Object.entries(mergedFields || {}).forEach(([key, val]) => {
+                data.append(key, val ?? '');
+            });
+            if (Array.isArray(formData.tags) && formData.tags.length > 0) {
+                data.append('tags', JSON.stringify(formData.tags));
+            }
+            if (formData.ocrText) data.append('ocrText', formData.ocrText);
+            if (formData.reminderDate) data.append('reminderDate', formData.reminderDate);
+            if (frontBlob) data.append('frontImage', frontBlob, 'front.jpg');
+            if (backBlob) data.append('backImage', backBlob, 'back.jpg');
+            if (logoBlob) data.append('logoImage', logoBlob, 'logo.jpg');
+
+            const res = await api.post(`/api/cards/${duplicateCard.id}/merge`, data, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            showNotification(t('addCard.notify.merged', 'Kartvizitler başarıyla birleştirildi.'), 'success');
+            clearDraft();
+            setShowDuplicateAlert(false);
+            if (onCardAdded) onCardAdded(null, !isPersonal ? res?.data || duplicateCard : null);
+        } catch (error) {
+            console.error('Birleştirme hatası:', error);
+            showNotification(
+                t('addCard.notify.saveFailed', { error: resolveApiError(error, '') || error.message }),
+                'error',
+            );
+        } finally {
+            setMergingDuplicate(false);
+        }
     };
 
     return (
@@ -626,6 +664,14 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                 isOpen={showDuplicateAlert}
                 onClose={() => setShowDuplicateAlert(false)}
                 duplicateCard={duplicateCard}
+                incomingData={formData}
+                canMerge={
+                    !isPersonal &&
+                    Boolean(duplicateCard) &&
+                    (!duplicateCard.ownerId || user?.role === 'admin' || duplicateCard.ownerId === user?.id)
+                }
+                merging={mergingDuplicate}
+                onMerge={handleMergeDuplicate}
                 onUpdateExisting={() => {
                     if (onCardAdded) onCardAdded(duplicateCard);
                     setShowDuplicateAlert(false);
