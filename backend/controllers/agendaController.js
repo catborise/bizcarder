@@ -3082,3 +3082,235 @@ exports.getPublicCalendarFeed = async (req, res) => {
         return res.status(500).send('Calendar Feed Error');
     }
 };
+
+function getMondayOfWeek(dateStr) {
+    const d = new Date(`${dateStr}T00:00:00Z`);
+    const day = d.getUTCDay(); // 0=Sun..6=Sat
+    const diff = day === 0 ? -6 : 1 - day;
+    d.setUTCDate(d.getUTCDate() + diff);
+    return d.toISOString().slice(0, 10);
+}
+
+/**
+ * GET /api/agenda/briefing?date=YYYY-MM-DD&weekStart=YYYY-MM-DD
+ * Returns Morning Briefing (overdue, unconfirmed/pending_approval, today schedule, upcoming critical)
+ * and Weekly Summary Report (completion stats, type breakdown, daily breakdown, most rolled-over chains).
+ */
+exports.getBriefing = async (req, res) => {
+    try {
+        const { ownerId, isOwner } = req.agendaAccess;
+        const todayDefault = new Date().toISOString().slice(0, 10);
+        const date = req.query.date ? String(req.query.date).trim() : todayDefault;
+        if (!isValidDateString(date)) {
+            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+        }
+
+        const weekStart = req.query.weekStart ? String(req.query.weekStart).trim() : getMondayOfWeek(date);
+        if (!isValidDateString(weekStart)) {
+            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+        }
+        const weekEnd = addDays(weekStart, 6);
+        const upcomingEnd = addDays(date, 3);
+        const privacyFilter = isOwner ? {} : { isPrivate: false };
+
+        const [todayRows, overdueRows, overdueCount, unconfirmedRows, unconfirmedCount, upcomingRows, weekRows] =
+            await Promise.all([
+                AgendaEntry.findAll({
+                    where: { ownerId, date, deletedAt: null, ...privacyFilter },
+                    include: buildEntryIncludes(),
+                    order: [
+                        ['timeSlot', 'ASC'],
+                        ['priority', 'DESC'],
+                        ['id', 'ASC'],
+                    ],
+                    limit: 100,
+                }),
+                AgendaEntry.findAll({
+                    where: {
+                        ownerId,
+                        deletedAt: null,
+                        status: 'open',
+                        date: { [Op.lt]: date },
+                        ...privacyFilter,
+                    },
+                    include: buildEntryIncludes(),
+                    order: [
+                        ['date', 'DESC'],
+                        ['priority', 'DESC'],
+                    ],
+                    limit: 50,
+                }),
+                AgendaEntry.count({
+                    where: {
+                        ownerId,
+                        deletedAt: null,
+                        status: 'open',
+                        date: { [Op.lt]: date },
+                        ...privacyFilter,
+                    },
+                }),
+                AgendaEntry.findAll({
+                    where: {
+                        ownerId,
+                        deletedAt: null,
+                        status: { [Op.ne]: 'migrated' },
+                        approvalStatus: 'pending_approval',
+                        ...privacyFilter,
+                    },
+                    include: buildEntryIncludes(),
+                    order: [
+                        ['date', 'ASC'],
+                        ['timeSlot', 'ASC'],
+                    ],
+                    limit: 50,
+                }),
+                AgendaEntry.count({
+                    where: {
+                        ownerId,
+                        deletedAt: null,
+                        status: { [Op.ne]: 'migrated' },
+                        approvalStatus: 'pending_approval',
+                        ...privacyFilter,
+                    },
+                }),
+                AgendaEntry.findAll({
+                    where: {
+                        ownerId,
+                        deletedAt: null,
+                        status: 'open',
+                        date: { [Op.between]: [date, upcomingEnd] },
+                        [Op.or]: [{ priority: { [Op.gte]: 4 } }, { entryType: 'schedule' }],
+                        ...privacyFilter,
+                    },
+                    include: buildEntryIncludes(),
+                    order: [
+                        ['date', 'ASC'],
+                        ['timeSlot', 'ASC'],
+                        ['priority', 'DESC'],
+                    ],
+                    limit: 20,
+                }),
+                AgendaEntry.findAll({
+                    where: {
+                        ownerId,
+                        deletedAt: null,
+                        date: { [Op.between]: [weekStart, weekEnd] },
+                        ...privacyFilter,
+                    },
+                    include: buildEntryIncludes(),
+                    order: [
+                        ['date', 'ASC'],
+                        ['id', 'ASC'],
+                    ],
+                }),
+            ]);
+
+        // Compute weekly stats & daily breakdown
+        const stats = { total: weekRows.length, done: 0, open: 0, migrated: 0, cancelled: 0, completionRate: 0 };
+        const byType = { schedule: 0, call: 0, task: 0, follow_up: 0, note: 0 };
+        const dailyMap = new Map();
+        for (let i = 0; i < 7; i += 1) {
+            const dStr = addDays(weekStart, i);
+            dailyMap.set(dStr, { date: dStr, total: 0, done: 0, open: 0 });
+        }
+
+        const rolledCandidates = [];
+        for (const r of weekRows) {
+            if (r.status === 'done') stats.done += 1;
+            else if (r.status === 'open') stats.open += 1;
+            else if (r.status === 'migrated') stats.migrated += 1;
+            else if (r.status === 'cancelled') stats.cancelled += 1;
+
+            if (Object.prototype.hasOwnProperty.call(byType, r.entryType)) {
+                byType[r.entryType] += 1;
+            }
+            const dayBucket = dailyMap.get(r.date);
+            if (dayBucket) {
+                dayBucket.total += 1;
+                if (r.status === 'done') dayBucket.done += 1;
+                if (r.status === 'open') dayBucket.open += 1;
+            }
+            if (r.migratedFromEntryId) {
+                rolledCandidates.push(r);
+            }
+        }
+        const actionableTotal = stats.done + stats.open;
+        stats.completionRate = actionableTotal > 0 ? Math.round((stats.done / actionableTotal) * 100) : 0;
+
+        // Compute rollover chain depth in bounded batched queries (no N+1, privacy-scoped)
+        const MAX_ROLLOVER_HOPS = 20;
+        const parentMap = new Map();
+        let frontierIds = [...new Set(rolledCandidates.map((c) => c.migratedFromEntryId).filter(Boolean))];
+        for (let hop = 0; hop < MAX_ROLLOVER_HOPS && frontierIds.length > 0; hop += 1) {
+            const parents = await AgendaEntry.findAll({
+                where: { id: { [Op.in]: frontierIds }, ownerId, ...privacyFilter },
+                attributes: ['id', 'migratedFromEntryId'],
+            });
+            const nextFrontier = [];
+            for (const p of parents) {
+                parentMap.set(p.id, p.migratedFromEntryId);
+                if (p.migratedFromEntryId && !parentMap.has(p.migratedFromEntryId)) {
+                    nextFrontier.push(p.migratedFromEntryId);
+                }
+            }
+            frontierIds = [...new Set(nextFrontier)];
+        }
+
+        const chainBestByRoot = new Map();
+        for (const r of rolledCandidates) {
+            let count = 0;
+            let curr = r.migratedFromEntryId;
+            let rootId = r.id;
+            const seen = new Set([r.id]);
+            while (curr && !seen.has(curr) && parentMap.has(curr) && count < MAX_ROLLOVER_HOPS) {
+                seen.add(curr);
+                rootId = curr;
+                count += 1;
+                curr = parentMap.get(curr) || null;
+            }
+            if (count === 0) continue;
+            const truncated = Boolean(curr && parentMap.has(curr) && count >= MAX_ROLLOVER_HOPS);
+            const existing = chainBestByRoot.get(rootId);
+            if (
+                !existing ||
+                count > existing.rolloverCount ||
+                (count === existing.rolloverCount && r.date > existing.date)
+            ) {
+                chainBestByRoot.set(rootId, {
+                    ...sanitizeEntryForAccess(r, req.agendaAccess),
+                    rolloverCount: count,
+                    rolloverTruncated: truncated,
+                });
+            }
+        }
+
+        const mostRolledOver = Array.from(chainBestByRoot.values())
+            .sort((a, b) => b.rolloverCount - a.rolloverCount)
+            .slice(0, 10);
+
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+            date,
+            weekStart,
+            weekEnd,
+            morning: {
+                todayCount: todayRows.length,
+                todayEntries: todayRows.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),
+                overdueCount,
+                overdueEntries: overdueRows.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),
+                unconfirmedCount,
+                unconfirmedEntries: unconfirmedRows.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),
+                upcomingCritical: upcomingRows.map((e) => sanitizeEntryForAccess(e, req.agendaAccess)),
+            },
+            weekly: {
+                stats,
+                byType,
+                dailyBreakdown: Array.from(dailyMap.values()),
+                mostRolledOver,
+            },
+        });
+    } catch (error) {
+        console.error('[AGENDA BRIEFING ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_BRIEFING_FAILED' });
+    }
+};

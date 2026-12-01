@@ -12,6 +12,7 @@ router.get('/range', resolveAgendaAccess('read'), agendaController.getRangePages
 router.get('/export/pdf', resolveAgendaAccess('read'), agendaController.exportAgendaPdf);
 router.get('/export/ics', resolveAgendaAccess('read'), agendaController.exportAgendaIcs);
 router.get('/free-busy', resolveAgendaAccess('read'), agendaController.getFreeBusy);
+router.get('/briefing', resolveAgendaAccess('read'), agendaController.getBriefing);
 router.get(
     '/calendar-feed',
     resolveAgendaAccess('read', { requireOwner: true }),

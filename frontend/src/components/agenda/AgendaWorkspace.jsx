@@ -13,6 +13,7 @@ import AgendaShortcutsModal from './AgendaShortcutsModal';
 import AgendaAuditLogModal from './AgendaAuditLogModal';
 import DecisionInboxModal from './DecisionInboxModal';
 import CalendarIntegrationModal from './CalendarIntegrationModal';
+import BriefingModal from './BriefingModal';
 import {
     FaChevronLeft,
     FaChevronRight,
@@ -81,6 +82,7 @@ const AgendaWorkspace = () => {
     const [showAuditModal, setShowAuditModal] = useState(false);
     const [showDecisionModal, setShowDecisionModal] = useState(false);
     const [showCalendarModal, setShowCalendarModal] = useState(false);
+    const [showBriefingModal, setShowBriefingModal] = useState(false);
     const [pendingDecisionsCount, setPendingDecisionsCount] = useState(0);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [showRemindersDrawer, setShowRemindersDrawer] = useState(false);
@@ -1377,6 +1379,30 @@ const AgendaWorkspace = () => {
 
                     <button
                         type="button"
+                        onClick={() => setShowBriefingModal(true)}
+                        aria-label={t('agenda.briefing.btn', 'Sabah Brifingi')}
+                        title={t('agenda.briefing.title', 'Sabah Brifingi & Haftalık Özet')}
+                        style={{
+                            minHeight: '36px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: isMobile ? '8px' : '8px 12px',
+                            borderRadius: '9px',
+                            border: '1px solid var(--glass-border)',
+                            background: 'var(--glass-bg)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <span>☀️</span>
+                        {!isMobile && <span>{t('agenda.briefing.btn', 'Brifing')}</span>}
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={() => setShowCalendarModal(true)}
                         aria-label={t('agenda.calendar.btn', 'Takvim / Müsaitlik')}
                         title={t('agenda.calendar.title', 'Kurumsal Takvim & Müsait/Meşgul')}
@@ -2645,6 +2671,22 @@ const AgendaWorkspace = () => {
                 activeOwnerId={activeOwnerId}
                 isOwner={isOwner}
                 showNotification={showNotification}
+            />
+
+            <BriefingModal
+                isOpen={showBriefingModal}
+                onClose={() => setShowBriefingModal(false)}
+                selectedDate={selectedDate}
+                activeOwnerId={activeOwnerId}
+                isOwner={isOwner}
+                canWrite={canWrite}
+                onSelectDate={(dStr) => setSelectedDate(dStr)}
+                showNotification={showNotification}
+                onMutated={() => {
+                    fetchDailyPage();
+                    fetchYearOverview();
+                    fetchPendingDecisionsCount();
+                }}
             />
         </div>
     );

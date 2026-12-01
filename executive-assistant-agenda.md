@@ -180,21 +180,21 @@
 - **Hızlı Giriş (`QuickEntryBar`) Canlı Ayrıştırma Önizlemesi:** `14:30 @Ayşe sunum !yarın 10:00` yazılırken algılanan saat, kategori, kişi ve mutlak hatırlatma tarihinin canlı rozet olarak gösterilmesi ve telefon notu şablonu.
 - **`Ctrl/Cmd + K` Hızlı Arama & Filtreleme:** Klavye kısayoluyla arama kutusuna odaklanma, durum/tarih filtreleri ve sağ sayfa notlarında (`freeformNotes`) arama.
 - **Yanlışlıkla Silmeye Karşı Geri Al (Undo) & Klavye Erişilebilirliği:** Silinen ajanda kaydını tek tıkla geri alma.
-- **Yanlışlıkla Günü Devretmeye Karşı Geri Al (Rollover Undo — 10 Saniye) `[TODO]`:** `"Açıkları Yarına Devret"` veya `"Seçerek Devret"` tıklandığında 10 saniyelik **"X kayıt [Tarih] gününe devredildi — [↩ Devri Geri Al]"** barı gösterme; tıklandığında hedef günde oluşturulan klon kayıtları kaldırıp kaynak kayıtları tekrar `open` (`migratedToDate: null`) durumuna döndürme (`POST /api/agenda/entries/undo-migrate`).
+- [x] **Yanlışlıkla Günü Devretmeye Karşı Geri Al (Rollover Undo — 10 Saniye):** `"Açıkları Yarına Devret"` veya `"Seçerek Devret"` tıklandığında 10 saniyelik **"X kayıt [Tarih] gününe devredildi — [↩ Devri Geri Al]"** barı gösterme; tıklandığında hedef günde oluşturulan klon kayıtları kaldırıp kaynak kayıtları tekrar `open` (`migratedToDate: null`) durumuna döndürme (`POST /api/agenda/entries/undo-migrate`).
 
 ### 6.3. Kartvizit / Fihrist ile Ajanda Arasındaki Entegrasyonu Güçlendirecek Özellikler (`P1 / P2`)
 
-- **Fihristten Ajandaya Tek Adım:** Kartvizit detayından doğrudan o kişiye bağlı randevu, geri arama veya görüşme notu oluşturma; ajanda kişi çekmecesinde tıklanabilir `tel:`, `mailto:` ve profil bağlantıları.
-- **`@Kişi` Aramasını Tüm Fihriste Açma:** İlk 100 kart sınırı yerine sunucu destekli ad-soyad (boşluklu), şirket ve telefon araması.
-- **Temas Sonucu & CRM Etkileşim Günlüğü (`InteractionLog`) Birleşimi:** Geri arama tamamlandığında sonucu (`Ulaşıldı / Ulaşılamadı / Tekrar Aranacak`) tek işlemle hem ajandaya hem kartvizit etkileşim geçmişine işleme.
-- **OCR Sonrası Takip & Mükerrer Kart Birleştirme (`P2`):** Yeni taranan kartvizit için anında takip planlama.
+- [x] **Fihristten Ajandaya Tek Adım:** Kartvizit detayından doğrudan o kişiye bağlı randevu, geri arama veya görüşme notu oluşturma; ajanda kişi çekmecesinde tıklanabilir `tel:`, `mailto:` ve profil bağlantıları.
+- [x] **`@Kişi` Aramasını Tüm Fihriste Açma:** İlk 100 kart sınırı yerine sunucu destekli ad-soyad (boşluklu), şirket ve telefon araması.
+- [x] **Temas Sonucu & CRM Etkileşim Günlüğü (`InteractionLog`) Birleşimi:** Geri arama tamamlandığında sonucu (`Ulaşıldı / Ulaşılamadı / Tekrar Aranacak`) tek işlemle hem ajandaya hem kartvizit etkileşim geçmişine işleme.
+- [x] **OCR Sonrası Takip & Mükerrer Kart Birleştirme (`P2`):** Yeni taranan kartvizit için anında takip planlama ve yan yana alan seçimli mükerrer kart birleştirme.
 
 ### 6.4. Yönetici-Sekreter İşbirliği & Raporlama Özellikleri (`P1 / P2`)
 
-- **Düzenli Çalışma Yetkisi & Yönetici Karar Kutusu (`P1`):** Saat önerme, yeniden planlama ve yönetici onay akışı.
-- **Somut İzin Devri & Toplantı Sonrası Takip (`P1`):** Vekâlet süresince yapılan değişikliklerin ve bekleyen işlerin devir-teslim özeti.
-- **Kurumsal Takvim (`.ics` / Outlook / Google Calendar) Entegrasyonu (`P2`):** Randevuları `.ics` olarak dışa aktarma ve müsait/meşgul görünümü.
-- **Karar Verdiren Sabah Brifingi & Haftalık Özet Raporları (`P2`):** Geciken işler, teyitsiz randevular ve devreden görevlerin analizi.
+- [x] **Düzenli Çalışma Yetkisi & Yönetici Karar Kutusu (`P1`):** Saat önerme, yeniden planlama ve yönetici onay akışı.
+- [x] **Somut İzin Devri & Toplantı Sonrası Takip (`P1`):** Vekâlet süresince yapılan değişikliklerin ve bekleyen işlerin devir-teslim özeti.
+- [x] **Kurumsal Takvim (`.ics` / Outlook / Google Calendar) Entegrasyonu (`P2`):** Randevuları `.ics` olarak dışa aktarma, müsait/meşgul görünümü ve revocable WebCal abonelik akışı.
+- [x] **Karar Verdiren Sabah Brifingi & Haftalık Özet Raporları (`P2`):** Geciken işler, teyitsiz randevular ve devreden görevlerin analizi.
 
 ---
 
