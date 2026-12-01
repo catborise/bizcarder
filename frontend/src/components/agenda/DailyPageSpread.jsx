@@ -71,6 +71,7 @@ const DailyPageSpread = ({
     versionConflict = null,
     onResolveVersionConflict,
     onUpdateEntry,
+    onProposeEntry,
     onDeleteEntry,
     onMigrateUnfinished,
     onSavePageNotes,
@@ -99,6 +100,8 @@ const DailyPageSpread = ({
     // P0-2: Inline entry editing / rescheduling state
     const [editingEntryId, setEditingEntryId] = useState(null);
     const [submittingEdit, setSubmittingEdit] = useState(false);
+    const [proposingEntryId, setProposingEntryId] = useState(null);
+    const [proposeDraft, setProposeDraft] = useState({ date: '', timeSlot: '', endTime: '', note: '' });
     const [editDraft, setEditDraft] = useState({
         date: '',
         timeSlot: '',
@@ -928,6 +931,42 @@ const DailyPageSpread = ({
                                                             </span>
                                                         )}
 
+                                                        {entry.approvalStatus && entry.approvalStatus !== 'none' && (
+                                                            <span
+                                                                style={{
+                                                                    display: 'inline-flex',
+                                                                    alignItems: 'center',
+                                                                    gap: '4px',
+                                                                    padding: '2px 7px',
+                                                                    borderRadius: '999px',
+                                                                    background:
+                                                                        entry.approvalStatus === 'approved'
+                                                                            ? 'rgba(16, 185, 129, 0.16)'
+                                                                            : entry.approvalStatus === 'rejected'
+                                                                              ? 'rgba(239, 68, 68, 0.14)'
+                                                                              : 'rgba(245, 158, 11, 0.16)',
+                                                                    color:
+                                                                        entry.approvalStatus === 'approved'
+                                                                            ? '#10b981'
+                                                                            : entry.approvalStatus === 'rejected'
+                                                                              ? '#ef4444'
+                                                                              : '#f59e0b',
+                                                                    fontSize: '0.7rem',
+                                                                    fontWeight: 700,
+                                                                }}
+                                                            >
+                                                                {entry.approvalStatus === 'approved'
+                                                                    ? `✅ ${t('agenda.decisions.badgeApproved', 'Onaylandı')}`
+                                                                    : entry.approvalStatus === 'rejected'
+                                                                      ? `❌ ${t('agenda.decisions.badgeRejected', 'Reddedildi')}`
+                                                                      : `⏳ ${t('agenda.decisions.badgePending', 'Onay Bekliyor')}${
+                                                                            entry.proposedTimeSlot || entry.proposedDate
+                                                                                ? ` (${entry.proposedDate || ''} ${entry.proposedTimeSlot || ''})`
+                                                                                : ''
+                                                                        }`}
+                                                            </span>
+                                                        )}
+
                                                         {entry.reminderAt && (
                                                             <span
                                                                 style={{
@@ -1368,6 +1407,56 @@ const DailyPageSpread = ({
 
                                                 {canWrite && (
                                                     <>
+                                                        {!canEditOrDeleteThisEntry && onProposeEntry && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    if (proposingEntryId === entry.id) {
+                                                                        setProposingEntryId(null);
+                                                                    } else {
+                                                                        setProposingEntryId(entry.id);
+                                                                        setProposeDraft({
+                                                                            date:
+                                                                                entry.proposedDate ||
+                                                                                entry.date ||
+                                                                                selectedDate,
+                                                                            timeSlot:
+                                                                                entry.proposedTimeSlot ||
+                                                                                entry.timeSlot ||
+                                                                                '',
+                                                                            endTime:
+                                                                                entry.proposedEndTime ||
+                                                                                entry.endTime ||
+                                                                                '',
+                                                                            note: entry.approvalNote || '',
+                                                                        });
+                                                                    }
+                                                                }}
+                                                                title={t(
+                                                                    'agenda.decisions.proposeSlotBtn',
+                                                                    'Saat Öner / Onaya Gönder',
+                                                                )}
+                                                                aria-label={t(
+                                                                    'agenda.decisions.proposeSlotBtn',
+                                                                    'Saat Öner / Onaya Gönder',
+                                                                )}
+                                                                style={{
+                                                                    border: 'none',
+                                                                    background: 'transparent',
+                                                                    color:
+                                                                        proposingEntryId === entry.id
+                                                                            ? '#f59e0b'
+                                                                            : 'var(--text-tertiary)',
+                                                                    cursor: 'pointer',
+                                                                    padding: '4px',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                }}
+                                                            >
+                                                                <FaClock size={12} />
+                                                            </button>
+                                                        )}
+
                                                         {canEditOrDeleteThisEntry && (
                                                             <button
                                                                 type="button"
@@ -1652,7 +1741,12 @@ const DailyPageSpread = ({
                                                 />
 
                                                 <div
-                                                    style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}
+                                                    style={{
+                                                        display: 'flex',
+                                                        justifyContent: 'flex-end',
+                                                        gap: '8px',
+                                                        flexWrap: 'wrap',
+                                                    }}
                                                 >
                                                     <button
                                                         type="button"
@@ -1669,6 +1763,37 @@ const DailyPageSpread = ({
                                                     >
                                                         {t('agenda.cancelEditBtn', 'Vazgeç')}
                                                     </button>
+                                                    {onProposeEntry && (
+                                                        <button
+                                                            type="button"
+                                                            disabled={submittingEdit}
+                                                            onClick={async () => {
+                                                                setSubmittingEdit(true);
+                                                                try {
+                                                                    const ok = await onProposeEntry(entry.id, {
+                                                                        proposedDate: editDraft.date || selectedDate,
+                                                                        proposedTimeSlot: editDraft.timeSlot || null,
+                                                                        proposedEndTime: editDraft.endTime || null,
+                                                                    });
+                                                                    if (ok !== false) setEditingEntryId(null);
+                                                                } finally {
+                                                                    setSubmittingEdit(false);
+                                                                }
+                                                            }}
+                                                            style={{
+                                                                padding: '5px 12px',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid rgba(245, 158, 11, 0.45)',
+                                                                background: 'rgba(245, 158, 11, 0.14)',
+                                                                color: '#f59e0b',
+                                                                fontSize: '0.78rem',
+                                                                fontWeight: 700,
+                                                                cursor: 'pointer',
+                                                            }}
+                                                        >
+                                                            ⏳ {t('agenda.decisions.proposeSlotBtn', 'Onaya Gönder')}
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() => handleSaveEditEntry(entry.id)}
@@ -1684,6 +1809,139 @@ const DailyPageSpread = ({
                                                         }}
                                                     >
                                                         {t('agenda.saveEditBtn', 'Değişiklikleri Kaydet')}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {proposingEntryId === entry.id && onProposeEntry && (
+                                            <div
+                                                style={{
+                                                    marginTop: '6px',
+                                                    padding: '10px',
+                                                    borderRadius: '8px',
+                                                    background: 'var(--bg-input)',
+                                                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: '8px',
+                                                }}
+                                            >
+                                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                                    <input
+                                                        type="date"
+                                                        value={proposeDraft.date}
+                                                        onChange={(e) =>
+                                                            setProposeDraft((p) => ({ ...p, date: e.target.value }))
+                                                        }
+                                                        style={{
+                                                            padding: '5px 8px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid var(--glass-border)',
+                                                            background: 'var(--glass-bg)',
+                                                            color: 'var(--text-primary)',
+                                                            fontSize: '0.8rem',
+                                                        }}
+                                                    />
+                                                    <input
+                                                        type="time"
+                                                        value={proposeDraft.timeSlot}
+                                                        onChange={(e) =>
+                                                            setProposeDraft((p) => ({ ...p, timeSlot: e.target.value }))
+                                                        }
+                                                        style={{
+                                                            padding: '5px 8px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid var(--glass-border)',
+                                                            background: 'var(--glass-bg)',
+                                                            color: 'var(--text-primary)',
+                                                            fontSize: '0.8rem',
+                                                        }}
+                                                    />
+                                                    <input
+                                                        type="time"
+                                                        value={proposeDraft.endTime}
+                                                        onChange={(e) =>
+                                                            setProposeDraft((p) => ({ ...p, endTime: e.target.value }))
+                                                        }
+                                                        style={{
+                                                            padding: '5px 8px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid var(--glass-border)',
+                                                            background: 'var(--glass-bg)',
+                                                            color: 'var(--text-primary)',
+                                                            fontSize: '0.8rem',
+                                                        }}
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        placeholder={t(
+                                                            'agenda.decisions.notePlaceholder',
+                                                            'Karar notu...',
+                                                        )}
+                                                        value={proposeDraft.note}
+                                                        onChange={(e) =>
+                                                            setProposeDraft((p) => ({ ...p, note: e.target.value }))
+                                                        }
+                                                        style={{
+                                                            flex: 1,
+                                                            minWidth: '120px',
+                                                            padding: '5px 8px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid var(--glass-border)',
+                                                            background: 'var(--glass-bg)',
+                                                            color: 'var(--text-primary)',
+                                                            fontSize: '0.8rem',
+                                                        }}
+                                                    />
+                                                </div>
+                                                <div
+                                                    style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setProposingEntryId(null)}
+                                                        style={{
+                                                            padding: '5px 10px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid var(--glass-border)',
+                                                            background: 'transparent',
+                                                            color: 'var(--text-secondary)',
+                                                            fontSize: '0.76rem',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {t('agenda.cancelEditBtn', 'Vazgeç')}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={submittingEdit}
+                                                        onClick={async () => {
+                                                            setSubmittingEdit(true);
+                                                            try {
+                                                                const ok = await onProposeEntry(entry.id, {
+                                                                    proposedDate: proposeDraft.date || selectedDate,
+                                                                    proposedTimeSlot: proposeDraft.timeSlot || null,
+                                                                    proposedEndTime: proposeDraft.endTime || null,
+                                                                    approvalNote: proposeDraft.note || undefined,
+                                                                });
+                                                                if (ok !== false) setProposingEntryId(null);
+                                                            } finally {
+                                                                setSubmittingEdit(false);
+                                                            }
+                                                        }}
+                                                        style={{
+                                                            padding: '5px 12px',
+                                                            borderRadius: '6px',
+                                                            border: '1px solid rgba(245, 158, 11, 0.45)',
+                                                            background: 'rgba(245, 158, 11, 0.14)',
+                                                            color: '#f59e0b',
+                                                            fontSize: '0.76rem',
+                                                            fontWeight: 700,
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        ⏳ {t('agenda.decisions.proposeSlotBtn', 'Onaya Gönder')}
                                                     </button>
                                                 </div>
                                             </div>

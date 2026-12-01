@@ -27,6 +27,7 @@ AgendaPage.belongsTo(User, { as: 'updatedBy', foreignKey: 'updatedByUserId' });
 AgendaEntry.belongsTo(User, { as: 'owner', foreignKey: 'ownerId' });
 AgendaEntry.belongsTo(User, { as: 'createdBy', foreignKey: 'createdByUserId' });
 AgendaEntry.belongsTo(User, { as: 'updatedBy', foreignKey: 'updatedByUserId' });
+AgendaEntry.belongsTo(User, { as: 'approvedBy', foreignKey: 'approvedByUserId' });
 AgendaEntry.hasMany(AgendaEntryContact, { as: 'contactLinks', foreignKey: 'entryId', onDelete: 'CASCADE' });
 AgendaEntryContact.belongsTo(AgendaEntry, { as: 'entry', foreignKey: 'entryId' });
 AgendaEntryContact.belongsTo(BusinessCard, { as: 'card', foreignKey: 'cardId' });

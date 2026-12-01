@@ -95,6 +95,39 @@ const AgendaEntry = sequelize.define(
             allowNull: false,
             defaultValue: 0,
         },
+        approvalStatus: {
+            type: DataTypes.ENUM('none', 'pending_approval', 'approved', 'rejected'),
+            allowNull: false,
+            defaultValue: 'none',
+        },
+        proposedDate: {
+            type: DataTypes.DATEONLY,
+            allowNull: true,
+        },
+        proposedTimeSlot: {
+            type: DataTypes.STRING(5),
+            allowNull: true,
+        },
+        proposedEndTime: {
+            type: DataTypes.STRING(5),
+            allowNull: true,
+        },
+        approvalNote: {
+            type: DataTypes.STRING(500),
+            allowNull: true,
+        },
+        approvedByUserId: {
+            type: DataTypes.INTEGER,
+            allowNull: true,
+            references: {
+                model: 'Users',
+                key: 'id',
+            },
+        },
+        approvedAt: {
+            type: DataTypes.DATE,
+            allowNull: true,
+        },
         deletedAt: {
             type: DataTypes.DATE,
             allowNull: true,

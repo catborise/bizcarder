@@ -66,6 +66,7 @@ const QuickEntryBar = ({
     const [content, setContent] = useState('');
     const [entryType, setEntryType] = useState('auto');
     const [isPrivate, setIsPrivate] = useState(false);
+    const [requestApproval, setRequestApproval] = useState(false);
     const [selectedContacts, setSelectedContacts] = useState([]);
     const [selectedTags, setSelectedTags] = useState([]);
     const [mentionQuery, setMentionQuery] = useState(null);
@@ -115,6 +116,7 @@ const QuickEntryBar = ({
         setSelectedContacts([]);
         setSelectedTags([]);
         setIsPrivate(false);
+        setRequestApproval(false);
         setEntryType('auto');
         setMentionQuery(null);
         setShowContactPicker(false);
@@ -394,6 +396,7 @@ const QuickEntryBar = ({
                 entryType: entryType === 'auto' ? undefined : entryType,
                 reminderAt: reminderIso,
                 isPrivate: isOwner ? isPrivate : false,
+                requestApproval,
                 contactIds: selectedContacts.map((c) => c.id),
                 tagIds: selectedTags.map((tItem) => tItem.id),
             });
@@ -402,6 +405,7 @@ const QuickEntryBar = ({
                 setSelectedContacts([]);
                 setSelectedTags([]);
                 setIsPrivate(false);
+                setRequestApproval(false);
                 setEntryType('auto');
                 setMentionQuery(null);
                 setShowContactPicker(false);
@@ -597,6 +601,32 @@ const QuickEntryBar = ({
                         )}
                     </button>
                 )}
+
+                <button
+                    type="button"
+                    onClick={() => setRequestApproval((prev) => !prev)}
+                    aria-pressed={requestApproval}
+                    title={t('agenda.decisions.requestApprovalTooltip', 'Yönetici Karar Kutusuna Onay İsteği Gönder')}
+                    style={{
+                        minHeight: isMobile ? '42px' : '44px',
+                        minWidth: isMobile ? '40px' : undefined,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                        padding: isMobile ? '8px 10px' : '9px 12px',
+                        borderRadius: '10px',
+                        border: requestApproval ? '1px solid #f59e0b' : '1px solid var(--glass-border)',
+                        background: requestApproval ? 'rgba(245, 158, 11, 0.16)' : 'transparent',
+                        color: requestApproval ? '#f59e0b' : 'var(--text-secondary)',
+                        fontWeight: 600,
+                        fontSize: '0.8rem',
+                        cursor: 'pointer',
+                    }}
+                >
+                    <span>⏳</span>
+                    {!isMobile && <span>{t('agenda.decisions.requestApprovalBtn', 'Onay İste')}</span>}
+                </button>
 
                 <button
                     type="submit"

@@ -37,6 +37,10 @@ const ALLOWED_AGENDA_AUDIT_ACTIONS = new Set([
     'AGENDA_SHARE_CREATE',
     'AGENDA_SHARE_REVOKE',
     'AGENDA_PDF_EXPORT',
+    'AGENDA_PROPOSAL_SUBMITTED',
+    'AGENDA_DECISION_APPROVE',
+    'AGENDA_DECISION_RESCHEDULE',
+    'AGENDA_DECISION_REJECT',
 ]);
 
 function pruneExpiredRolloverBatches() {
@@ -160,6 +164,7 @@ function buildEntryIncludes() {
     return [
         { model: User, as: 'createdBy', attributes: ['id', 'username', 'displayName'] },
         { model: User, as: 'updatedBy', attributes: ['id', 'username', 'displayName'] },
+        { model: User, as: 'approvedBy', attributes: ['id', 'username', 'displayName'] },
         {
             model: AgendaEntryContact,
             as: 'contactLinks',
@@ -458,6 +463,9 @@ exports.createEntry = async (req, res) => {
             contactIds,
             contactSnapshots,
             tagIds,
+            requestApproval,
+            approvalStatus: rawApprovalStatus,
+            approvalNote: rawApprovalNote,
         } = req.body;
 
         if (!isValidDateString(date)) {
@@ -506,6 +514,12 @@ exports.createEntry = async (req, res) => {
             return res.status(400).json({ errorCode: 'INVALID_REMINDER_DATE' });
         }
 
+        const wantsApproval = requestApproval === true || rawApprovalStatus === 'pending_approval';
+        const cleanApprovalNote =
+            rawApprovalNote !== undefined && rawApprovalNote !== null
+                ? String(rawApprovalNote).trim().slice(0, 500) || null
+                : null;
+
         const entry = await AgendaEntry.create(
             {
                 ownerId,
@@ -520,6 +534,8 @@ exports.createEntry = async (req, res) => {
                 priority: finalPriority,
                 reminderAt: finalReminderAt && !Number.isNaN(finalReminderAt.getTime()) ? finalReminderAt : null,
                 isPrivate: isOwner ? Boolean(rawIsPrivate) : false,
+                approvalStatus: wantsApproval ? 'pending_approval' : 'none',
+                approvalNote: wantsApproval ? cleanApprovalNote : null,
             },
             { transaction: t },
         );
@@ -686,6 +702,10 @@ exports.updateEntry = async (req, res) => {
             }
         }
 
+        const prevDate = entry.date;
+        const prevTimeSlot = entry.timeSlot;
+        const prevEndTime = entry.endTime;
+
         if (date !== undefined) {
             if (!isValidDateString(date)) {
                 await t.rollback();
@@ -710,6 +730,15 @@ exports.updateEntry = async (req, res) => {
         if (entry.timeSlot && entry.endTime && entry.endTime < entry.timeSlot) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
+        }
+        if (
+            !isOwner &&
+            entry.approvalStatus === 'approved' &&
+            (entry.date !== prevDate || entry.timeSlot !== prevTimeSlot || entry.endTime !== prevEndTime)
+        ) {
+            entry.approvalStatus = 'pending_approval';
+            entry.approvedByUserId = null;
+            entry.approvedAt = null;
         }
         if (content !== undefined) {
             if (!String(content).trim()) {
@@ -1233,6 +1262,7 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             }
 
             if (!existingClone) {
+                const carryPending = source.approvalStatus === 'pending_approval';
                 // CRITICAL SECURITY FIX (K3): Preserve original createdByUserId so a substitute rolling over
                 // the principal's entry cannot gain authorship to edit/delete the principal's text on the next day!
                 const clone = await AgendaEntry.create(
@@ -1252,9 +1282,26 @@ exports.migrateUnfinishedEntries = async (req, res) => {
                         migratedFromEntryId: source.id,
                         isPrivate: source.isPrivate,
                         sortOrder: source.sortOrder,
+                        approvalStatus: carryPending ? 'pending_approval' : 'none',
+                        proposedDate: carryPending && !shouldClearTime ? source.proposedDate : null,
+                        proposedTimeSlot: carryPending && !shouldClearTime ? source.proposedTimeSlot : null,
+                        proposedEndTime: carryPending && !shouldClearTime ? source.proposedEndTime : null,
+                        approvalNote: carryPending ? source.approvalNote : null,
                     },
                     { transaction: t },
                 );
+
+                if (carryPending) {
+                    await source.update(
+                        {
+                            approvalStatus: 'none',
+                            proposedDate: null,
+                            proposedTimeSlot: null,
+                            proposedEndTime: null,
+                        },
+                        { transaction: t },
+                    );
+                }
 
                 if (contactLinks.length > 0) {
                     await AgendaEntryContact.bulkCreate(
@@ -2453,5 +2500,319 @@ exports.getAgendaAuditLogs = async (req, res) => {
     } catch (error) {
         console.error('[AGENDA AUDIT LOGS ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_AUDIT_LOGS_LOAD_FAILED' });
+    }
+};
+
+/**
+ * GET /api/agenda/decisions
+ * Lists agenda entries awaiting executive decision (or filtered by approvalStatus).
+ */
+exports.getDecisions = async (req, res) => {
+    try {
+        const { ownerId, isOwner } = req.agendaAccess;
+        const rawStatus = String(req.query.status || 'pending_approval');
+        const allowedStatuses = ['pending_approval', 'approved', 'rejected'];
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+        const offset = (page - 1) * limit;
+
+        const whereClause = {
+            ownerId,
+            deletedAt: null,
+            status: { [Op.ne]: 'migrated' },
+        };
+
+        if (rawStatus === 'all') {
+            whereClause.approvalStatus = { [Op.in]: allowedStatuses };
+        } else if (allowedStatuses.includes(rawStatus)) {
+            whereClause.approvalStatus = rawStatus;
+        } else {
+            whereClause.approvalStatus = 'pending_approval';
+        }
+
+        if (!isOwner) {
+            whereClause.isPrivate = false;
+        }
+
+        const pendingWhere = {
+            ownerId,
+            deletedAt: null,
+            status: { [Op.ne]: 'migrated' },
+            approvalStatus: 'pending_approval',
+            ...(isOwner ? {} : { isPrivate: false }),
+        };
+
+        const [{ rows, count }, pendingCount] = await Promise.all([
+            AgendaEntry.findAndCountAll({
+                where: whereClause,
+                include: buildEntryIncludes(),
+                distinct: true,
+                order: [
+                    ['date', 'ASC'],
+                    ['timeSlot', 'ASC'],
+                    ['createdAt', 'DESC'],
+                ],
+                limit,
+                offset,
+            }),
+            AgendaEntry.count({ where: pendingWhere }),
+        ]);
+
+        const decisions = rows.map((entry) => sanitizeEntryForAccess(entry, req.agendaAccess));
+
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+            decisions,
+            totalCount: count,
+            pendingCount,
+            page,
+            totalPages: Math.max(1, Math.ceil(count / limit)),
+        });
+    } catch (error) {
+        console.error('[AGENDA DECISIONS LIST ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_DECISIONS_LOAD_FAILED' });
+    }
+};
+
+/**
+ * POST /api/agenda/entries/:id/propose
+ * Submits a time/date proposal or approval request on an existing agenda entry.
+ */
+exports.proposeEntry = async (req, res) => {
+    const t = await sequelize.transaction();
+    try {
+        const { ownerId, actorUserId, isOwner } = req.agendaAccess;
+        const entryId = Number(req.params.id);
+        if (!Number.isInteger(entryId) || entryId <= 0) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_ENTRY_ID' });
+        }
+
+        const entry = await AgendaEntry.findOne({
+            where: { id: entryId, ownerId, deletedAt: null },
+            transaction: t,
+            lock: t.LOCK.UPDATE,
+        });
+        if (!entry) {
+            await t.rollback();
+            return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
+        }
+        if (!isOwner && entry.isPrivate) {
+            await t.rollback();
+            return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
+        }
+
+        const { proposedDate, proposedTimeSlot, proposedEndTime, approvalNote } = req.body || {};
+
+        if (
+            proposedDate !== undefined &&
+            proposedDate !== null &&
+            proposedDate !== '' &&
+            !isValidDateString(proposedDate)
+        ) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+        }
+        if (
+            proposedTimeSlot !== undefined &&
+            proposedTimeSlot !== null &&
+            proposedTimeSlot !== '' &&
+            !TIME_REGEX.test(proposedTimeSlot)
+        ) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
+        }
+        if (
+            proposedEndTime !== undefined &&
+            proposedEndTime !== null &&
+            proposedEndTime !== '' &&
+            !TIME_REGEX.test(proposedEndTime)
+        ) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
+        }
+
+        const nextTime = proposedTimeSlot || null;
+        const nextEnd = proposedEndTime || null;
+        if (nextTime && nextEnd && nextEnd < nextTime) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
+        }
+
+        const cleanNote =
+            approvalNote !== undefined && approvalNote !== null
+                ? String(approvalNote).trim().slice(0, 500) || null
+                : entry.approvalNote;
+
+        await entry.update(
+            {
+                approvalStatus: 'pending_approval',
+                proposedDate: proposedDate || null,
+                proposedTimeSlot: nextTime,
+                proposedEndTime: nextEnd,
+                approvalNote: cleanNote,
+                approvedByUserId: null,
+                approvedAt: null,
+                updatedByUserId: actorUserId,
+            },
+            { transaction: t },
+        );
+
+        await t.commit();
+
+        const fullEntry = await AgendaEntry.findByPk(entry.id, { include: buildEntryIncludes() });
+
+        await logAction({
+            action: 'AGENDA_PROPOSAL_SUBMITTED',
+            details: `Saat önerisi gönderildi (id=${entry.id}, target=${proposedDate || entry.date} ${nextTime || ''}, ownerId=${ownerId}, actorId=${actorUserId})`,
+            req,
+        });
+
+        return res.json(sanitizeEntryForAccess(fullEntry, req.agendaAccess));
+    } catch (error) {
+        await t.rollback();
+        console.error('[AGENDA PROPOSE ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_PROPOSE_FAILED' });
+    }
+};
+
+/**
+ * POST /api/agenda/entries/:id/decision
+ * Owner-only executive decision: approve, reschedule (new time/date + approve), or reject.
+ */
+exports.decideEntry = async (req, res) => {
+    const t = await sequelize.transaction();
+    try {
+        const { ownerId, actorUserId } = req.agendaAccess;
+        const entryId = Number(req.params.id);
+        if (!Number.isInteger(entryId) || entryId <= 0) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_ENTRY_ID' });
+        }
+
+        const { action, proposedDate, proposedTimeSlot, proposedEndTime, approvalNote, expectedUpdatedAt } =
+            req.body || {};
+        if (!['approve', 'reschedule', 'reject'].includes(action)) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_DECISION_ACTION' });
+        }
+
+        const entry = await AgendaEntry.findOne({
+            where: { id: entryId, ownerId, deletedAt: null },
+            transaction: t,
+            lock: t.LOCK.UPDATE,
+        });
+        if (!entry) {
+            await t.rollback();
+            return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
+        }
+        if (entry.approvalStatus !== 'pending_approval') {
+            await t.rollback();
+            return res.status(409).json({ errorCode: 'DECISION_ALREADY_RESOLVED' });
+        }
+        if (expectedUpdatedAt) {
+            const expectedMs = new Date(expectedUpdatedAt).getTime();
+            const actualMs = new Date(entry.updatedAt).getTime();
+            if (!Number.isNaN(expectedMs) && expectedMs !== actualMs) {
+                await t.rollback();
+                return res.status(409).json({ errorCode: 'DECISION_STALE_PROPOSAL' });
+            }
+        }
+
+        if (
+            proposedDate !== undefined &&
+            proposedDate !== null &&
+            proposedDate !== '' &&
+            !isValidDateString(proposedDate)
+        ) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+        }
+        if (
+            proposedTimeSlot !== undefined &&
+            proposedTimeSlot !== null &&
+            proposedTimeSlot !== '' &&
+            !TIME_REGEX.test(proposedTimeSlot)
+        ) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
+        }
+        if (
+            proposedEndTime !== undefined &&
+            proposedEndTime !== null &&
+            proposedEndTime !== '' &&
+            !TIME_REGEX.test(proposedEndTime)
+        ) {
+            await t.rollback();
+            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
+        }
+
+        const cleanNote =
+            approvalNote !== undefined && approvalNote !== null
+                ? String(approvalNote).trim().slice(0, 500) || null
+                : entry.approvalNote;
+
+        const updates = {
+            approvedByUserId: actorUserId,
+            approvedAt: new Date(),
+            updatedByUserId: actorUserId,
+            approvalNote: cleanNote,
+            proposedDate: null,
+            proposedTimeSlot: null,
+            proposedEndTime: null,
+        };
+
+        if (action === 'approve') {
+            const finalTime = entry.proposedTimeSlot || entry.timeSlot;
+            let finalEnd = entry.proposedEndTime || entry.endTime;
+            if (entry.proposedTimeSlot && !entry.proposedEndTime && finalEnd && finalEnd < finalTime) {
+                finalEnd = null;
+            }
+            if (finalTime && finalEnd && finalEnd < finalTime) {
+                await t.rollback();
+                return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
+            }
+            updates.approvalStatus = 'approved';
+            if (entry.proposedDate) updates.date = entry.proposedDate;
+            if (entry.proposedTimeSlot) {
+                updates.timeSlot = entry.proposedTimeSlot;
+                updates.entryType = 'schedule';
+            }
+            updates.endTime = finalEnd;
+        } else if (action === 'reschedule') {
+            const nextDate = proposedDate || entry.proposedDate || entry.date;
+            const nextTime =
+                proposedTimeSlot !== undefined ? proposedTimeSlot || null : entry.proposedTimeSlot || entry.timeSlot;
+            const nextEnd =
+                proposedEndTime !== undefined ? proposedEndTime || null : entry.proposedEndTime || entry.endTime;
+            if (nextTime && nextEnd && nextEnd < nextTime) {
+                await t.rollback();
+                return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
+            }
+            updates.approvalStatus = 'approved';
+            updates.date = nextDate;
+            updates.timeSlot = nextTime;
+            updates.endTime = nextEnd;
+            if (nextTime) updates.entryType = 'schedule';
+        } else {
+            updates.approvalStatus = 'rejected';
+        }
+
+        await entry.update(updates, { transaction: t });
+        await t.commit();
+
+        const fullEntry = await AgendaEntry.findByPk(entry.id, { include: buildEntryIncludes() });
+
+        await logAction({
+            action: `AGENDA_DECISION_${action.toUpperCase()}`,
+            details: `Yönetici kararı (${updates.approvalStatus}, id=${entry.id}, ${fullEntry.date} ${fullEntry.timeSlot || ''}, ownerId=${ownerId}, actorId=${actorUserId})`,
+            req,
+        });
+
+        return res.json(sanitizeEntryForAccess(fullEntry, req.agendaAccess));
+    } catch (error) {
+        await t.rollback();
+        console.error('[AGENDA DECISION ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_DECISION_FAILED' });
     }
 };

@@ -11,6 +11,7 @@ import AgendaShareModal from './AgendaShareModal';
 import AgendaPrintModal from './AgendaPrintModal';
 import AgendaShortcutsModal from './AgendaShortcutsModal';
 import AgendaAuditLogModal from './AgendaAuditLogModal';
+import DecisionInboxModal from './DecisionInboxModal';
 import {
     FaChevronLeft,
     FaChevronRight,
@@ -77,6 +78,8 @@ const AgendaWorkspace = () => {
     const [showPrintModal, setShowPrintModal] = useState(false);
     const [showShortcutsModal, setShowShortcutsModal] = useState(false);
     const [showAuditModal, setShowAuditModal] = useState(false);
+    const [showDecisionModal, setShowDecisionModal] = useState(false);
+    const [pendingDecisionsCount, setPendingDecisionsCount] = useState(0);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [showRemindersDrawer, setShowRemindersDrawer] = useState(false);
     const [showMorningSummaryPills, setShowMorningSummaryPills] = useState(() => {
@@ -420,7 +423,7 @@ const AgendaWorkspace = () => {
                 targetDate === selectedDateRef.current &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
-                await Promise.all([fetchDailyPage(), fetchYearOverview()]);
+                await Promise.all([fetchDailyPage(), fetchYearOverview(), fetchPendingDecisionsCount()]);
             } else {
                 fetchYearOverview();
             }
@@ -442,10 +445,41 @@ const AgendaWorkspace = () => {
                 targetDate === selectedDateRef.current &&
                 Number(targetOwnerId) === Number(effectiveOwnerIdRef.current)
             ) {
-                await Promise.all([fetchDailyPage(), fetchYearOverview()]);
+                await Promise.all([fetchDailyPage(), fetchYearOverview(), fetchPendingDecisionsCount()]);
             } else {
                 fetchYearOverview();
             }
+            return true;
+        } catch {
+            showNotification(t('agenda.entryUpdateError', 'Kayıt güncellenemedi.'), 'error');
+            return false;
+        }
+    };
+
+    const fetchPendingDecisionsCount = useCallback(async () => {
+        try {
+            const res = await api.get('/api/agenda/decisions', {
+                params: { status: 'pending_approval', limit: 1 },
+                headers: buildHeadersForOwner(effectiveOwnerIdRef.current),
+            });
+            setPendingDecisionsCount(res.data?.pendingCount ?? (res.data?.decisions || []).length);
+        } catch {
+            setPendingDecisionsCount(0);
+        }
+    }, [buildHeadersForOwner]);
+
+    useEffect(() => {
+        fetchPendingDecisionsCount();
+    }, [fetchPendingDecisionsCount, activeOwnerId]);
+
+    const handleProposeEntry = async (entryId, proposal) => {
+        const targetOwnerId = effectiveOwnerId;
+        try {
+            await api.post(`/api/agenda/entries/${entryId}/propose`, proposal, {
+                headers: buildHeadersForOwner(targetOwnerId),
+            });
+            showNotification(t('agenda.decisions.proposalSubmitted', 'Öneri onay kutusuna gönderildi.'), 'success');
+            await Promise.all([fetchDailyPage(), fetchPendingDecisionsCount()]);
             return true;
         } catch {
             showNotification(t('agenda.entryUpdateError', 'Kayıt güncellenemedi.'), 'error');
@@ -1295,6 +1329,48 @@ const AgendaWorkspace = () => {
                     >
                         <FaPrint size={13} color="var(--accent-primary)" />
                         {!isMobile && <span>{t('agenda.printSheetBtn', 'Yazdır / PDF')}</span>}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setShowDecisionModal(true)}
+                        aria-label={t('agenda.decisions.btn', 'Karar Kutusu')}
+                        title={t('agenda.decisions.title', 'Yönetici Karar Kutusu')}
+                        style={{
+                            position: 'relative',
+                            minHeight: '36px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: isMobile ? '8px' : '8px 12px',
+                            borderRadius: '9px',
+                            border:
+                                pendingDecisionsCount > 0
+                                    ? '1px solid rgba(245, 158, 11, 0.5)'
+                                    : '1px solid var(--glass-border)',
+                            background: pendingDecisionsCount > 0 ? 'rgba(245, 158, 11, 0.14)' : 'var(--glass-bg)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <span>📥</span>
+                        {!isMobile && <span>{t('agenda.decisions.btn', 'Karar Kutusu')}</span>}
+                        {pendingDecisionsCount > 0 && (
+                            <span
+                                style={{
+                                    padding: '1px 6px',
+                                    borderRadius: '999px',
+                                    background: '#f59e0b',
+                                    color: '#111827',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 800,
+                                }}
+                            >
+                                {pendingDecisionsCount}
+                            </span>
+                        )}
                     </button>
 
                     {isOwner && (
@@ -2300,6 +2376,7 @@ const AgendaWorkspace = () => {
                     }
                 }
                 onUpdateEntry={handleUpdateEntry}
+                onProposeEntry={canWrite ? handleProposeEntry : undefined}
                 onDeleteEntry={handleDeleteEntry}
                 onMigrateUnfinished={handleMigrateUnfinished}
                 onSavePageNotes={handleSavePageNotes}
@@ -2521,6 +2598,19 @@ const AgendaWorkspace = () => {
             <AgendaShortcutsModal isOpen={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
 
             {isOwner && <AgendaAuditLogModal isOpen={showAuditModal} onClose={() => setShowAuditModal(false)} />}
+
+            <DecisionInboxModal
+                isOpen={showDecisionModal}
+                onClose={() => setShowDecisionModal(false)}
+                activeOwnerId={activeOwnerId}
+                isOwner={isOwner}
+                showNotification={showNotification}
+                onDecisionApplied={() => {
+                    fetchDailyPage();
+                    fetchYearOverview();
+                    fetchPendingDecisionsCount();
+                }}
+            />
         </div>
     );
 };
