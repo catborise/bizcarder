@@ -4,6 +4,7 @@ const { Op } = require('sequelize');
 const { BusinessCard, Tag, User } = require('../models');
 const { generateVCard } = require('../utils/vcard');
 const { getPublicSharedAgenda } = require('../controllers/agendaShareController');
+const { getPublicCalendarFeed } = require('../controllers/agendaController');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,7 +121,8 @@ router.get('/api/cards/public/:token/vcf', async (req, res) => {
     }
 });
 
-// Public Shared Agenda Page View (no auth required, rate-limited by /api/ apiLimiter)
+// Public Shared Agenda Page View & WebCal (.ics) Feed (no auth required, rate-limited by /api/ apiLimiter)
+router.get('/api/public/agenda/calendar/:token', getPublicCalendarFeed);
 router.get('/api/public/agenda/:token', getPublicSharedAgenda);
 
 module.exports = router;

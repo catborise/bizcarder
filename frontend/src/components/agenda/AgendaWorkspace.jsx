@@ -12,6 +12,7 @@ import AgendaPrintModal from './AgendaPrintModal';
 import AgendaShortcutsModal from './AgendaShortcutsModal';
 import AgendaAuditLogModal from './AgendaAuditLogModal';
 import DecisionInboxModal from './DecisionInboxModal';
+import CalendarIntegrationModal from './CalendarIntegrationModal';
 import {
     FaChevronLeft,
     FaChevronRight,
@@ -79,6 +80,7 @@ const AgendaWorkspace = () => {
     const [showShortcutsModal, setShowShortcutsModal] = useState(false);
     const [showAuditModal, setShowAuditModal] = useState(false);
     const [showDecisionModal, setShowDecisionModal] = useState(false);
+    const [showCalendarModal, setShowCalendarModal] = useState(false);
     const [pendingDecisionsCount, setPendingDecisionsCount] = useState(0);
     const [showMobileSearch, setShowMobileSearch] = useState(false);
     const [showRemindersDrawer, setShowRemindersDrawer] = useState(false);
@@ -1373,6 +1375,30 @@ const AgendaWorkspace = () => {
                         )}
                     </button>
 
+                    <button
+                        type="button"
+                        onClick={() => setShowCalendarModal(true)}
+                        aria-label={t('agenda.calendar.btn', 'Takvim / Müsaitlik')}
+                        title={t('agenda.calendar.title', 'Kurumsal Takvim & Müsait/Meşgul')}
+                        style={{
+                            minHeight: '36px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: isMobile ? '8px' : '8px 12px',
+                            borderRadius: '9px',
+                            border: '1px solid var(--glass-border)',
+                            background: 'var(--glass-bg)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <span>📆</span>
+                        {!isMobile && <span>{t('agenda.calendar.btn', 'Takvim')}</span>}
+                    </button>
+
                     {isOwner && (
                         <button
                             type="button"
@@ -2610,6 +2636,15 @@ const AgendaWorkspace = () => {
                     fetchYearOverview();
                     fetchPendingDecisionsCount();
                 }}
+            />
+
+            <CalendarIntegrationModal
+                isOpen={showCalendarModal}
+                onClose={() => setShowCalendarModal(false)}
+                selectedDate={selectedDate}
+                activeOwnerId={activeOwnerId}
+                isOwner={isOwner}
+                showNotification={showNotification}
             />
         </div>
     );

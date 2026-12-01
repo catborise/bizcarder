@@ -76,6 +76,11 @@ const User = sequelize.define(
             defaultValue: false,
             allowNull: false,
         },
+        calendarFeedTokenHash: {
+            type: DataTypes.STRING(64),
+            allowNull: true,
+            unique: true,
+        },
     },
     {
         hooks: {

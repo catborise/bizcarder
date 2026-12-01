@@ -41,6 +41,8 @@ const ALLOWED_AGENDA_AUDIT_ACTIONS = new Set([
     'AGENDA_DECISION_APPROVE',
     'AGENDA_DECISION_RESCHEDULE',
     'AGENDA_DECISION_REJECT',
+    'AGENDA_CALENDAR_FEED_GENERATED',
+    'AGENDA_CALENDAR_FEED_REVOKED',
 ]);
 
 function pruneExpiredRolloverBatches() {
@@ -2302,6 +2304,85 @@ function formatUtcDateForIcs(dateObj) {
         .replace(/\.\d{3}Z$/, 'Z');
 }
 
+function buildIcsCalendar(
+    entries,
+    { maskPrivateAsBusy = false, calendarName = 'Bizcarder Ajanda', includeRefreshHeader = false } = {},
+) {
+    const agendaTimeZone = process.env.AGENDA_TIMEZONE || process.env.TZ || 'Europe/Istanbul';
+    const dtStamp = formatUtcDateForIcs(new Date());
+
+    const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Bizcarder CRM//Executive Assistant Agenda//TR',
+        'CALSCALE:GREGORIAN',
+        `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
+    ];
+
+    if (includeRefreshHeader) {
+        lines.push('REFRESH-INTERVAL;VALUE=DURATION:PT15M');
+        lines.push('X-PUBLISHED-TTL:PT15M');
+    }
+
+    for (const entry of entries) {
+        const ymd = String(entry.date).replace(/-/g, '');
+        const maskThis = maskPrivateAsBusy && Boolean(entry.isPrivate);
+
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:bizcarder-agenda-entry-${entry.id}@bizcarder.local`);
+        lines.push(`DTSTAMP:${dtStamp}`);
+
+        if (entry.timeSlot) {
+            const startUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 0, agendaTimeZone);
+            let endUtc;
+            if (entry.endTime && entry.endTime > entry.timeSlot) {
+                endUtc = localDateTimeToUtcDate(entry.date, entry.endTime, 0, agendaTimeZone);
+            } else {
+                endUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 30, agendaTimeZone);
+            }
+            if (endUtc.getTime() <= startUtc.getTime()) {
+                endUtc = new Date(startUtc.getTime() + 30 * 60 * 1000);
+            }
+            lines.push(`DTSTART:${formatUtcDateForIcs(startUtc)}`);
+            lines.push(`DTEND:${formatUtcDateForIcs(endUtc)}`);
+        } else {
+            const nextDayYmd = addDays(entry.date, 1).replace(/-/g, '');
+            lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+            lines.push(`DTEND;VALUE=DATE:${nextDayYmd}`);
+        }
+
+        if (maskThis) {
+            lines.push('SUMMARY:Meşgul (Özel)');
+            lines.push('CLASS:PRIVATE');
+            lines.push('TRANSP:OPAQUE');
+        } else {
+            const contactsStr = (entry.contactLinks || [])
+                .filter((l) => !l.isRestrictedContact)
+                .map((l) => `@${l.displayNameSnapshot}`)
+                .join(', ');
+            const tagsStr = (entry.tags || []).map((tItem) => `#${tItem.name}`).join(' ');
+            const summaryText = contactsStr ? `${entry.content} (${contactsStr})` : entry.content;
+            const descParts = [entry.content, contactsStr, tagsStr].filter(Boolean);
+
+            lines.push(`SUMMARY:${escapeIcsText(summaryText)}`);
+            lines.push(`DESCRIPTION:${escapeIcsText(descParts.join(' — '))}`);
+        }
+
+        const icsStatus =
+            entry.status === 'cancelled' || entry.approvalStatus === 'rejected'
+                ? 'CANCELLED'
+                : entry.approvalStatus === 'pending_approval'
+                  ? 'TENTATIVE'
+                  : 'CONFIRMED';
+        lines.push(`STATUS:${icsStatus}`);
+        lines.push('END:VEVENT');
+    }
+
+    lines.push('END:VCALENDAR');
+    const foldedLines = lines.map(foldIcsLine);
+    return `${foldedLines.join('\r\n')}\r\n`;
+}
+
 exports.exportAgendaIcs = async (req, res) => {
     try {
         const { ownerId, isOwner } = req.agendaAccess;
@@ -2369,58 +2450,7 @@ exports.exportAgendaIcs = async (req, res) => {
             return res.status(404).json({ errorCode: 'AGENDA_ICS_EMPTY' });
         }
 
-        const agendaTimeZone = process.env.AGENDA_TIMEZONE || process.env.TZ || 'Europe/Istanbul';
-        const dtStamp = formatUtcDateForIcs(new Date());
-
-        const lines = [
-            'BEGIN:VCALENDAR',
-            'VERSION:2.0',
-            'PRODID:-//Bizcarder CRM//Executive Assistant Agenda//TR',
-            'CALSCALE:GREGORIAN',
-        ];
-
-        for (const entry of entries) {
-            const ymd = String(entry.date).replace(/-/g, '');
-            const contactsStr = (entry.contactLinks || [])
-                .filter((l) => !l.isRestrictedContact)
-                .map((l) => `@${l.displayNameSnapshot}`)
-                .join(', ');
-            const tagsStr = (entry.tags || []).map((tItem) => `#${tItem.name}`).join(' ');
-            const summaryText = contactsStr ? `${entry.content} (${contactsStr})` : entry.content;
-            const descParts = [entry.content, contactsStr, tagsStr].filter(Boolean);
-
-            lines.push('BEGIN:VEVENT');
-            lines.push(`UID:bizcarder-agenda-entry-${entry.id}@bizcarder.local`);
-            lines.push(`DTSTAMP:${dtStamp}`);
-
-            if (entry.timeSlot) {
-                const startUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 0, agendaTimeZone);
-                let endUtc;
-                if (entry.endTime && entry.endTime > entry.timeSlot) {
-                    endUtc = localDateTimeToUtcDate(entry.date, entry.endTime, 0, agendaTimeZone);
-                } else {
-                    endUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 30, agendaTimeZone);
-                }
-                if (endUtc.getTime() <= startUtc.getTime()) {
-                    endUtc = new Date(startUtc.getTime() + 30 * 60 * 1000);
-                }
-                lines.push(`DTSTART:${formatUtcDateForIcs(startUtc)}`);
-                lines.push(`DTEND:${formatUtcDateForIcs(endUtc)}`);
-            } else {
-                const nextDayYmd = addDays(entry.date, 1).replace(/-/g, '');
-                lines.push(`DTSTART;VALUE=DATE:${ymd}`);
-                lines.push(`DTEND;VALUE=DATE:${nextDayYmd}`);
-            }
-
-            lines.push(`SUMMARY:${escapeIcsText(summaryText)}`);
-            lines.push(`DESCRIPTION:${escapeIcsText(descParts.join(' — '))}`);
-            lines.push(`STATUS:${entry.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`);
-            lines.push('END:VEVENT');
-        }
-
-        lines.push('END:VCALENDAR');
-        const foldedLines = lines.map(foldIcsLine);
-        const icsContent = `${foldedLines.join('\r\n')}\r\n`;
+        const icsContent = buildIcsCalendar(entries);
 
         res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="ajanda_${filenameSuffix}.ics"`);
@@ -2814,5 +2844,241 @@ exports.decideEntry = async (req, res) => {
         await t.rollback();
         console.error('[AGENDA DECISION ERROR]', error);
         return res.status(500).json({ errorCode: 'AGENDA_DECISION_FAILED' });
+    }
+};
+
+function timeToMin(hhmm) {
+    const [h, m] = String(hhmm).split(':').map(Number);
+    return h * 60 + m;
+}
+
+function minToTime(totalMinutes) {
+    const clamped = Math.max(0, Math.min(23 * 60 + 59, totalMinutes));
+    const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+    const m = String(clamped % 60).padStart(2, '0');
+    return `${h}:${m}`;
+}
+
+function hashFeedToken(rawToken) {
+    return crypto.createHash('sha256').update(String(rawToken).toLowerCase()).digest('hex');
+}
+
+/**
+ * GET /api/agenda/free-busy?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+ * Returns daily busy & free blocks (08:00-19:00) for scheduling.
+ * Private entries of the owner are masked as "busy" when viewed by a delegate.
+ */
+exports.getFreeBusy = async (req, res) => {
+    try {
+        const { ownerId, isOwner } = req.agendaAccess;
+        const startDate = String(req.query.startDate || '').trim();
+        const endDate = String(req.query.endDate || startDate).trim();
+
+        if (!isValidDateString(startDate) || !isValidDateString(endDate) || endDate < startDate) {
+            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE_RANGE' });
+        }
+
+        const diffDays =
+            (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
+            (1000 * 60 * 60 * 24);
+        if (diffDays > 14) {
+            return res.status(400).json({ errorCode: 'AGENDA_RANGE_TOO_LARGE' });
+        }
+
+        const entries = await AgendaEntry.findAll({
+            where: {
+                ownerId,
+                date: { [Op.between]: [startDate, endDate] },
+                deletedAt: null,
+                status: { [Op.notIn]: ['cancelled', 'migrated'] },
+                timeSlot: { [Op.ne]: null },
+            },
+            attributes: ['id', 'date', 'timeSlot', 'endTime', 'entryType', 'content', 'isPrivate'],
+            order: [
+                ['date', 'ASC'],
+                ['timeSlot', 'ASC'],
+            ],
+        });
+
+        const byDate = new Map();
+        for (let i = 0; i <= diffDays; i += 1) {
+            byDate.set(addDays(startDate, i), []);
+        }
+
+        for (const e of entries) {
+            if (!byDate.has(e.date)) byDate.set(e.date, []);
+            const startMin = timeToMin(e.timeSlot);
+            let endMin = e.endTime && e.endTime > e.timeSlot ? timeToMin(e.endTime) : startMin + 30;
+            if (endMin <= startMin) endMin = startMin + 30;
+            const maskDetails = !isOwner && Boolean(e.isPrivate);
+            byDate.get(e.date).push({
+                id: maskDetails ? null : e.id,
+                startTime: minToTime(startMin),
+                endTime: minToTime(endMin),
+                startMin,
+                endMin,
+                status: 'busy',
+                isPrivate: Boolean(e.isPrivate),
+                title: maskDetails ? null : e.content,
+                entryType: maskDetails ? null : e.entryType,
+            });
+        }
+
+        const WORK_START = 8 * 60;
+        const WORK_END = 19 * 60;
+        const days = [];
+
+        for (const [dateStr, rawBusy] of byDate.entries()) {
+            const sorted = [...rawBusy].sort((a, b) => a.startMin - b.startMin);
+            const merged = [];
+            for (const b of sorted) {
+                const clippedStart = Math.max(WORK_START, b.startMin);
+                const clippedEnd = Math.min(WORK_END, b.endMin);
+                if (clippedEnd <= clippedStart) continue;
+                if (merged.length === 0 || clippedStart > merged[merged.length - 1].endMin) {
+                    merged.push({ startMin: clippedStart, endMin: clippedEnd });
+                } else {
+                    merged[merged.length - 1].endMin = Math.max(merged[merged.length - 1].endMin, clippedEnd);
+                }
+            }
+
+            const freeBlocks = [];
+            let cursor = WORK_START;
+            for (const m of merged) {
+                if (m.startMin > cursor) {
+                    freeBlocks.push({
+                        startTime: minToTime(cursor),
+                        endTime: minToTime(m.startMin),
+                        durationMinutes: m.startMin - cursor,
+                    });
+                }
+                cursor = Math.max(cursor, m.endMin);
+            }
+            if (cursor < WORK_END) {
+                freeBlocks.push({
+                    startTime: minToTime(cursor),
+                    endTime: minToTime(WORK_END),
+                    durationMinutes: WORK_END - cursor,
+                });
+            }
+
+            days.push({
+                date: dateStr,
+                busyBlocks: sorted.map(({ startMin: _s, endMin: _e, ...rest }) => rest),
+                freeBlocks,
+            });
+        }
+
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ startDate, endDate, days });
+    } catch (error) {
+        console.error('[AGENDA FREE BUSY ERROR]', error);
+        return res.status(500).json({ errorCode: 'AGENDA_FREE_BUSY_FAILED' });
+    }
+};
+
+exports.getCalendarFeedStatus = async (req, res) => {
+    try {
+        const user = await User.findByPk(req.user.id, { attributes: ['id', 'calendarFeedTokenHash'] });
+        if (!user) return res.status(404).json({ errorCode: 'USER_NOT_FOUND' });
+        return res.json({ enabled: Boolean(user.calendarFeedTokenHash) });
+    } catch (error) {
+        console.error('[CALENDAR FEED STATUS ERROR]', error);
+        return res.status(500).json({ errorCode: 'CALENDAR_FEED_FAILED' });
+    }
+};
+
+exports.generateCalendarFeed = async (req, res) => {
+    try {
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const tokenHash = hashFeedToken(rawToken);
+        await User.update({ calendarFeedTokenHash: tokenHash }, { where: { id: req.user.id } });
+
+        await logAction({
+            action: 'AGENDA_CALENDAR_FEED_GENERATED',
+            details: `WebCal takvim abonelik bağlantısı oluşturuldu (ownerId=${req.user.id}, actorId=${req.user.id})`,
+            req,
+        });
+
+        return res.status(201).json({
+            enabled: true,
+            token: rawToken,
+            feedPath: `/api/public/agenda/calendar/${rawToken}.ics`,
+        });
+    } catch (error) {
+        console.error('[CALENDAR FEED GENERATE ERROR]', error);
+        return res.status(500).json({ errorCode: 'CALENDAR_FEED_FAILED' });
+    }
+};
+
+exports.revokeCalendarFeed = async (req, res) => {
+    try {
+        await User.update({ calendarFeedTokenHash: null }, { where: { id: req.user.id } });
+
+        await logAction({
+            action: 'AGENDA_CALENDAR_FEED_REVOKED',
+            details: `WebCal takvim abonelik bağlantısı iptal edildi (ownerId=${req.user.id}, actorId=${req.user.id})`,
+            req,
+        });
+
+        return res.json({ enabled: false });
+    } catch (error) {
+        console.error('[CALENDAR FEED REVOKE ERROR]', error);
+        return res.status(500).json({ errorCode: 'CALENDAR_FEED_FAILED' });
+    }
+};
+
+/**
+ * Public WebCal (.ics) subscription endpoint.
+ * Private entries are masked as "Meşgul (Özel)" without leaking content or contact PII.
+ */
+exports.getPublicCalendarFeed = async (req, res) => {
+    try {
+        const rawParam = String(req.params.token || '').replace(/\.ics$/i, '');
+        if (!/^[0-9a-f]{64}$/i.test(rawParam)) {
+            return res.status(404).send('Not Found');
+        }
+
+        const user = await User.findOne({
+            where: { calendarFeedTokenHash: hashFeedToken(rawParam), isApproved: true },
+            attributes: ['id', 'displayName'],
+        });
+        if (!user) {
+            return res.status(404).send('Not Found');
+        }
+
+        const today = new Date().toISOString().slice(0, 10);
+        const startDate = addDays(today, -7);
+        const endDate = addDays(today, 60);
+
+        const entries = await AgendaEntry.findAll({
+            where: {
+                ownerId: user.id,
+                date: { [Op.between]: [startDate, endDate] },
+                deletedAt: null,
+                status: { [Op.notIn]: ['cancelled', 'migrated'] },
+                approvalStatus: { [Op.ne]: 'rejected' },
+                timeSlot: { [Op.ne]: null },
+            },
+            include: buildEntryIncludes(),
+            order: [
+                ['date', 'ASC'],
+                ['timeSlot', 'ASC'],
+            ],
+        });
+
+        const safeEntries = entries.map((e) => sanitizeEntryForAccess(e, { ownerId: user.id, isOwner: false }));
+        const icsContent = buildIcsCalendar(safeEntries, {
+            maskPrivateAsBusy: true,
+            calendarName: `${user.displayName || 'Bizcarder'} Ajanda`,
+            includeRefreshHeader: true,
+        });
+
+        res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.send(icsContent);
+    } catch (error) {
+        console.error('[PUBLIC CALENDAR FEED ERROR]', error);
+        return res.status(500).send('Calendar Feed Error');
     }
 };

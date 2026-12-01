@@ -11,6 +11,22 @@ router.put('/day/:date/notes', resolveAgendaAccess('write'), agendaController.up
 router.get('/range', resolveAgendaAccess('read'), agendaController.getRangePages);
 router.get('/export/pdf', resolveAgendaAccess('read'), agendaController.exportAgendaPdf);
 router.get('/export/ics', resolveAgendaAccess('read'), agendaController.exportAgendaIcs);
+router.get('/free-busy', resolveAgendaAccess('read'), agendaController.getFreeBusy);
+router.get(
+    '/calendar-feed',
+    resolveAgendaAccess('read', { requireOwner: true }),
+    agendaController.getCalendarFeedStatus,
+);
+router.post(
+    '/calendar-feed',
+    resolveAgendaAccess('write', { requireOwner: true }),
+    agendaController.generateCalendarFeed,
+);
+router.delete(
+    '/calendar-feed',
+    resolveAgendaAccess('write', { requireOwner: true }),
+    agendaController.revokeCalendarFeed,
+);
 
 // Entries CRUD & roll-over migration
 router.get('/decisions', resolveAgendaAccess('read'), agendaController.getDecisions);

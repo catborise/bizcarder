@@ -42,5 +42,10 @@
 
     log {
         output file /data/access.log
+        format filter {
+            fields {
+                request>uri regexp "(/api/public/agenda/(?:calendar/)?)[0-9a-fA-F]{16,}(\\.ics)?" "${1}[REDACTED]${2}"
+            }
+        }
     }
 }

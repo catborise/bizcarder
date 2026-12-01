@@ -32,7 +32,7 @@ app.use(
             write: (message) =>
                 logger.info(
                     message
-                        .replace(/(\/api\/public\/agenda\/)[0-9a-fA-F]{16,}/g, '$1[REDACTED]')
+                        .replace(/(\/api\/public\/agenda\/(?:calendar\/)?)[0-9a-fA-F]{16,}(\.ics)?/g, '$1[REDACTED]$2')
                         .replace(/(\/agenda\/share\/)[0-9a-fA-F]{16,}/g, '$1[REDACTED]')
                         .trim(),
                 ),
@@ -220,7 +220,7 @@ app.get('/health', async (req, res) => {
 // Merkezi Hata Yönetimi (Error Handler)
 app.use((err, req, res, _next) => {
     const safeOriginalUrl = String(req.originalUrl || '')
-        .replace(/(\/api\/public\/agenda\/)[0-9a-fA-F]{16,}/g, '$1[REDACTED]')
+        .replace(/(\/api\/public\/agenda\/(?:calendar\/)?)[0-9a-fA-F]{16,}(\.ics)?/g, '$1[REDACTED]$2')
         .replace(/(\/agenda\/share\/)[0-9a-fA-F]{16,}/g, '$1[REDACTED]');
     logger.error(`${err.status || 500} - ${err.message} - ${safeOriginalUrl} - ${req.method} - ${req.ip}`);
 
