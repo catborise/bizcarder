@@ -17,3 +17,6 @@ backups/
 .pg-upgrade-backups/
 docs/superpowers/
 .claude/
+
+# Local source snapshots used to anchor architectural refactors
+.refactor-baselines/

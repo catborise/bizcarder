@@ -1,0 +1,2913 @@
+{
+    "schemaVersion": 1,
+    "scope": "Static runtime JS/JSX imports, literal Express routes and Sequelize model declarations; middleware policies are documented separately.",
+    "api": [
+        { "method": "GET", "path": "/", "file": "backend/server.js", "line": 214, "handlers": ["inline handler"] },
+        {
+            "method": "POST",
+            "path": "/api/2fa/disable",
+            "file": "backend/routes/twoFactor.js",
+            "line": 72,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/2fa/setup",
+            "file": "backend/routes/twoFactor.js",
+            "line": 15,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/2fa/verify",
+            "file": "backend/routes/twoFactor.js",
+            "line": 45,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/audit-logs",
+            "file": "backend/routes/agenda.js",
+            "line": 63,
+            "handlers": ["resolveAgendaAccess('read', { requireOwner: true })", "agendaController.getAgendaAuditLogs"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/briefing",
+            "file": "backend/routes/agenda.js",
+            "line": 15,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getBriefing"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/agenda/calendar-feed",
+            "file": "backend/routes/agenda.js",
+            "line": 26,
+            "handlers": ["resolveAgendaAccess('write', { requireOwner: true })", "agendaController.revokeCalendarFeed"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/calendar-feed",
+            "file": "backend/routes/agenda.js",
+            "line": 16,
+            "handlers": [
+                "resolveAgendaAccess('read', { requireOwner: true })",
+                "agendaController.getCalendarFeedStatus"
+            ]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/calendar-feed",
+            "file": "backend/routes/agenda.js",
+            "line": 21,
+            "handlers": [
+                "resolveAgendaAccess('write', { requireOwner: true })",
+                "agendaController.generateCalendarFeed"
+            ]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/contact/:cardId",
+            "file": "backend/routes/agenda.js",
+            "line": 51,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getContactAgendaHistory"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/day/:date",
+            "file": "backend/routes/agenda.js",
+            "line": 9,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getDailyPage"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/agenda/day/:date/notes",
+            "file": "backend/routes/agenda.js",
+            "line": 10,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.updateDailyPageNotes"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/decisions",
+            "file": "backend/routes/agenda.js",
+            "line": 33,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getDecisions"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/delegations",
+            "file": "backend/routes/agenda.js",
+            "line": 54,
+            "handlers": ["delegationController.listDelegations"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/delegations",
+            "file": "backend/routes/agenda.js",
+            "line": 56,
+            "handlers": ["delegationController.createDelegation"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/agenda/delegations/:id",
+            "file": "backend/routes/agenda.js",
+            "line": 57,
+            "handlers": ["delegationController.revokeDelegation"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/delegations/:id/handover",
+            "file": "backend/routes/agenda.js",
+            "line": 55,
+            "handlers": ["delegationController.getDelegationHandover"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries",
+            "file": "backend/routes/agenda.js",
+            "line": 34,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.createEntry"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/agenda/entries/:id",
+            "file": "backend/routes/agenda.js",
+            "line": 46,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.deleteEntry"]
+        },
+        {
+            "method": "PATCH",
+            "path": "/api/agenda/entries/:id",
+            "file": "backend/routes/agenda.js",
+            "line": 45,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.updateEntry"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries/:id/call-outcome",
+            "file": "backend/routes/agenda.js",
+            "line": 44,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.recordCallOutcome"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries/:id/decision",
+            "file": "backend/routes/agenda.js",
+            "line": 38,
+            "handlers": ["resolveAgendaAccess('write', { requireOwner: true })", "agendaController.decideEntry"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries/:id/propose",
+            "file": "backend/routes/agenda.js",
+            "line": 37,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.proposeEntry"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries/:id/restore",
+            "file": "backend/routes/agenda.js",
+            "line": 43,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.restoreEntry"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries/migrate-unfinished",
+            "file": "backend/routes/agenda.js",
+            "line": 35,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.migrateUnfinishedEntries"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/entries/undo-migrate",
+            "file": "backend/routes/agenda.js",
+            "line": 36,
+            "handlers": ["resolveAgendaAccess('write')", "agendaController.undoMigrateEntries"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/export/ics",
+            "file": "backend/routes/agenda.js",
+            "line": 13,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.exportAgendaIcs"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/export/pdf",
+            "file": "backend/routes/agenda.js",
+            "line": 12,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.exportAgendaPdf"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/free-busy",
+            "file": "backend/routes/agenda.js",
+            "line": 14,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getFreeBusy"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/range",
+            "file": "backend/routes/agenda.js",
+            "line": 11,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getRangePages"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/search",
+            "file": "backend/routes/agenda.js",
+            "line": 49,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.searchAgenda"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/shares",
+            "file": "backend/routes/agenda.js",
+            "line": 60,
+            "handlers": ["resolveAgendaAccess('read', { requireOwner: true })", "agendaShareController.listShares"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/agenda/shares",
+            "file": "backend/routes/agenda.js",
+            "line": 61,
+            "handlers": ["resolveAgendaAccess('write', { requireOwner: true })", "agendaShareController.createShare"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/agenda/shares/:id",
+            "file": "backend/routes/agenda.js",
+            "line": 62,
+            "handlers": ["resolveAgendaAccess('write', { requireOwner: true })", "agendaShareController.revokeShare"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/agenda/year-overview/:year",
+            "file": "backend/routes/agenda.js",
+            "line": 50,
+            "handlers": ["resolveAgendaAccess('read')", "agendaController.getYearOverview"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards",
+            "file": "backend/routes/cards.js",
+            "line": 201,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards",
+            "file": "backend/routes/cards.js",
+            "line": 259,
+            "handlers": ["uploadFields", "validateUploadedImages", "cardValidationRules", "validate", "inline handler"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/cards/:id",
+            "file": "backend/routes/cards.js",
+            "line": 548,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/cards/:id",
+            "file": "backend/routes/cards.js",
+            "line": 396,
+            "handlers": ["uploadFields", "validateUploadedImages", "cardValidationRules", "validate", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/:id/history",
+            "file": "backend/routes/cards.js",
+            "line": 512,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/:id/merge",
+            "file": "backend/routes/cards.js",
+            "line": 618,
+            "handlers": ["uploadFields", "validateUploadedImages", "inline handler"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/cards/:id/permanent",
+            "file": "backend/routes/cards.js",
+            "line": 604,
+            "handlers": ["cardsBulkController.permanentDeleteCard"]
+        },
+        {
+            "method": "PATCH",
+            "path": "/api/cards/:id/reminder",
+            "file": "backend/routes/cards.js",
+            "line": 361,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/:id/restore",
+            "file": "backend/routes/cards.js",
+            "line": 603,
+            "handlers": ["cardsBulkController.restoreCard"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/:id/vcf",
+            "file": "backend/routes/cards.js",
+            "line": 545,
+            "handlers": ["cardsExportController.exportSingleVcf"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/analyze-ai",
+            "file": "backend/routes/cards.js",
+            "line": 69,
+            "handlers": [
+                "ocrLimiter",
+                "upload.single('image')",
+                "validateUploadedImages",
+                "ocrController.analyzeWithAI"
+            ]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/bulk-delete",
+            "file": "backend/routes/cards.js",
+            "line": 599,
+            "handlers": ["cardsBulkController.bulkDelete"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/bulk-tags",
+            "file": "backend/routes/cards.js",
+            "line": 601,
+            "handlers": ["cardsBulkController.bulkTags"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/bulk-visibility",
+            "file": "backend/routes/cards.js",
+            "line": 600,
+            "handlers": ["cardsBulkController.bulkVisibility"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/check-duplicate",
+            "file": "backend/routes/cards.js",
+            "line": 89,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/cities",
+            "file": "backend/routes/cards.js",
+            "line": 174,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/due-reminders",
+            "file": "backend/routes/cards.js",
+            "line": 36,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/export/excel",
+            "file": "backend/routes/cards.js",
+            "line": 255,
+            "handlers": ["cardsExportController.exportExcel"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/export/pdf",
+            "file": "backend/routes/cards.js",
+            "line": 256,
+            "handlers": ["cardsExportController.exportPdf"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/export/vcf",
+            "file": "backend/routes/cards.js",
+            "line": 544,
+            "handlers": ["cardsExportController.exportAllVcf"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/cards/import/bulk",
+            "file": "backend/routes/cards.js",
+            "line": 609,
+            "handlers": [
+                "importLimiter",
+                "limitConcurrentImports",
+                "importUpload.single('file')",
+                "importController.importCards"
+            ]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/import/template",
+            "file": "backend/routes/cards.js",
+            "line": 608,
+            "handlers": ["importController.downloadTemplate"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/personal",
+            "file": "backend/routes/cards.js",
+            "line": 72,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/public/:token",
+            "file": "backend/routes/public.js",
+            "line": 62,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/public/:token/vcf",
+            "file": "backend/routes/public.js",
+            "line": 93,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/stats",
+            "file": "backend/routes/public.js",
+            "line": 33,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/cards/trash",
+            "file": "backend/routes/cards.js",
+            "line": 602,
+            "handlers": ["cardsBulkController.getTrash"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/cards/trash/empty",
+            "file": "backend/routes/cards.js",
+            "line": 605,
+            "handlers": ["cardsBulkController.emptyTrash"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/db-tiles",
+            "file": "backend/routes/dashboardTiles.js",
+            "line": 8,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/db-tiles",
+            "file": "backend/routes/dashboardTiles.js",
+            "line": 21,
+            "handlers": ["requireAdmin", "inline handler"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/db-tiles/:id",
+            "file": "backend/routes/dashboardTiles.js",
+            "line": 58,
+            "handlers": ["requireAdmin", "inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/db-tiles/:id",
+            "file": "backend/routes/dashboardTiles.js",
+            "line": 38,
+            "handlers": ["requireAdmin", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/interactions/:cardId",
+            "file": "backend/routes/interactions.js",
+            "line": 27,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/interactions/:cardId",
+            "file": "backend/routes/interactions.js",
+            "line": 51,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/interactions/:id",
+            "file": "backend/routes/interactions.js",
+            "line": 113,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/interactions/:id",
+            "file": "backend/routes/interactions.js",
+            "line": 86,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/interactions/:id/pin",
+            "file": "backend/routes/interactions.js",
+            "line": 138,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/logs",
+            "file": "backend/routes/logs.js",
+            "line": 7,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/logs/rate-limits",
+            "file": "backend/routes/logs.js",
+            "line": 35,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/public/agenda/:token",
+            "file": "backend/routes/public.js",
+            "line": 126,
+            "handlers": ["getPublicSharedAgenda"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/public/agenda/calendar/:token",
+            "file": "backend/routes/public.js",
+            "line": 125,
+            "handlers": ["getPublicCalendarFeed"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/settings",
+            "file": "backend/routes/settings.js",
+            "line": 49,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/settings",
+            "file": "backend/routes/settings.js",
+            "line": 108,
+            "handlers": ["requireAdmin", "inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/settings/upload-branding",
+            "file": "backend/routes/settings.js",
+            "line": 255,
+            "handlers": ["requireAdmin", "upload.single('file')", "validateUploadedImages", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/tags",
+            "file": "backend/routes/tags.js",
+            "line": 12,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/api/tags",
+            "file": "backend/routes/tags.js",
+            "line": 59,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/tags/:id",
+            "file": "backend/routes/tags.js",
+            "line": 123,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/tags/:id",
+            "file": "backend/routes/tags.js",
+            "line": 86,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/tags/stats",
+            "file": "backend/routes/tags.js",
+            "line": 25,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/api/users",
+            "file": "backend/routes/users.js",
+            "line": 13,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "DELETE",
+            "path": "/api/users/:id",
+            "file": "backend/routes/users.js",
+            "line": 169,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/users/:id/approve",
+            "file": "backend/routes/users.js",
+            "line": 116,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/users/:id/password",
+            "file": "backend/routes/users.js",
+            "line": 73,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/api/users/:id/role",
+            "file": "backend/routes/users.js",
+            "line": 27,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/auth/change-password",
+            "file": "backend/routes/auth.js",
+            "line": 342,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/auth/config",
+            "file": "backend/routes/auth.js",
+            "line": 492,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/auth/local/login",
+            "file": "backend/routes/auth.js",
+            "line": 142,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/auth/local/register",
+            "file": "backend/routes/auth.js",
+            "line": 220,
+            "handlers": [
+                "authLimiter",
+                "[ body('username').trim().isLength({ min: 3 }).withMessage('USERNAME_TOO_SHORT'), body('email').isEmail().withMessage('INVALID_EMAIL'), body('password') .isLength({ min: 8 }) .withMessage('PASSWORD_TOO_SHORT') .matches(/[A-Z]/) .withMessage('PASSWORD_NEEDS_UPPERCASE') .matches(/[a-z]/) .withMessage('PASSWORD_NEEDS_LOWERCASE') .matches(/[0-9]/) .withMessage('PASSWORD_NEEDS_DIGIT'), body('displayName').optional().trim().isLength({ max: 50 }).withMessage('DISPLAY_NAME_TOO_LONG'), ]",
+                "validate",
+                "inline handler"
+            ]
+        },
+        {
+            "method": "GET",
+            "path": "/auth/login",
+            "file": "backend/routes/auth.js",
+            "line": 18,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/auth/login/callback",
+            "file": "backend/routes/auth.js",
+            "line": 35,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/auth/login/fail",
+            "file": "backend/routes/auth.js",
+            "line": 102,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/auth/logout",
+            "file": "backend/routes/auth.js",
+            "line": 307,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/auth/me",
+            "file": "backend/routes/auth.js",
+            "line": 397,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/auth/metadata.xml",
+            "file": "backend/routes/auth.js",
+            "line": 118,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "PUT",
+            "path": "/auth/profile",
+            "file": "backend/routes/auth.js",
+            "line": 422,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "POST",
+            "path": "/auth/saml/verify-2fa",
+            "file": "backend/routes/auth.js",
+            "line": 68,
+            "handlers": ["authLimiter", "inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/health",
+            "file": "backend/server.js",
+            "line": 218,
+            "handlers": ["inline handler"]
+        },
+        {
+            "method": "GET",
+            "path": "/uploads/:filename",
+            "file": "backend/routes/uploads.js",
+            "line": 10,
+            "handlers": ["inline handler"]
+        }
+    ],
+    "models": [
+        {
+            "name": "AgendaDelegation",
+            "file": "backend/models/AgendaDelegation.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "principalUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "delegateUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "permission",
+                    "type": "DataTypes.ENUM('read', 'write')",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "startsAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "endsAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "note",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isActive",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "AgendaEntry",
+            "file": "backend/models/AgendaEntry.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "ownerId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "createdByUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "updatedByUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "date",
+                    "type": "DataTypes.DATEONLY",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "timeSlot",
+                    "type": "DataTypes.STRING(5)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "endTime",
+                    "type": "DataTypes.STRING(5)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "entryType",
+                    "type": "DataTypes.ENUM('schedule', 'call', 'note', 'task', 'follow_up')",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "content",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "status",
+                    "type": "DataTypes.ENUM('open', 'done', 'migrated', 'cancelled')",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "priority",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "migratedToDate",
+                    "type": "DataTypes.DATEONLY",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "migratedFromEntryId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "AgendaEntries", "key": "id" }
+                },
+                {
+                    "name": "reminderAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "reminderSent",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isPrivate",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "sortOrder",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "approvalStatus",
+                    "type": "DataTypes.ENUM('none', 'pending_approval', 'approved', 'rejected')",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "proposedDate",
+                    "type": "DataTypes.DATEONLY",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "proposedTimeSlot",
+                    "type": "DataTypes.STRING(5)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "proposedEndTime",
+                    "type": "DataTypes.STRING(5)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "approvalNote",
+                    "type": "DataTypes.STRING(500)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "approvedByUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "approvedAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "deletedAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "AgendaEntryContact",
+            "file": "backend/models/AgendaEntryContact.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "entryId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "AgendaEntries", "key": "id" }
+                },
+                {
+                    "name": "cardId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "BusinessCards", "key": "id" }
+                },
+                {
+                    "name": "displayNameSnapshot",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "AgendaEntryTag",
+            "file": "backend/models/AgendaEntryTag.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "entryId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "AgendaEntries", "key": "id" }
+                },
+                {
+                    "name": "tagId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Tags", "key": "id" }
+                }
+            ]
+        },
+        {
+            "name": "AgendaPage",
+            "file": "backend/models/AgendaPage.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "ownerId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "date",
+                    "type": "DataTypes.DATEONLY",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "freeformNotes",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "privateNotes",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "moodOrPriority",
+                    "type": "DataTypes.STRING(32)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "version",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "updatedByUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                }
+            ]
+        },
+        {
+            "name": "AgendaShare",
+            "file": "backend/models/AgendaShare.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "ownerId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "shareTokenHash",
+                    "type": "DataTypes.STRING(64)",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "startDate",
+                    "type": "DataTypes.DATEONLY",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "endDate",
+                    "type": "DataTypes.DATEONLY",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "title",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "sharedWithUserId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "expiresAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isActive",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "viewCount",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "AuditLog",
+            "file": "backend/models/AuditLog.js",
+            "line": 10,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "action",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "details",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "ipAddress",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "userAgent",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "BusinessCard",
+            "file": "backend/models/BusinessCard.js",
+            "line": 5,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "firstName",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "lastName",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "company",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "title",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "email",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "phone",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "address",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "city",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "country",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "website",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "frontImageUrl",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "backImageUrl",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "logoUrl",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "ocrText",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "notes",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "visibility",
+                    "type": "DataTypes.ENUM('public', 'private')",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "reminderDate",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "leadStatus",
+                    "type": "DataTypes.ENUM('Cold', 'Warm', 'Hot', 'Following-up', 'Converted')",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "priority",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "lastInteractionDate",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "source",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "deletedAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "deletedBy",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "version",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isPersonal",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "ownerId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "sharingToken",
+                    "type": "DataTypes.UUID",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "BusinessCardHistory",
+            "file": "backend/models/BusinessCardHistory.js",
+            "line": 6,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "cardId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "BusinessCards", "key": "id" }
+                },
+                {
+                    "name": "changedBy",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                },
+                {
+                    "name": "changeType",
+                    "type": "DataTypes.ENUM('CREATE', 'UPDATE', 'SOFT_DELETE', 'RESTORE')",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "version",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "snapshot",
+                    "type": "DataTypes.JSONB",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "BusinessCardTag",
+            "file": "backend/models/BusinessCardTag.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "cardId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "BusinessCards", "key": "id" }
+                },
+                {
+                    "name": "tagId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": { "model": "Tags", "key": "id" }
+                }
+            ]
+        },
+        {
+            "name": "DashboardTile",
+            "file": "backend/models/DashboardTile.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "title",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "subtitle",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "url",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "icon",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "backgroundColor",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "order",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isInternal",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "Interaction",
+            "file": "backend/models/Interaction.js",
+            "line": 6,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "type",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "date",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "notes",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isPinned",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "SamlRequest",
+            "file": "backend/models/SamlRequest.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "key",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "value",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "expiresAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "SystemSetting",
+            "file": "backend/models/SystemSetting.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "key",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "value",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "description",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
+            "name": "Tag",
+            "file": "backend/models/Tag.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "name",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "color",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "ownerId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": { "model": "Users", "key": "id" }
+                }
+            ]
+        },
+        {
+            "name": "User",
+            "file": "backend/models/User.js",
+            "line": 5,
+            "fields": [
+                {
+                    "name": "id",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "username",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "password",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "email",
+                    "type": "DataTypes.STRING",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "displayName",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "shibbolethId",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "role",
+                    "type": "DataTypes.ENUM('user', 'admin')",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "trashRetentionDays",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "aiOcrEnabled",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "aiOcrProvider",
+                    "type": "DataTypes.ENUM('openai', 'gemini', 'anthropic')",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "aiOcrApiKey",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "isApproved",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "twoFactorSecret",
+                    "type": "DataTypes.STRING",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "twoFactorEnabled",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "calendarFeedTokenHash",
+                    "type": "DataTypes.STRING(64)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        }
+    ],
+    "associations": [
+        {
+            "from": "AuditLog",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'user', foreignKey: 'userId' }",
+            "file": "backend/models/AuditLog.js",
+            "line": 90
+        },
+        {
+            "from": "User",
+            "kind": "hasMany",
+            "to": "AuditLog",
+            "options": "{ foreignKey: 'userId' }",
+            "file": "backend/models/AuditLog.js",
+            "line": 91
+        },
+        {
+            "from": "BusinessCard",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'owner', foreignKey: 'ownerId' }",
+            "file": "backend/models/BusinessCard.js",
+            "line": 209
+        },
+        {
+            "from": "BusinessCard",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'deleter', foreignKey: 'deletedBy' }",
+            "file": "backend/models/BusinessCard.js",
+            "line": 210
+        },
+        {
+            "from": "User",
+            "kind": "hasMany",
+            "to": "BusinessCard",
+            "options": "{ foreignKey: 'ownerId' }",
+            "file": "backend/models/BusinessCard.js",
+            "line": 211
+        },
+        {
+            "from": "BusinessCardHistory",
+            "kind": "belongsTo",
+            "to": "BusinessCard",
+            "options": "{ foreignKey: 'cardId', onDelete: 'CASCADE' }",
+            "file": "backend/models/BusinessCardHistory.js",
+            "line": 51
+        },
+        {
+            "from": "BusinessCardHistory",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'editor', foreignKey: 'changedBy' }",
+            "file": "backend/models/BusinessCardHistory.js",
+            "line": 52
+        },
+        {
+            "from": "BusinessCard",
+            "kind": "hasMany",
+            "to": "BusinessCardHistory",
+            "options": "{ foreignKey: 'cardId' }",
+            "file": "backend/models/BusinessCardHistory.js",
+            "line": 53
+        },
+        {
+            "from": "Interaction",
+            "kind": "belongsTo",
+            "to": "BusinessCard",
+            "options": "{ foreignKey: 'cardId', onDelete: 'CASCADE' }",
+            "file": "backend/models/Interaction.js",
+            "line": 32
+        },
+        {
+            "from": "BusinessCard",
+            "kind": "hasMany",
+            "to": "Interaction",
+            "options": "{ foreignKey: 'cardId', onDelete: 'CASCADE' }",
+            "file": "backend/models/Interaction.js",
+            "line": 33
+        },
+        {
+            "from": "Interaction",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'author', foreignKey: 'authorId' }",
+            "file": "backend/models/Interaction.js",
+            "line": 35
+        },
+        {
+            "from": "User",
+            "kind": "hasMany",
+            "to": "Interaction",
+            "options": "{ foreignKey: 'authorId' }",
+            "file": "backend/models/Interaction.js",
+            "line": 36
+        },
+        {
+            "from": "BusinessCard",
+            "kind": "belongsToMany",
+            "to": "Tag",
+            "options": "{ through: BusinessCardTag, foreignKey: 'cardId', as: 'tags' }",
+            "file": "backend/models/index.js",
+            "line": 20
+        },
+        {
+            "from": "Tag",
+            "kind": "belongsToMany",
+            "to": "BusinessCard",
+            "options": "{ through: BusinessCardTag, foreignKey: 'tagId', as: 'cards' }",
+            "file": "backend/models/index.js",
+            "line": 21
+        },
+        {
+            "from": "Tag",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'owner', foreignKey: 'ownerId' }",
+            "file": "backend/models/index.js",
+            "line": 22
+        },
+        {
+            "from": "AgendaPage",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'owner', foreignKey: 'ownerId' }",
+            "file": "backend/models/index.js",
+            "line": 25
+        },
+        {
+            "from": "AgendaPage",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
+            "file": "backend/models/index.js",
+            "line": 26
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'owner', foreignKey: 'ownerId' }",
+            "file": "backend/models/index.js",
+            "line": 28
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'createdBy', foreignKey: 'createdByUserId' }",
+            "file": "backend/models/index.js",
+            "line": 29
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
+            "file": "backend/models/index.js",
+            "line": 30
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'approvedBy', foreignKey: 'approvedByUserId' }",
+            "file": "backend/models/index.js",
+            "line": 31
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "hasMany",
+            "to": "AgendaEntryContact",
+            "options": "{ as: 'contactLinks', foreignKey: 'entryId', onDelete: 'CASCADE' }",
+            "file": "backend/models/index.js",
+            "line": 32
+        },
+        {
+            "from": "AgendaEntryContact",
+            "kind": "belongsTo",
+            "to": "AgendaEntry",
+            "options": "{ as: 'entry', foreignKey: 'entryId' }",
+            "file": "backend/models/index.js",
+            "line": 33
+        },
+        {
+            "from": "AgendaEntryContact",
+            "kind": "belongsTo",
+            "to": "BusinessCard",
+            "options": "{ as: 'card', foreignKey: 'cardId' }",
+            "file": "backend/models/index.js",
+            "line": 34
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsToMany",
+            "to": "Tag",
+            "options": "{ through: AgendaEntryTag, foreignKey: 'entryId', as: 'tags' }",
+            "file": "backend/models/index.js",
+            "line": 36
+        },
+        {
+            "from": "Tag",
+            "kind": "belongsToMany",
+            "to": "AgendaEntry",
+            "options": "{ through: AgendaEntryTag, foreignKey: 'tagId', as: 'agendaEntries' }",
+            "file": "backend/models/index.js",
+            "line": 37
+        },
+        {
+            "from": "AgendaDelegation",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'principal', foreignKey: 'principalUserId' }",
+            "file": "backend/models/index.js",
+            "line": 39
+        },
+        {
+            "from": "AgendaDelegation",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'delegate', foreignKey: 'delegateUserId' }",
+            "file": "backend/models/index.js",
+            "line": 40
+        },
+        {
+            "from": "AgendaShare",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'owner', foreignKey: 'ownerId' }",
+            "file": "backend/models/index.js",
+            "line": 42
+        },
+        {
+            "from": "AgendaShare",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'sharedWith', foreignKey: 'sharedWithUserId' }",
+            "file": "backend/models/index.js",
+            "line": 43
+        }
+    ],
+    "modules": [
+        { "file": "backend/config/config.js", "local": [], "external": ["dotenv", "path"] },
+        { "file": "backend/config/database.js", "local": [], "external": ["sequelize"] },
+        {
+            "file": "backend/config/passport.js",
+            "local": [
+                "backend/models/index.js",
+                "backend/utils/authSession.js",
+                "backend/utils/samlCache.js",
+                "backend/utils/samlOrg.js"
+            ],
+            "external": ["@node-saml/passport-saml", "bcryptjs", "passport", "passport-local", "sequelize"]
+        },
+        { "file": "backend/config/security.js", "local": [], "external": [] },
+        {
+            "file": "backend/controllers/agendaController.js",
+            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["crypto", "path", "pdfkit-table", "sequelize"]
+        },
+        {
+            "file": "backend/controllers/agendaShareController.js",
+            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["crypto", "sequelize"]
+        },
+        {
+            "file": "backend/controllers/cardsBulkController.js",
+            "local": [
+                "backend/config/database.js",
+                "backend/models/index.js",
+                "backend/utils/cardHelpers.js",
+                "backend/utils/fileSecurity.js",
+                "backend/utils/logger.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/controllers/cardsExportController.js",
+            "local": [
+                "backend/models/index.js",
+                "backend/utils/cardHelpers.js",
+                "backend/utils/logger.js",
+                "backend/utils/vcard.js"
+            ],
+            "external": ["exceljs", "path", "pdfkit-table"]
+        },
+        {
+            "file": "backend/controllers/delegationController.js",
+            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/controllers/importController.js",
+            "local": [
+                "backend/models/index.js",
+                "backend/utils/helpers.js",
+                "backend/utils/importLimits.js",
+                "backend/utils/logger.js"
+            ],
+            "external": ["exceljs", "fs", "path", "vcf"]
+        },
+        {
+            "file": "backend/controllers/ocrController.js",
+            "local": ["backend/utils/encryption.js"],
+            "external": ["axios", "fs"]
+        },
+        { "file": "backend/jest.config.js", "local": [], "external": [] },
+        {
+            "file": "backend/middleware/agendaAccess.js",
+            "local": ["backend/models/index.js"],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/middleware/auth.js", "local": [], "external": [] },
+        { "file": "backend/middleware/csrf.js", "local": [], "external": ["crypto"] },
+        {
+            "file": "backend/middleware/rateLimiter.js",
+            "local": ["backend/utils/logger.js"],
+            "external": ["express-rate-limit", "rate-limit-redis", "redis"]
+        },
+        {
+            "file": "backend/middleware/validator.js",
+            "local": ["backend/utils/fileSecurity.js"],
+            "external": ["express-validator"]
+        },
+        {
+            "file": "backend/models/AgendaDelegation.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/models/AgendaEntry.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
+        {
+            "file": "backend/models/AgendaEntryContact.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/models/AgendaEntryTag.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/models/AgendaPage.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
+        { "file": "backend/models/AgendaShare.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
+        {
+            "file": "backend/models/AuditLog.js",
+            "local": ["backend/config/database.js", "backend/models/User.js", "backend/models/index.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/models/BusinessCard.js",
+            "local": ["backend/config/database.js", "backend/models/BusinessCardHistory.js", "backend/models/User.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/models/BusinessCardHistory.js",
+            "local": ["backend/config/database.js", "backend/models/BusinessCard.js", "backend/models/User.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/models/BusinessCardTag.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/models/DashboardTile.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/models/Interaction.js",
+            "local": ["backend/config/database.js", "backend/models/BusinessCard.js", "backend/models/User.js"],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/models/SamlRequest.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
+        {
+            "file": "backend/models/SystemSetting.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/models/Tag.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
+        {
+            "file": "backend/models/User.js",
+            "local": ["backend/config/database.js"],
+            "external": ["bcryptjs", "sequelize"]
+        },
+        {
+            "file": "backend/models/index.js",
+            "local": [
+                "backend/config/database.js",
+                "backend/models/AgendaDelegation.js",
+                "backend/models/AgendaEntry.js",
+                "backend/models/AgendaEntryContact.js",
+                "backend/models/AgendaEntryTag.js",
+                "backend/models/AgendaPage.js",
+                "backend/models/AgendaShare.js",
+                "backend/models/AuditLog.js",
+                "backend/models/BusinessCard.js",
+                "backend/models/BusinessCardHistory.js",
+                "backend/models/BusinessCardTag.js",
+                "backend/models/DashboardTile.js",
+                "backend/models/Interaction.js",
+                "backend/models/SamlRequest.js",
+                "backend/models/SystemSetting.js",
+                "backend/models/Tag.js",
+                "backend/models/User.js"
+            ],
+            "external": []
+        },
+        {
+            "file": "backend/routes/agenda.js",
+            "local": [
+                "backend/controllers/agendaController.js",
+                "backend/controllers/agendaShareController.js",
+                "backend/controllers/delegationController.js",
+                "backend/middleware/agendaAccess.js"
+            ],
+            "external": ["express"]
+        },
+        {
+            "file": "backend/routes/auth.js",
+            "local": [
+                "backend/middleware/rateLimiter.js",
+                "backend/middleware/validator.js",
+                "backend/models/index.js",
+                "backend/utils/authSession.js",
+                "backend/utils/encryption.js",
+                "backend/utils/logger.js",
+                "backend/utils/mailer.js"
+            ],
+            "external": ["express", "express-validator", "passport", "sequelize", "speakeasy"]
+        },
+        {
+            "file": "backend/routes/cards.js",
+            "local": [
+                "backend/config/database.js",
+                "backend/controllers/cardsBulkController.js",
+                "backend/controllers/cardsExportController.js",
+                "backend/controllers/importController.js",
+                "backend/controllers/ocrController.js",
+                "backend/middleware/rateLimiter.js",
+                "backend/middleware/validator.js",
+                "backend/models/index.js",
+                "backend/utils/cardHelpers.js",
+                "backend/utils/duplicateMatcher.js",
+                "backend/utils/fileSecurity.js",
+                "backend/utils/helpers.js",
+                "backend/utils/importLimits.js",
+                "backend/utils/logger.js"
+            ],
+            "external": ["express", "sequelize"]
+        },
+        {
+            "file": "backend/routes/dashboardTiles.js",
+            "local": ["backend/middleware/auth.js", "backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["express"]
+        },
+        {
+            "file": "backend/routes/interactions.js",
+            "local": ["backend/middleware/auth.js", "backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["express"]
+        },
+        {
+            "file": "backend/routes/logs.js",
+            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["express", "sequelize"]
+        },
+        {
+            "file": "backend/routes/public.js",
+            "local": [
+                "backend/controllers/agendaController.js",
+                "backend/controllers/agendaShareController.js",
+                "backend/models/index.js",
+                "backend/utils/vcard.js"
+            ],
+            "external": ["express", "sequelize"]
+        },
+        {
+            "file": "backend/routes/settings.js",
+            "local": [
+                "backend/middleware/auth.js",
+                "backend/models/index.js",
+                "backend/utils/fileSecurity.js",
+                "backend/utils/logger.js"
+            ],
+            "external": ["crypto", "express", "fs", "multer", "passport", "path"]
+        },
+        {
+            "file": "backend/routes/tags.js",
+            "local": ["backend/middleware/auth.js", "backend/models/index.js", "backend/utils/logger.js"],
+            "external": ["express", "sequelize"]
+        },
+        {
+            "file": "backend/routes/twoFactor.js",
+            "local": [
+                "backend/middleware/auth.js",
+                "backend/middleware/rateLimiter.js",
+                "backend/models/index.js",
+                "backend/utils/authSession.js",
+                "backend/utils/encryption.js",
+                "backend/utils/logger.js"
+            ],
+            "external": ["express", "qrcode", "speakeasy"]
+        },
+        {
+            "file": "backend/routes/uploads.js",
+            "local": ["backend/models/index.js"],
+            "external": ["express", "path", "sequelize"]
+        },
+        {
+            "file": "backend/routes/users.js",
+            "local": [
+                "backend/config/database.js",
+                "backend/middleware/auth.js",
+                "backend/models/index.js",
+                "backend/utils/logger.js",
+                "backend/utils/mailer.js"
+            ],
+            "external": ["express"]
+        },
+        {
+            "file": "backend/server.js",
+            "local": [
+                "backend/config/passport.js",
+                "backend/config/security.js",
+                "backend/middleware/auth.js",
+                "backend/middleware/csrf.js",
+                "backend/middleware/rateLimiter.js",
+                "backend/models/index.js",
+                "backend/routes/agenda.js",
+                "backend/routes/auth.js",
+                "backend/routes/cards.js",
+                "backend/routes/dashboardTiles.js",
+                "backend/routes/interactions.js",
+                "backend/routes/logs.js",
+                "backend/routes/public.js",
+                "backend/routes/settings.js",
+                "backend/routes/tags.js",
+                "backend/routes/twoFactor.js",
+                "backend/routes/uploads.js",
+                "backend/routes/users.js",
+                "backend/utils/logger.js",
+                "backend/utils/reminderNotifier.js",
+                "backend/utils/trashCleanup.js"
+            ],
+            "external": [
+                "connect-flash",
+                "connect-session-sequelize",
+                "cookie-parser",
+                "cors",
+                "crypto",
+                "dotenv",
+                "express",
+                "express-session",
+                "helmet",
+                "morgan",
+                "path"
+            ]
+        },
+        { "file": "backend/utils/authSession.js", "local": [], "external": ["crypto"] },
+        {
+            "file": "backend/utils/cardHelpers.js",
+            "local": ["backend/models/index.js", "backend/utils/fileSecurity.js"],
+            "external": ["crypto", "express-validator", "fs", "multer", "path", "sequelize"]
+        },
+        { "file": "backend/utils/duplicateMatcher.js", "local": [], "external": [] },
+        { "file": "backend/utils/encryption.js", "local": [], "external": ["crypto"] },
+        { "file": "backend/utils/fileSecurity.js", "local": [], "external": ["fs", "path"] },
+        { "file": "backend/utils/helpers.js", "local": [], "external": [] },
+        { "file": "backend/utils/importLimits.js", "local": [], "external": ["yauzl"] },
+        { "file": "backend/utils/logger.js", "local": ["backend/models/index.js"], "external": ["path", "winston"] },
+        { "file": "backend/utils/mailer.js", "local": [], "external": ["nodemailer"] },
+        {
+            "file": "backend/utils/reminderNotifier.js",
+            "local": ["backend/config/database.js", "backend/models/index.js", "backend/utils/mailer.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/utils/samlCache.js",
+            "local": ["backend/models/SamlRequest.js"],
+            "external": ["crypto", "sequelize"]
+        },
+        { "file": "backend/utils/samlOrg.js", "local": [], "external": [] },
+        {
+            "file": "backend/utils/trashCleanup.js",
+            "local": ["backend/config/database.js", "backend/models/index.js", "backend/utils/fileSecurity.js"],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/utils/vcard.js", "local": [], "external": [] },
+        {
+            "file": "frontend/src/App.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/admin/ActivityLogs.jsx",
+                "frontend/src/components/admin/TrashBin.jsx",
+                "frontend/src/components/admin/UserManagement.jsx",
+                "frontend/src/components/agenda/AgendaWorkspace.jsx",
+                "frontend/src/components/agenda/SharedAgendaView.jsx",
+                "frontend/src/components/auth/AccessDenied.jsx",
+                "frontend/src/components/auth/Login.jsx",
+                "frontend/src/components/auth/ProtectedRoute.jsx",
+                "frontend/src/components/cards/ContactProfile.jsx",
+                "frontend/src/components/cards/Contacts.jsx",
+                "frontend/src/components/cards/ImportCards.jsx",
+                "frontend/src/components/dashboard/Dashboard.jsx",
+                "frontend/src/components/layout/BottomNav.jsx",
+                "frontend/src/components/layout/FAB.jsx",
+                "frontend/src/components/layout/NotificationBanner.jsx",
+                "frontend/src/components/layout/PageTransition.jsx",
+                "frontend/src/components/layout/UserMenu.jsx",
+                "frontend/src/components/mycard/MyCard.jsx",
+                "frontend/src/components/pages/About.jsx",
+                "frontend/src/components/pages/Help.jsx",
+                "frontend/src/components/settings/Settings.jsx",
+                "frontend/src/components/shared/ErrorBoundary.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/context/ThemeContext.jsx",
+                "frontend/src/utils/offlineStore.js"
+            ],
+            "external": ["framer-motion", "react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        { "file": "frontend/src/api/axios.js", "local": [], "external": ["axios"] },
+        {
+            "file": "frontend/src/components/admin/ActivityLogs.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/admin/TrashBin.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/ConfirmModal.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/admin/UserManagement.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/AddToAgendaModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx"],
+            "external": []
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaAuditLogModal.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaPrintModal.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaShareModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaShortcutsModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx"],
+            "external": ["react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaWorkspace.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/agenda/AgendaAuditLogModal.jsx",
+                "frontend/src/components/agenda/AgendaPrintModal.jsx",
+                "frontend/src/components/agenda/AgendaShareModal.jsx",
+                "frontend/src/components/agenda/AgendaShortcutsModal.jsx",
+                "frontend/src/components/agenda/BriefingModal.jsx",
+                "frontend/src/components/agenda/CalendarIntegrationModal.jsx",
+                "frontend/src/components/agenda/DailyPageSpread.jsx",
+                "frontend/src/components/agenda/DecisionInboxModal.jsx",
+                "frontend/src/components/agenda/DelegationModal.jsx",
+                "frontend/src/components/agenda/MonthIndexTabs.jsx",
+                "frontend/src/components/agenda/QuickEntryBar.jsx",
+                "frontend/src/components/agenda/agenda.css",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/BriefingModal.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/agenda/CalendarIntegrationModal.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/agenda/DailyPageSpread.jsx",
+            "local": [],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/DecisionInboxModal.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/agenda/DelegationModal.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/MonthIndexTabs.jsx",
+            "local": [],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/QuickEntryBar.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/SharedAgendaView.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/auth/AccessDenied.jsx",
+            "local": [],
+            "external": ["react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/auth/Login.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/context/AuthContext.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/auth/ProtectedRoute.jsx",
+            "local": ["frontend/src/context/AuthContext.jsx"],
+            "external": ["react-i18next", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/cards/AddCard.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/cards/AddCardStep1.jsx",
+                "frontend/src/components/cards/AddCardStep2And3.jsx",
+                "frontend/src/components/cards/CameraModal.jsx",
+                "frontend/src/components/cards/CardMediaSection.jsx",
+                "frontend/src/components/cards/DuplicateAlertModal.jsx",
+                "frontend/src/components/cards/OcrConfirmModal.jsx",
+                "frontend/src/components/cards/PerspectiveCropper.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/hooks/useCardCamera.js",
+                "frontend/src/hooks/useCardDraft.js",
+                "frontend/src/hooks/useCardOcr.js",
+                "frontend/src/utils/apiError.js",
+                "frontend/src/utils/offlineStore.js",
+                "frontend/src/utils/perspectiveHelper.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        { "file": "frontend/src/components/cards/AddCardStep1.jsx", "local": [], "external": [] },
+        {
+            "file": "frontend/src/components/cards/AddCardStep2And3.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-icons/fa"]
+        },
+        { "file": "frontend/src/components/cards/CameraModal.jsx", "local": [], "external": ["react"] },
+        { "file": "frontend/src/components/cards/CardMediaSection.jsx", "local": [], "external": [] },
+        {
+            "file": "frontend/src/components/cards/ContactCardItem.jsx",
+            "local": ["frontend/src/api/axios.js", "frontend/src/components/cards/InteractionLog.jsx"],
+            "external": ["framer-motion", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/cards/ContactProfile.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/QRCodeOverlay.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js",
+                "frontend/src/utils/downloadHelper.js",
+                "frontend/src/utils/vcardHelper.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/cards/Contacts.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/agenda/AddToAgendaModal.jsx",
+                "frontend/src/components/cards/AddCard.jsx",
+                "frontend/src/components/cards/ContactCardItem.jsx",
+                "frontend/src/components/cards/ContactsBulkBar.jsx",
+                "frontend/src/components/cards/HistoryTimeline.jsx",
+                "frontend/src/components/cards/SearchBar.jsx",
+                "frontend/src/components/shared/ConfirmModal.jsx",
+                "frontend/src/components/shared/EmptyState.jsx",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/components/shared/QRCodeOverlay.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js",
+                "frontend/src/utils/downloadHelper.js",
+                "frontend/src/utils/offlineStore.js",
+                "frontend/src/utils/vcardHelper.js"
+            ],
+            "external": ["framer-motion", "react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/cards/ContactsBulkBar.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/ConfirmModal.jsx",
+                "frontend/src/components/shared/Modal.jsx"
+            ],
+            "external": ["framer-motion", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/cards/DuplicateAlertModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/cards/HistoryTimeline.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/cards/ImportCards.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/downloadHelper.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/cards/InteractionLog.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/ConfirmModal.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/cards/OcrConfirmModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/components/cards/PerspectiveCropper.jsx",
+            "local": ["frontend/src/utils/rectDetector.js"],
+            "external": ["react", "react-i18next"]
+        },
+        { "file": "frontend/src/components/cards/SearchBar.jsx", "local": [], "external": ["react", "react-i18next"] },
+        {
+            "file": "frontend/src/components/dashboard/Dashboard.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/dashboard/QuickSearch.jsx",
+                "frontend/src/components/dashboard/TileFormModal.jsx",
+                "frontend/src/components/dashboard/WidgetCustomizer.jsx",
+                "frontend/src/components/shared/ConfirmModal.jsx",
+                "frontend/src/components/shared/ReminderModal.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/ThemeContext.jsx",
+                "frontend/src/hooks/useDashboardPrefs.js",
+                "frontend/src/hooks/useTiles.js",
+                "frontend/src/utils/iconMap.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/dashboard/QuickSearch.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/dashboard/TileFormModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx", "frontend/src/utils/helpers.js"],
+            "external": ["react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/dashboard/WidgetCustomizer.jsx",
+            "local": [],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/layout/BottomNav.jsx",
+            "local": [],
+            "external": ["react-i18next", "react-icons/fa", "react-router"]
+        },
+        { "file": "frontend/src/components/layout/FAB.jsx", "local": [], "external": ["react-icons/fa"] },
+        {
+            "file": "frontend/src/components/layout/NotificationBanner.jsx",
+            "local": ["frontend/src/context/NotificationContext.jsx"],
+            "external": []
+        },
+        { "file": "frontend/src/components/layout/PageTransition.jsx", "local": [], "external": ["framer-motion"] },
+        {
+            "file": "frontend/src/components/layout/UserMenu.jsx",
+            "local": ["frontend/src/context/AuthContext.jsx", "frontend/src/context/ThemeContext.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/components/mycard/MyCard.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/cards/AddCard.jsx",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/components/shared/QRCodeOverlay.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/downloadHelper.js",
+                "frontend/src/utils/vcardHelper.js"
+            ],
+            "external": ["framer-motion", "qrcode.react", "react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/pages/About.jsx",
+            "local": ["frontend/src/api/axios.js"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/pages/Help.jsx",
+            "local": ["frontend/src/context/AuthContext.jsx"],
+            "external": ["framer-motion", "react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/settings/AISection.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/settings/PasswordChangeForm.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/settings/Settings.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/settings/AISection.jsx",
+                "frontend/src/components/settings/PasswordChangeForm.jsx",
+                "frontend/src/components/settings/SystemSection.jsx",
+                "frontend/src/components/settings/TagManagement.jsx",
+                "frontend/src/components/settings/TwoFactorSection.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/settings/SystemSection.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/settings/TagManagement.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/ConfirmModal.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/components/settings/TwoFactorSection.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/shared/ConfirmModal.jsx",
+            "local": [],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        { "file": "frontend/src/components/shared/EmptyState.jsx", "local": [], "external": [] },
+        { "file": "frontend/src/components/shared/ErrorBoundary.jsx", "local": [], "external": ["i18next", "react"] },
+        { "file": "frontend/src/components/shared/Modal.jsx", "local": [], "external": ["react"] },
+        {
+            "file": "frontend/src/components/shared/QRCodeOverlay.jsx",
+            "local": [],
+            "external": ["qrcode.react", "react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/shared/ReminderModal.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/context/AuthContext.jsx",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/hooks/useCardDraft.js",
+                "frontend/src/utils/apiError.js",
+                "frontend/src/utils/offlineStore.js"
+            ],
+            "external": ["react"]
+        },
+        { "file": "frontend/src/context/NotificationContext.jsx", "local": [], "external": ["react"] },
+        { "file": "frontend/src/context/ThemeContext.jsx", "local": [], "external": ["react"] },
+        {
+            "file": "frontend/src/hooks/useCardCamera.js",
+            "local": ["frontend/src/context/NotificationContext.jsx"],
+            "external": ["react", "react-i18next"]
+        },
+        { "file": "frontend/src/hooks/useCardDraft.js", "local": [], "external": ["react"] },
+        {
+            "file": "frontend/src/hooks/useCardOcr.js",
+            "local": ["frontend/src/api/axios.js", "frontend/src/utils/apiError.js"],
+            "external": ["react", "tesseract.js"]
+        },
+        { "file": "frontend/src/hooks/useDashboardPrefs.js", "local": [], "external": ["react"] },
+        {
+            "file": "frontend/src/hooks/useTiles.js",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/apiError.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/i18n/index.js",
+            "local": [
+                "frontend/src/i18n/locales/en/auth.json",
+                "frontend/src/i18n/locales/en/cards.json",
+                "frontend/src/i18n/locales/en/common.json",
+                "frontend/src/i18n/locales/en/dashboard.json",
+                "frontend/src/i18n/locales/en/pages.json",
+                "frontend/src/i18n/locales/tr/auth.json",
+                "frontend/src/i18n/locales/tr/cards.json",
+                "frontend/src/i18n/locales/tr/common.json",
+                "frontend/src/i18n/locales/tr/dashboard.json",
+                "frontend/src/i18n/locales/tr/pages.json"
+            ],
+            "external": ["i18next", "i18next-http-backend", "react-i18next"]
+        },
+        {
+            "file": "frontend/src/main.jsx",
+            "local": ["frontend/src/App.jsx", "frontend/src/i18n/index.js", "frontend/src/index.css"],
+            "external": ["react", "react-dom/client"]
+        },
+        { "file": "frontend/src/utils/apiError.js", "local": [], "external": ["i18next"] },
+        { "file": "frontend/src/utils/downloadHelper.js", "local": [], "external": [] },
+        { "file": "frontend/src/utils/helpers.js", "local": [], "external": [] },
+        { "file": "frontend/src/utils/iconMap.js", "local": [], "external": ["react-icons/fa"] },
+        { "file": "frontend/src/utils/offlineStore.js", "local": [], "external": ["dexie"] },
+        { "file": "frontend/src/utils/perspectiveHelper.js", "local": [], "external": [] },
+        { "file": "frontend/src/utils/rectDetector.js", "local": [], "external": [] },
+        { "file": "frontend/src/utils/vcardHelper.js", "local": [], "external": [] }
+    ],
+    "implicitTables": ["Sessions (connect-session-sequelize; created through sessionStore.sync())"]
+}
