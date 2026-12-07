@@ -5,7 +5,7 @@
 # Prod: make prod → backend + db + redis + caddy (auto HTTPS, static serve)
 
 COMPOSE      = docker compose
-COMPOSE_PROD = $(COMPOSE) -f docker-compose.yml --profile prod
+COMPOSE_PROD = $(COMPOSE) -f docker-compose.yml -f docker-compose.prod.yml --profile prod
 COMPOSE_ALL  = $(COMPOSE) --profile prod
 BACKEND      = $(COMPOSE) exec -T backend
 
@@ -114,9 +114,9 @@ health: ## Check health of all running services
 	@$(COMPOSE_ALL) ps --format "table {{.Name}}\t{{.Status}}" 2>/dev/null || $(COMPOSE_ALL) ps
 	@echo ""
 	@echo "── Backend API ──"
-	@curl -sf http://localhost:5000/health > /dev/null \
-		&& echo "  ✓ Backend healthy on :5000/health" \
-		|| echo "  ✗ Backend not healthy on :5000/health"
+	@$(COMPOSE) exec -T backend node -e "require('http').get('http://localhost:5000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))" \
+		&& echo "  ✓ Backend healthy" \
+		|| echo "  ✗ Backend not healthy"
 	@echo ""
 	@echo "── Database ──"
 	@$(COMPOSE) exec -T db pg_isready -U $${POSTGRES_USER:-crm_user} -d $${POSTGRES_DB:-crm_db} > /dev/null 2>&1 \

@@ -17,6 +17,7 @@ import {
     FaSlidersH,
     FaChevronDown,
     FaChevronUp,
+    FaHourglassHalf,
 } from 'react-icons/fa';
 
 const QUICK_TIME_PRESETS = ['09:30', '11:00', '14:00', '15:30', '17:00'];
@@ -501,6 +502,7 @@ const QuickEntryBar = ({
 
                 <button
                     type="button"
+                    className="agenda-btn"
                     onClick={() =>
                         setShowQuickTools((prev) => {
                             const next = !prev;
@@ -568,6 +570,7 @@ const QuickEntryBar = ({
                 {isOwner && (
                     <button
                         type="button"
+                        className="agenda-btn"
                         onClick={() => setIsPrivate((v) => !v)}
                         aria-label={
                             isPrivate ? t('agenda.privateBadge', 'Özel Not') : t('agenda.publicBadge', 'Standart')
@@ -582,14 +585,14 @@ const QuickEntryBar = ({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '6px',
-                            padding: isMobile ? '8px 10px' : '9px 12px',
+                            gap: '5px',
+                            padding: isMobile ? '8px 10px' : '8px 10px',
                             borderRadius: '10px',
                             border: isPrivate ? '1px solid var(--accent-warning)' : '1px solid var(--glass-border)',
                             background: isPrivate ? 'rgba(245, 158, 11, 0.18)' : 'transparent',
                             color: isPrivate ? 'var(--accent-warning)' : 'var(--text-secondary)',
                             fontWeight: 600,
-                            fontSize: '0.82rem',
+                            fontSize: '0.78rem',
                             cursor: 'pointer',
                         }}
                     >
@@ -604,6 +607,7 @@ const QuickEntryBar = ({
 
                 <button
                     type="button"
+                    className="agenda-btn"
                     onClick={() => setRequestApproval((prev) => !prev)}
                     aria-pressed={requestApproval}
                     title={t('agenda.decisions.requestApprovalTooltip', 'Yönetici Karar Kutusuna Onay İsteği Gönder')}
@@ -614,17 +618,17 @@ const QuickEntryBar = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: '5px',
-                        padding: isMobile ? '8px 10px' : '9px 12px',
+                        padding: isMobile ? '8px 10px' : '8px 10px',
                         borderRadius: '10px',
                         border: requestApproval ? '1px solid #f59e0b' : '1px solid var(--glass-border)',
                         background: requestApproval ? 'rgba(245, 158, 11, 0.16)' : 'transparent',
                         color: requestApproval ? '#f59e0b' : 'var(--text-secondary)',
                         fontWeight: 600,
-                        fontSize: '0.8rem',
+                        fontSize: '0.78rem',
                         cursor: 'pointer',
                     }}
                 >
-                    <span>⏳</span>
+                    <FaHourglassHalf size={11} />
                     {!isMobile && <span>{t('agenda.decisions.requestApprovalBtn', 'Onay İste')}</span>}
                 </button>
 
@@ -647,6 +651,7 @@ const QuickEntryBar = ({
                         fontSize: isMobile ? '0.84rem' : '0.88rem',
                         cursor: content.trim() ? 'pointer' : 'not-allowed',
                         opacity: content.trim() ? 1 : 0.6,
+                        boxShadow: content.trim() ? '0 2px 10px rgba(var(--accent-primary-rgb), 0.28)' : 'none',
                     }}
                 >
                     <FaPlus size={12} />

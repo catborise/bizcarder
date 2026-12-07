@@ -388,15 +388,17 @@ const DailyPageSpread = ({
             )}
 
             <div
+                className="agenda-spread-grid"
                 style={{
                     display: 'grid',
                     gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-                    gap: '20px',
+                    gap: isMobile ? '12px' : '16px',
                     alignItems: 'stretch',
                 }}
             >
                 {/* LEFT PAGE: Daily Schedule, Phone Notes & Tasks */}
                 <section
+                    className="agenda-page-left"
                     aria-label={t('agenda.leftPageTitle', 'Sol Sayfa: Günlük Program ve Kayıtlar')}
                     style={{
                         background: 'var(--bg-card)',
@@ -432,6 +434,7 @@ const DailyPageSpread = ({
                                 <button
                                     key={tab.key}
                                     type="button"
+                                    className="agenda-tab-btn"
                                     onClick={() => setFilterTab(tab.key)}
                                     style={{
                                         padding: '6px 12px',
@@ -477,6 +480,7 @@ const DailyPageSpread = ({
                             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                                 <button
                                     type="button"
+                                    className="agenda-btn"
                                     onClick={() => onMigrateUnfinished()}
                                     title={t(
                                         'agenda.migrateTooltip',
@@ -504,6 +508,7 @@ const DailyPageSpread = ({
 
                                 <button
                                     type="button"
+                                    className="agenda-btn"
                                     onClick={handleOpenSelectiveRollover}
                                     title={t(
                                         'agenda.selectiveMigrateTooltip',
@@ -832,14 +837,18 @@ const DailyPageSpread = ({
 
                                                         {entry.timeSlot && (
                                                             <span
+                                                                className="agenda-time-tabular"
                                                                 style={{
                                                                     fontFamily: 'monospace',
                                                                     fontSize: '0.8rem',
                                                                     fontWeight: 700,
+                                                                    minWidth: '54px',
+                                                                    textAlign: 'center',
                                                                     padding: '2px 7px',
                                                                     borderRadius: '6px',
                                                                     background: 'var(--accent-primary-transparent)',
                                                                     color: 'var(--accent-primary)',
+                                                                    flexShrink: 0,
                                                                 }}
                                                             >
                                                                 {entry.timeSlot}
@@ -1955,6 +1964,7 @@ const DailyPageSpread = ({
 
                 {/* RIGHT PAGE: Lined Freeform Notepad & Owner-Only Private Scratchpad */}
                 <section
+                    className="agenda-page-right"
                     aria-label={t('agenda.rightPageTitle', 'Sağ Sayfa: Serbest Çizgili Not Defteri')}
                     style={{
                         background: 'var(--bg-card)',
@@ -1982,8 +1992,12 @@ const DailyPageSpread = ({
                         <div style={{ display: 'flex', gap: '8px' }}>
                             <button
                                 type="button"
+                                className="agenda-tab-btn"
                                 onClick={() => setRightTab('shared')}
                                 style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
                                     padding: '6px 12px',
                                     borderRadius: '8px',
                                     border:
@@ -1998,12 +2012,14 @@ const DailyPageSpread = ({
                                     cursor: 'pointer',
                                 }}
                             >
-                                📝 {t('agenda.freeformNotepadTab', 'Günlük Serbest Not Sayfası')}
+                                <FaStickyNote size={11} />
+                                <span>{t('agenda.freeformNotepadTab', 'Günlük Serbest Not Sayfası')}</span>
                             </button>
 
                             {isOwner && (
                                 <button
                                     type="button"
+                                    className="agenda-tab-btn"
                                     onClick={() => setRightTab('private')}
                                     style={{
                                         display: 'flex',

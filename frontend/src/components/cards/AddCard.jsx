@@ -140,22 +140,22 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
             if (activeCard.backImageUrl) setBackPreview(`${API_URL}${activeCard.backImageUrl}`);
             if (activeCard.logoUrl) setLogoPreview(`${API_URL}${activeCard.logoUrl}`);
         } else {
-            const draftData = loadDraft();
+            const draftData = loadDraft(user?.id);
             if (draftData) {
                 setFormData((prev) => ({ ...prev, ...draftData }));
             }
         }
 
         fetchTags();
-    }, [activeCard]);
+    }, [activeCard, user?.id]);
 
-    useCardDraft(formData, activeCard);
+    useCardDraft(formData, activeCard, user?.id);
 
     useEffect(() => {
         if (activeCard) {
             setShowMoreFields(true);
         }
-    }, [activeCard]);
+    }, [activeCard, user?.id]);
 
     const fetchTags = async () => {
         setTagsLoading(true);
@@ -350,7 +350,7 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                     tags: formData.tags,
                     reminderDate: formData.reminderDate,
                 };
-                await queueForSync('CREATE_CARD', offlineData);
+                await queueForSync('CREATE_CARD', offlineData, user?.id);
                 showNotification(t('addCard.notify.offlineQueued'), 'info');
                 if (onCardAdded) onCardAdded();
                 return;
@@ -370,7 +370,7 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                 showNotification(t('addCard.notify.created'), 'success');
             }
 
-            clearDraft();
+            clearDraft(user?.id);
             if (onCardAdded) onCardAdded(null, !isPersonal ? savedCard : null);
         } catch (error) {
             console.error('Kaydetme hatası:', error);
@@ -428,7 +428,7 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             showNotification(t('addCard.notify.merged', 'Kartvizitler başarıyla birleştirildi.'), 'success');
-            clearDraft();
+            clearDraft(user?.id);
             setShowDuplicateAlert(false);
             if (onCardAdded) onCardAdded(null, !isPersonal ? res?.data || duplicateCard : null);
         } catch (error) {

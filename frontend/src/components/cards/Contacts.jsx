@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -29,6 +30,7 @@ function getTodayLocal() {
 }
 
 const Contacts = () => {
+    const { user, checkAuth } = useAuth();
     const { t, i18n } = useTranslation(['cards', 'common']);
     const [cards, setCards] = useState([]);
     const [expandedCardId, setExpandedCardId] = useState(() => {
@@ -167,14 +169,20 @@ const Contacts = () => {
                     advancedFilters.dateEnd,
                 );
                 if (page === 1 && !hasActiveFilters) {
-                    await saveCardsToOffline(res.data.cards);
+                    await saveCardsToOffline(res.data.cards, user?.id);
                 }
             } else {
                 setCards([]);
                 setError(t('cards:contacts.error.unexpectedFormat'));
             }
-        } catch {
-            const cachedCards = await getOfflineCards();
+        } catch (err) {
+            if (err.response) {
+                setCards([]);
+                setError(t('cards:contacts.error.loadFailedNoCache'));
+                if ([401, 403].includes(err.response.status)) await checkAuth?.();
+                return;
+            }
+            const cachedCards = await getOfflineCards(user?.id);
             if (cachedCards.length > 0) {
                 setCards(cachedCards);
                 showNotification(t('cards:contacts.notify.offlineMode'), 'info');
@@ -772,7 +780,11 @@ const Contacts = () => {
                             onEmailFollowUp={handleEmailFollowUp}
                             onOpenQr={setQrModalCard}
                             onDownloadVCard={handleDownloadVCard}
-                            onOpenHistory={setHistoryCard}
+                            onOpenHistory={
+                                user?.role === 'admin' || Number(card.ownerId) === Number(user?.id)
+                                    ? setHistoryCard
+                                    : undefined
+                            }
                             onAddToAgenda={handleOpenAddToAgenda}
                             onEdit={handleEdit}
                             onDeleteClick={handleDeleteClick}

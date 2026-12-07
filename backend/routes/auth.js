@@ -8,6 +8,7 @@ const { validate } = require('../middleware/validator');
 const { sendWelcomeEmail } = require('../utils/mailer');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { logAction } = require('../utils/logger');
+const { securityStamp, establishSession } = require('../utils/authSession');
 const router = express.Router();
 
 // ============== SHIBBOLETH (SAML) AUTHENTICATION ==============
@@ -31,33 +32,71 @@ router.get('/login', authLimiter, (req, res, next) => {
 
 // IdP'den Dönüş (ACS URL)
 // Başarılı girişten sonra IdP buraya POST isteği atar.
-router.post(
-    '/login/callback',
-    passport.authenticate('saml', {
-        failureRedirect: '/auth/login/fail',
-        failureFlash: true,
-    }),
-    (req, res) => {
-        // Session fixation koruması: login sonrası session ID'yi yenile
-        const user = req.user;
-        req.session.regenerate((err) => {
-            if (err) console.error('SAML session regenerate error:', err);
-            req.logIn(user, (err) => {
-                if (err) console.error('SAML re-login error:', err);
-                req.session.save((err) => {
-                    if (err) console.error('SAML callback session save error:', err);
-                    logAction({
-                        action: 'USER_LOGIN_SAML',
-                        details: `SAML ile giriş yapıldı: ${user?.username || user?.email || user?.id}`,
-                        req,
-                    });
-                    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-                    res.redirect(`${frontendUrl}/`);
-                });
-            });
+router.post('/login/callback', authLimiter, (req, res, next) => {
+    passport.authenticate('saml', async (err, user, info) => {
+        if (err) return next(err);
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        if (!user || !user.isApproved) {
+            return res.redirect(
+                `${frontendUrl}/login?errorCode=${encodeURIComponent(info?.message || 'SAML_LOGIN_FAILED')}`,
+            );
+        }
+        try {
+            if (user.twoFactorEnabled) {
+                await new Promise((resolve, reject) =>
+                    req.session.regenerate((error) => (error ? reject(error) : resolve())),
+                );
+                req.session.pendingSaml2FA = {
+                    userId: user.id,
+                    stamp: securityStamp(user),
+                    expiresAt: Date.now() + 5 * 60 * 1000,
+                };
+                await new Promise((resolve, reject) =>
+                    req.session.save((error) => (error ? reject(error) : resolve())),
+                );
+                return res.redirect(`${frontendUrl}/login?saml2fa=1`);
+            }
+            await establishSession(req, user);
+            await logAction({ action: 'USER_LOGIN_SAML', details: `SAML login: ${user.username}`, req });
+            return res.redirect(`${frontendUrl}/`);
+        } catch (error) {
+            return next(error);
+        }
+    })(req, res, next);
+});
+
+router.post('/saml/verify-2fa', authLimiter, async (req, res, next) => {
+    try {
+        const pending = req.session.pendingSaml2FA;
+        if (!pending || pending.expiresAt <= Date.now()) {
+            delete req.session.pendingSaml2FA;
+            return res.status(401).json({ errorCode: 'SAML_LOGIN_FAILED' });
+        }
+        const user = await User.findByPk(pending.userId);
+        if (!user?.isApproved || !user.twoFactorEnabled || pending.stamp !== securityStamp(user)) {
+            delete req.session.pendingSaml2FA;
+            return res.status(401).json({ errorCode: 'SAML_LOGIN_FAILED' });
+        }
+        const secret = decrypt(user.twoFactorSecret);
+        const token = req.body?.token;
+        if (
+            !secret ||
+            typeof token !== 'string' ||
+            !/^\d{6}$/.test(token) ||
+            !speakeasy.totp.verify({ secret, encoding: 'base32', token, window: 1 })
+        ) {
+            return res.status(401).json({ errorCode: 'INVALID_2FA_TOKEN' });
+        }
+        await establishSession(req, user);
+        await logAction({ action: 'USER_LOGIN_SAML', details: `SAML + TOTP login: ${user.username}`, req });
+        return res.json({
+            success: true,
+            user: { id: user.id, username: user.username, displayName: user.displayName, role: user.role },
         });
-    },
-);
+    } catch (error) {
+        next(error);
+    }
+});
 
 // Giriş Başarısızlığı Durumu
 router.get('/login/fail', (req, res) => {
@@ -109,13 +148,6 @@ router.post('/local/login', authLimiter, (req, res, next) => {
             return res.status(401).json({ errorCode: 'INVALID_CREDENTIALS' });
         }
 
-        // Sadece adminler yerel giriş yapabilir
-        if (user.role !== 'admin') {
-            return res.status(403).json({
-                errorCode: 'LOCAL_LOGIN_FORBIDDEN',
-            });
-        }
-
         // Onay durumunu kontrol et
         if (user.isApproved === false) {
             return res.status(403).json({
@@ -161,7 +193,7 @@ router.post('/local/login', authLimiter, (req, res, next) => {
                     return res.status(500).json({ errorCode: 'SESSION_CREATE_FAILED' });
                 }
                 req.session.save((saveErr) => {
-                    if (saveErr) console.error('Session save error:', saveErr);
+                    if (saveErr) return next(saveErr);
                     logAction({
                         action: 'USER_LOGIN_LOCAL',
                         details: `Yerel giriş yapıldı: ${user.username}`,
@@ -346,6 +378,7 @@ router.put('/change-password', authLimiter, async (req, res) => {
         // Yeni şifreyi kaydet (Model hook'u hashleyecek)
         user.password = newPassword;
         await user.save();
+        await establishSession(req, user);
 
         await logAction({
             action: 'PASSWORD_CHANGE',

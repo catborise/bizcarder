@@ -1,6 +1,8 @@
 const path = require('path');
 const crypto = require('crypto');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const { validateProductionEnv } = require('./config/security');
+validateProductionEnv();
 const express = require('express');
 const cors = require('cors');
 const session = require('express-session');
@@ -23,7 +25,10 @@ const app = express();
 const port = process.env.PORT || 5000;
 
 // Caddy veya çoklu Reverse proxy (Nginx, LB vb.) arkasında IP limitlerini ve Secure cookie'yi doğru alabilmesi için
-app.set('trust proxy', 1);
+app.set(
+    'trust proxy',
+    process.env.TRUST_PROXY ? process.env.TRUST_PROXY.split(',').map((value) => value.trim()) : false,
+);
 
 // HTTP Request Logging (Morgan) - Tüm istekleri yakalaması için en üstte (paylaşım token'larını maskele)
 app.use(
@@ -145,7 +150,6 @@ app.use(
         store: sessionStore,
         resave: false,
         saveUninitialized: false,
-        proxy: true, // Express trust proxy yetersiz kalırsa diye, force proxy modu. (Secure cookie logiği için kritik)
         name: 'bizcarder.sid',
         cookie: {
             secure: process.env.SESSION_SECURE === 'true',
@@ -182,7 +186,11 @@ const staticUploadOptions = {
 
 // Statik Dosyalar — branding public, kart görselleri auth'lu
 app.use('/uploads/branding', express.static(path.join(__dirname, 'uploads/branding'), staticUploadOptions));
-app.use('/uploads', requireAuth, express.static(path.join(__dirname, 'uploads'), staticUploadOptions));
+app.use('/uploads', require('./routes/uploads'));
+app.use(['/auth', '/api'], (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+});
 
 // Rotalar
 app.use('/auth', authRoutes);

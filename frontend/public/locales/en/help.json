@@ -1,85 +1,166 @@
 {
-    "heading": "How can we help you?",
-    "searchPlaceholder": "Search for a topic or question...",
+    "heading": "User Guide & Help Center",
+    "subheading": "Master every role and workflow from minute one—no extra training session required.",
+    "searchPlaceholder": "Search for a feature, workflow, or question...",
+    "printGuide": "Print Guide / PDF",
     "notFound": "No results found for your search.",
     "notFoundHint": "Please try different keywords.",
     "contactTitle": "Didn't find what you're looking for?",
-    "contactDescription": "Contact us directly for support on any topic.",
+    "contactDescription": "Reach out to your system administrator or support team.",
     "sendEmail": "Send Email",
-    "devTeam": "Developer Team",
+    "devTeam": "System Admin / Support",
+    "rolesTitle": "How to Use by Role",
+    "roles": {
+        "executive": {
+            "title": "Executive",
+            "goal": "Review the day in 2 minutes, approve requests in one place, and sync your calendar.",
+            "tips": [
+                "Start the morning with Agenda > Briefing (☀️) to see overdue, unconfirmed, and critical items together.",
+                "When the Decision Inbox (📥) badge appears, approve or propose an alternative time slot in one click.",
+                "Use the 'Private Scratchpad' tab on the right page for confidential notes—delegates can never see them.",
+                "Subscribe to the revocable WebCal (.ics) feed in Calendar (📆) to keep Outlook or Apple Calendar in sync."
+            ]
+        },
+        "assistant": {
+            "title": "Executive Assistant / Secretary",
+            "goal": "Log entries in one line, catch time conflicts, and manage end-of-day rollovers.",
+            "tips": [
+                "Type '14:30 @John Doe deck !tomorrow 10:00 #urgent' in Quick Entry and press Enter to auto-parse time, contact, reminder, and tag.",
+                "Toggle 'Request Approval' when an item needs executive sign-off to route it straight to the Decision Inbox.",
+                "Switch to a principal's agenda via the Delegation selector while private notes remain protected.",
+                "At day's end, use 'Selective Rollover' to move unfinished tasks without disturbing timed appointments."
+            ]
+        },
+        "fieldTeam": {
+            "title": "Field / Sales Team",
+            "goal": "Capture business cards in seconds and convert meetings into tracked follow-ups.",
+            "tips": [
+                "Use Add Card > Camera/OCR; if a similar card exists, the Fuzzy Duplicate Merge modal helps update instead of duplicating.",
+                "Use the post-OCR 'Add Follow-up to Agenda' prompt right after saving a card to schedule your next call or meeting.",
+                "Log call summaries and meeting notes under each contact's 'Activity & Notes' tab.",
+                "Share your personal digital card from 'My Card' via QR code, link, or vCard (.vcf)."
+            ]
+        }
+    },
+    "routineTitle": "Effective Daily Routine",
+    "routine": {
+        "morning": {
+            "badge": "09:00 • MORNING",
+            "title": "Start the Day",
+            "desc": "Open Agenda > Briefing to check overdue work and today's key meetings, then clear Decision Inbox requests."
+        },
+        "daytime": {
+            "badge": "DAYTIME",
+            "title": "Fast Capture & Scan",
+            "desc": "Log calls and tasks in one line with @Contact; scan new business cards via OCR and schedule follow-ups immediately."
+        },
+        "evening": {
+            "badge": "17:30 • WRAP-UP",
+            "title": "Close & Rollover",
+            "desc": "Move unfinished items to tomorrow via Selective Rollover, or export a corporate PDF sheet if needed."
+        }
+    },
     "sections": {
         "gettingStarted": "Getting Started",
-        "cardManagement": "Card Management",
-        "digitalCard": "My Digital Card",
-        "crmFeatures": "CRM Features",
+        "agendaDesk": "Agenda & Executive Desk",
+        "cardManagement": "Business Cards & OCR",
+        "digitalCard": "Digital Card & CRM",
         "offlineMode": "Offline Usage",
         "security": "Security & Privacy",
         "adminBackup": "Administration & Backup"
     },
     "faq": {
         "whatIsBizcarder": {
-            "q": "What is BizCarder?",
-            "a": "BizCarder is a modern CRM platform that helps you digitize physical business cards, manage your contact network, and track professional relationships."
+            "q": "What is BizCarder and what modules does it include?",
+            "a": "BizCarder unifies AI/OCR Business Card & Contact Management (CRM), a Two-Page Executive/Secretary Agenda, Digital Business Cards (QR/vCard), and Corporate Calendar integration."
         },
         "howToInstall": {
-            "q": "How do I install the app? (PWA)",
-            "a": "BizCarder is a Progressive Web App (PWA). You can install it by clicking the 'Install' icon in your browser's address bar or using the 'Add to Home Screen' option on mobile."
+            "q": "How do I install the app on desktop or mobile? (PWA)",
+            "a": "Click the 'Install' icon in your browser address bar on desktop or choose 'Add to Home Screen' on mobile to run it like a native app."
+        },
+        "agendaQuickEntry": {
+            "q": "How does one-line Quick Entry work in the Agenda?",
+            "a": "Just type naturally in the top entry bar:\n• Start with a time ('14:30 Board prep') to create a Timed Appointment.\n• Type '@Name' to link a contact from your directory.\n• Add '!tomorrow 10:00' or '!today 16:00' to schedule a reminder.\n• Prefix with '[]' for a Task or '☎' for a Call/Callback.\n• Add '#tag' to categorize the entry."
+        },
+        "agendaDecisionInbox": {
+            "q": "What are the Decision Inbox and Approval Requests for?",
+            "a": "When an assistant toggles 'Request Approval' on an entry, it lands in the executive's Decision Inbox (📥). The executive can Approve, Propose an alternative time slot, or Reject in one click."
+        },
+        "agendaBriefing": {
+            "q": "How do I use Morning Briefing & Weekly Summary?",
+            "a": "Click Briefing (☀️) in the toolbar for a single-screen view of overdue items, unconfirmed requests, today's schedule, and upcoming critical meetings, plus a printable Weekly Summary with completion and rollover metrics."
+        },
+        "agendaCalendarWebcal": {
+            "q": "How do Free/Busy Availability and WebCal (.ics) feeds work?",
+            "a": "Click Calendar (📆) to inspect hourly Free/Busy slots for the selected day and generate a revocable WebCal (.ics) subscription link for Outlook, Google Calendar, or Apple Calendar."
+        },
+        "agendaDelegation": {
+            "q": "How does Delegation mode protect Private Notes?",
+            "a": "Owners can grant time-bound read or write delegation under 'Delegation / Leave'. The right-page 'Private Scratchpad' and private-flagged entries are always hidden from delegates and shared links."
+        },
+        "agendaRolloverPrint": {
+            "q": "How do I roll over unfinished tasks and print corporate PDFs?",
+            "a": "Use 'Roll Over Open Items' for one-click carry-forward or 'Selective Rollover' to choose specific items and whether to clear appointment times. Use 'Print / PDF' for daily or 7-day sheets."
         },
         "howToAddCard": {
-            "q": "How do I add a new business card?",
-            "a": "Click the 'Add New Card' button on the Contacts page. You can scan the card with your camera or enter information manually. AI-powered OCR automatically detects information on the card."
+            "q": "How do I scan cards with OCR and merge duplicates?",
+            "a": "Go to Contacts > Add New Card and capture or upload a card image. If an existing contact matches by email, phone, or fuzzy name, the Duplicate Merge modal lets you update and merge seamlessly."
+        },
+        "ocrToAgendaFollowup": {
+            "q": "How do I schedule an Agenda follow-up right after scanning a card?",
+            "a": "After saving or merging an OCR-scanned card, use the post-OCR follow-up prompt to create a linked call or meeting entry in your Agenda immediately."
         },
         "howToExport": {
             "q": "How do I export business cards?",
-            "a": "Export options in Excel, PDF, and vCard formats are available at the top right of the Cards page. You can select multiple cards for bulk export."
+            "a": "Use the export menu at the top right of the Cards page to export single or selected cards in Excel, PDF, or vCard (.vcf) formats."
         },
         "howToShare": {
             "q": "How do I share my digital business card?",
-            "a": "Go to the 'My Card' tab to create or edit your personal digital business card. Share via QR code, link sharing, or vCard download."
+            "a": "Open the 'My Card' tab to customize your digital card and share it via QR code, public link, or vCard (.vcf) download."
         },
         "whatIsVcard": {
-            "q": "What is a vCard?",
-            "a": "vCard is a standard file format (.vcf) containing contact information. It can be directly added to phone contacts and works across all platforms."
+            "q": "What is a vCard (.vcf)?",
+            "a": "vCard is a universal contact file format (.vcf) that adds contact details directly into phone address books."
         },
         "howReminders": {
             "q": "How do reminders work?",
-            "a": "When editing a card, you can set a date in the 'Follow-up Reminder' field. A reminder notification will appear on the dashboard when the date arrives."
+            "a": "Set reminders either on a contact card's 'Follow-up Reminder' field or inline in the Agenda with '!tomorrow 10:00'. Due reminders appear at the top of the Agenda and can be snoozed (+10 min or tomorrow)."
         },
         "howToLogNotes": {
             "q": "How do I log meeting notes?",
-            "a": "Each card's detail view has an 'Activity & Notes' section. You can add calls, meetings, emails, or general notes and track the history."
+            "a": "Add calls, meetings, or notes in each contact's 'Activity & Notes' section. Agenda entries linked with '@Contact' also appear in the contact's history."
         },
         "offlineUsage": {
             "q": "What happens when I'm offline?",
-            "a": "The app has offline capabilities. Previously loaded data is displayed, and newly added cards are automatically synced when the internet connection is restored."
+            "a": "Previously loaded data stays accessible offline, and new cards added offline automatically sync once connectivity returns."
         },
         "dataSecurity": {
             "q": "How secure is my data?",
-            "a": "All your data is protected with modern encryption standards. Corporate SSO/SAML support, role-based access control, and secure session management provide maximum security."
-        },
-        "howToBackup": {
-            "q": "How do I backup the database?",
-            "a": "Run: make backup — This creates a compressed database dump and uploads archive. Last 7 backups are kept automatically."
-        },
-        "howToRestore": {
-            "q": "How do I restore from a backup?",
-            "a": "First list available backups: make restore — Then restore a specific one: make restore T=20260403_120000"
-        },
-        "howToResetAdmin": {
-            "q": "How do I reset the admin account?",
-            "a": "Run: make seed — This creates the default admin user (admin/admin) if it doesn't exist. Change the password immediately after."
+            "a": "Sensitive data is encrypted, with corporate SSO/SAML, Two-Factor Authentication (2FA), role-based access control, and Agenda audit logs."
         },
         "howToEnable2FA": {
-            "q": "How do I enable two-factor authentication?",
-            "a": "Go to Settings, find the Security section, and click 'Setup 2FA'. Scan the QR code with Google Authenticator or any TOTP app, then enter the verification code to activate."
+            "q": "How do I enable Two-Factor Authentication (2FA)?",
+            "a": "Go to Settings > Security, click 'Setup 2FA', scan the QR code with your authenticator app, and enter the verification code."
+        },
+        "howToBackup": {
+            "q": "How do I backup the database? (Admin)",
+            "a": "Run `make backup` on the host server to create a compressed database and uploads archive (last 7 backups retained)."
+        },
+        "howToRestore": {
+            "q": "How do I restore from a backup? (Admin)",
+            "a": "List backups with `make restore`, then restore with `make restore T=20260403_120000`."
+        },
+        "howToResetAdmin": {
+            "q": "How do I reset the admin account? (Admin)",
+            "a": "Run `make seed` to recreate the default admin account if missing, then change the password immediately."
         },
         "howToAutoBackup": {
-            "q": "How do I set up automatic daily backups?",
-            "a": "Add a cron job on the host server: Run 'crontab -e' and add this line:\n\n0 3 * * * cd /path/to/project && make backup >> /var/log/crm_backup.log 2>&1\n\nReplace '/path/to/project' with your actual project directory. This runs backup every day at 03:00. Check logs with: tail -f /var/log/crm_backup.log"
+            "q": "How do I set up automatic daily backups? (Admin)",
+            "a": "Add a daily cron job with `crontab -e`: 0 3 * * * cd /path/to/project && make backup >> /var/log/crm_backup.log 2>&1"
         },
         "howToUpgradePostgres": {
-            "q": "How do I upgrade PostgreSQL to a new version?",
-            "a": "When upgrading PostgreSQL (e.g., 15→16, 16→17), the data format changes and requires migration. Follow these steps:\n\n1. Edit docker-compose.yml and change the postgres image version (e.g., postgres:17-alpine)\n2. Update the postgresql-client version in backend/Dockerfile to match\n3. Run: make pg-upgrade\n\nThe script automatically detects the version mismatch, dumps your data, removes the old volume, starts the new version, and restores everything. A backup is saved to .pg-upgrade-backups/ and kept even after a successful upgrade. Use --force flag to skip the confirmation prompt."
+            "q": "How do I upgrade PostgreSQL? (Admin)",
+            "a": "Update the Postgres version in docker-compose.yml and backend/Dockerfile, then run `make pg-upgrade`."
         }
     }
 }

@@ -1,25 +1,25 @@
 import { useEffect } from 'react';
 
-const DRAFT_KEY = 'bizcard_draft';
+const draftKey = (userId) => (userId ? `bizcard_draft:${userId}` : null);
 
-export function loadDraft() {
+export function loadDraft(userId) {
     try {
-        const draft = localStorage.getItem(DRAFT_KEY);
-        return draft ? JSON.parse(draft) : null;
+        // Never assign a legacy, unscoped draft to a newly authenticated user.
+        const key = draftKey(userId);
+        return key ? JSON.parse(localStorage.getItem(key) || 'null') : null;
     } catch {
         return null;
     }
 }
 
-export function clearDraft() {
-    localStorage.removeItem(DRAFT_KEY);
+export function clearDraft(userId) {
+    const key = draftKey(userId);
+    if (key) localStorage.removeItem(key);
 }
 
-export function useCardDraft(formData, activeCard) {
-    // Auto-save draft when creating new card
+export function useCardDraft(formData, activeCard, userId) {
     useEffect(() => {
-        if (!activeCard) {
-            localStorage.setItem(DRAFT_KEY, JSON.stringify(formData));
-        }
-    }, [formData, activeCard]);
+        const key = draftKey(userId);
+        if (!activeCard && key) localStorage.setItem(key, JSON.stringify(formData));
+    }, [formData, activeCard, userId]);
 }

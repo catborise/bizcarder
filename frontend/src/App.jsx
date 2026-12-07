@@ -18,7 +18,7 @@ import FAB from './components/layout/FAB';
 
 // Eager imports (critical path)
 import Dashboard from './components/dashboard/Dashboard';
-import Contacts from './components/cards/Contacts';
+const Contacts = lazy(() => import('./components/cards/Contacts'));
 import { FaTrash, FaPlane, FaTimes, FaChartPie, FaUsers, FaAddressCard, FaBookOpen } from 'react-icons/fa';
 
 // Lazy imports (infrequently visited pages)
@@ -37,7 +37,9 @@ const AccessDenied = lazy(() => import('./components/auth/AccessDenied'));
 
 // AppContent bileşeni - useAuth hook'unu kullanmak için AuthProvider içinde olması gerek
 const AppContent = () => {
-    const { isAuthenticated } = useAuth();
+    const { isAuthenticated, user } = useAuth();
+    const syncAccountRef = useRef(user?.id);
+    syncAccountRef.current = user?.id;
     const { showNotification } = useNotification();
     const { t } = useTranslation('pages');
     const location = useLocation();
@@ -56,7 +58,9 @@ const AppContent = () => {
 
     const syncQueuedCards = async () => {
         if (!isAuthenticated || isSyncingRef.current) return;
-        const pending = await getPendingSync();
+        const accountId = user?.id;
+        if (!accountId) return;
+        const pending = await getPendingSync(accountId);
         if (pending.length === 0) return;
 
         isSyncingRef.current = true;
@@ -65,6 +69,7 @@ const AppContent = () => {
         let syncedCount = 0;
         try {
             for (const item of pending) {
+                if (syncAccountRef.current !== accountId) break;
                 if (item.type === 'CREATE_CARD') {
                     const { data } = item;
                     const formDataToSync = new FormData();
@@ -95,12 +100,13 @@ const AppContent = () => {
 
                     try {
                         await api.post('/api/cards', formDataToSync, {
-                            headers: { 'Content-Type': 'multipart/form-data' },
+                            headers: { 'Content-Type': 'multipart/form-data', 'X-Offline-Owner-Id': String(accountId) },
                         });
-                        await clearSyncItem(item.id);
+                        await clearSyncItem(item.id, accountId);
                         syncedCount++;
                     } catch (err) {
                         console.error('Sync Error for item', item.id, err);
+                        if ([401, 403].includes(err.response?.status)) break;
                     }
                 }
             }
@@ -139,7 +145,7 @@ const AppContent = () => {
             window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isAuthenticated]);
+    }, [isAuthenticated, user?.id]);
 
     useEffect(() => {
         const fetchSettings = async () => {
@@ -421,7 +427,7 @@ const AppContent = () => {
                     }
                 >
                     <AnimatePresence mode="wait">
-                        <Routes location={location} key={location.pathname}>
+                        <Routes location={location} key={`${user?.id || 'guest'}:${location.pathname}`}>
                             <Route
                                 path="/"
                                 element={

@@ -5,6 +5,7 @@ const { logAction } = require('../utils/logger');
 const { toTitleCase } = require('../utils/helpers');
 const fs = require('fs');
 const path = require('path');
+const { validateWorkbookArchive, tooLarge } = require('../utils/importLimits');
 
 const MAX_IMPORT_ROWS = 2000;
 
@@ -46,6 +47,7 @@ function parseCSV(text) {
             } else if (ch === '\n' || (ch === '\r' && next === '\n')) {
                 current.push(field);
                 rows.push(current);
+                if (rows.length > MAX_IMPORT_ROWS + 1) throw tooLarge();
                 current = [];
                 field = '';
                 if (ch === '\r') i++; // skip \n after \r
@@ -58,6 +60,7 @@ function parseCSV(text) {
     if (field || current.length > 0) {
         current.push(field);
         rows.push(current);
+        if (rows.length > MAX_IMPORT_ROWS + 1) throw tooLarge();
     }
     return rows;
 }
@@ -136,6 +139,7 @@ exports.importCards = async (req, res) => {
         let errors = [];
 
         if (extension === '.xlsx') {
+            await validateWorkbookArchive(filePath);
             const workbook = new ExcelJS.Workbook();
             await workbook.xlsx.readFile(filePath);
             const worksheet = workbook.getWorksheet(1);
@@ -146,6 +150,7 @@ exports.importCards = async (req, res) => {
                 });
             }
 
+            if (worksheet.rowCount > MAX_IMPORT_ROWS + 1 || worksheet.columnCount > 64) throw tooLarge();
             worksheet.eachRow((row, rowNumber) => {
                 if (rowNumber === 1) return; // Skip headers
                 if (cardsToCreate.length >= MAX_IMPORT_ROWS) return;
@@ -205,6 +210,7 @@ exports.importCards = async (req, res) => {
             }
         } else if (extension === '.vcf') {
             const content = fs.readFileSync(filePath, 'utf8');
+            if ((content.match(/^BEGIN:VCARD\s*$/gim) || []).length > MAX_IMPORT_ROWS) throw tooLarge();
             const vCards = vCard.parse(content);
 
             vCards.slice(0, MAX_IMPORT_ROWS).forEach((card, index) => {
@@ -281,6 +287,7 @@ exports.importCards = async (req, res) => {
             errors: errors,
         });
     } catch (error) {
+        if (error.code === 'IMPORT_TOO_LARGE') return res.status(400).json({ errorCode: 'IMPORT_TOO_LARGE' });
         console.error('Import processing error:', error);
         res.status(500).json({ error: 'Dosya işlenirken teknik bir hata oluştu.' });
     } finally {

@@ -175,4 +175,26 @@ describe('AuthContext', () => {
 
         expect(() => render(<BadComponent />)).toThrow('useAuth must be used within an AuthProvider');
     });
+    it('clears account state and drafts even when logout cannot reach the server', async () => {
+        mockGet.mockResolvedValueOnce({ data: { isAuthenticated: true, user: { id: 1 } } });
+        mockPost.mockRejectedValueOnce(new Error('Network unavailable'));
+        localStorage.setItem('bizcard_draft:1', JSON.stringify({ firstName: 'Private' }));
+        let auth;
+        render(
+            <AuthProvider>
+                <AuthConsumer
+                    onRender={(value) => {
+                        auth = value;
+                    }}
+                />
+            </AuthProvider>,
+        );
+        await waitFor(() => expect(auth.isAuthenticated).toBe(true));
+        await act(async () => {
+            await auth.logout();
+        });
+        expect(auth.isAuthenticated).toBe(false);
+        expect(auth.user).toBeNull();
+        expect(localStorage.getItem('bizcard_draft:1')).toBeNull();
+    });
 });

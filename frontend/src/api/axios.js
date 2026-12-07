@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Vite environment variable'dan API URL'ini al, yoksa localhost varsay
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export const API_URL = import.meta.env.VITE_API_URL || window.location.origin;
 
 const api = axios.create({
     baseURL: API_URL,
@@ -21,5 +21,15 @@ api.interceptors.request.use((config) => {
     }
     return config;
 });
+
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401 && !String(error.config?.url).startsWith('/auth/')) {
+            window.dispatchEvent(new Event('auth-expired'));
+        }
+        return Promise.reject(error);
+    },
+);
 
 export default api;

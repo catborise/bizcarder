@@ -98,7 +98,17 @@ describe('SAML Auth Routes & Passport Strategy', () => {
             });
 
             jest.dontMock('@node-saml/passport-saml');
-            return { verify: capturedVerify, options: capturedOptions };
+            let assertionId = 0;
+            return {
+                verify: (profile, done) => {
+                    const id = `assertion-${profile.nameID}-${++assertionId}`;
+                    return capturedVerify(
+                        { ...profile, issuer: 'test-idp', getAssertion: () => ({ Assertion: { $: { ID: id } } }) },
+                        done,
+                    );
+                },
+                options: capturedOptions,
+            };
         }
 
         test('creates a new approved SSO user from SAML profile attributes and updates changed fields', async () => {
@@ -107,6 +117,8 @@ describe('SAML Auth Routes & Passport Strategy', () => {
 
             expect(typeof verify).toBe('function');
             expect(options.entryPoint).toBe('https://idp.example.com/sso');
+            expect(options.validateInResponseTo).toBe('always');
+            expect(options.cacheProvider).toBeDefined();
 
             const doneCreate = jest.fn();
             await verify(

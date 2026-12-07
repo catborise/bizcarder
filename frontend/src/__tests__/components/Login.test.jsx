@@ -4,6 +4,7 @@ import Login from '../../components/auth/Login';
 const mockNavigate = vi.fn();
 const mockLoginLocal = vi.fn();
 const mockRegisterLocal = vi.fn();
+const mockVerifySaml2FA = vi.fn();
 let mockSearch = '';
 
 vi.mock('react-router', () => ({
@@ -30,6 +31,7 @@ vi.mock('../../context/AuthContext', () => ({
     useAuth: () => ({
         loginLocal: mockLoginLocal,
         registerLocal: mockRegisterLocal,
+        verifySaml2FA: mockVerifySaml2FA,
     }),
 }));
 
@@ -85,5 +87,15 @@ describe('Login component', () => {
             expect(screen.getByLabelText('2FA')).toBeInTheDocument();
             expect(screen.getByRole('alert')).toHaveTextContent('Two-factor authentication required.');
         });
+    });
+    it('completes a pending SAML challenge using only the second factor', async () => {
+        mockSearch = '?saml2fa=1';
+        mockVerifySaml2FA.mockResolvedValue({ success: true });
+        render(<Login />);
+        fireEvent.change(screen.getByLabelText('2FA'), { target: { value: '123456' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+        await waitFor(() => expect(mockVerifySaml2FA).toHaveBeenCalledWith('123456'));
+        expect(mockLoginLocal).not.toHaveBeenCalled();
+        expect(mockNavigate).toHaveBeenCalledWith('/contacts', { replace: true });
     });
 });

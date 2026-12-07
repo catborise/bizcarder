@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Tesseract from 'tesseract.js';
 import api from '../api/axios';
 import { resolveApiError } from '../utils/apiError';
 
@@ -81,6 +80,7 @@ export default function useCardOcr({ user, showNotification, t }) {
             const blobUrl = URL.createObjectURL(fileBlob);
             let text = '';
             try {
+                const { default: Tesseract } = await import('tesseract.js');
                 const result = await Tesseract.recognize(blobUrl, 'tur');
                 text = result.data.text;
             } finally {

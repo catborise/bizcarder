@@ -4,17 +4,21 @@ const LocalStrategy = require('passport-local').Strategy;
 const bcrypt = require('bcryptjs');
 const { User } = require('../models');
 const { Op } = require('sequelize');
+const { securityStamp } = require('../utils/authSession');
+const { isOrgAllowed } = require('../utils/samlOrg');
+const { cacheProvider, claimAssertion, REQUEST_TTL } = require('../utils/samlCache');
 
 // Serileştirme: Kullanıcı oturuma nasıl kaydedilecek
 passport.serializeUser((user, done) => {
-    done(null, user.id);
+    done(null, { id: user.id, stamp: securityStamp(user) });
 });
 
 // Deserileştirme: Oturumdaki ID'den kullanıcı nasıl bulunacak
-passport.deserializeUser(async (id, done) => {
+passport.deserializeUser(async (sessionUser, done) => {
     try {
-        const user = await User.findByPk(id);
-        if (!user || user.isApproved === false) {
+        if (!sessionUser || typeof sessionUser !== 'object') return done(null, false);
+        const user = await User.findByPk(sessionUser.id);
+        if (!user || user.isApproved === false || sessionUser.stamp !== securityStamp(user)) {
             return done(null, false);
         }
         done(null, user);
@@ -52,6 +56,10 @@ if (samlEntryPoint && samlCert && !isDummyCert) {
 
             // Timeout ve Saat Farkı (Opsiyonel)
             acceptedClockSkewMs: 10000,
+            validateInResponseTo: 'always',
+            requestIdExpirationPeriodMs: REQUEST_TTL,
+            maxAssertionAgeMs: REQUEST_TTL,
+            cacheProvider,
         },
         async (profile, done) => {
             try {
@@ -116,31 +124,17 @@ if (samlEntryPoint && samlCert && !isDummyCert) {
                 const orgUnitDN = getAttr('eduPersonPrimaryOrgUnitDN') || getAttr('urn:oid:1.3.6.1.4.1.5923.1.1.1.8');
                 const allowedOrgUnits = process.env.SAML_ALLOWED_ORG_UNITS;
 
-                if (allowedOrgUnits) {
-                    const allowedList = allowedOrgUnits
-                        .split(',')
-                        .map((item) => item.trim())
-                        .filter(Boolean);
-                    const isAllowed =
-                        allowedList.length > 0 &&
-                        allowedList.some((item) => {
-                            // Exact match or OU DN component match
-                            return orgUnitDN && (orgUnitDN === item || orgUnitDN.includes(item));
-                        });
-
-                    if (!isAllowed) {
-                        console.warn(
-                            `[SAML ACCESS DENIED] User ${shibbolethId} rejected. OrgUnit: ${orgUnitDN || 'Eksik'}`,
-                        );
-                        return done(null, false, {
-                            message: 'SAML_ORG_ACCESS_DENIED',
-                        });
-                    }
+                if (!isOrgAllowed(orgUnitDN, allowedOrgUnits)) {
+                    return done(null, false, { message: 'SAML_ORG_ACCESS_DENIED' });
                 }
 
                 if (!shibbolethId) {
                     console.error('SAML ID bulunamadı. Profil:', profile);
                     return done(new Error('SAML profilinde benzersiz kimlik (ID) bulunamadı.'));
+                }
+
+                if (!(await claimAssertion(profile))) {
+                    return done(null, false, { message: 'SAML_LOGIN_FAILED' });
                 }
 
                 // 4. Kullanıcı Adı Belirleme
@@ -187,6 +181,7 @@ if (samlEntryPoint && samlCert && !isDummyCert) {
                     await user.update(updates);
                 }
 
+                if (!user.isApproved) return done(null, false, { message: 'ACCOUNT_NOT_APPROVED' });
                 return done(null, user);
             } catch (err) {
                 console.error('SAML Auth Error:', err);

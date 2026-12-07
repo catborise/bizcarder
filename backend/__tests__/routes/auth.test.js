@@ -22,13 +22,13 @@ describe('Auth Routes', () => {
             expect(res.body.user.role).toBe('admin');
         });
 
-        test('non-admin user login returns 403', async () => {
+        test('approved non-admin user can login without privilege escalation', async () => {
             await createTestUser({ username: `${P}_loginuser`, email: `${P}_loginuser@example.com` }); // role: 'user'
             const res = await supertest(app)
                 .post('/auth/local/login')
                 .send({ username: `${P}_loginuser`, password: 'Test1234!' });
-            expect(res.status).toBe(403);
-            expect(res.body.errorCode).toBeDefined();
+            expect(res.status).toBe(200);
+            expect(res.body.user.role).toBe('user');
         });
 
         test('login with wrong password returns 401', async () => {

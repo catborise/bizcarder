@@ -1,0 +1,123 @@
+/* Agenda Desk Design System & Micro-interactions */
+
+.agenda-btn {
+    transition:
+        background-color 0.16s ease,
+        border-color 0.16s ease,
+        color 0.16s ease,
+        transform 0.12s ease,
+        box-shadow 0.16s ease;
+}
+
+.agenda-btn:hover:not(:disabled) {
+    background-color: var(--glass-bg-hover) !important;
+    border-color: var(--accent-primary) !important;
+    transform: translateY(-1px);
+}
+
+.agenda-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.agenda-btn:focus-visible,
+.agenda-icon-btn:focus-visible,
+.agenda-pill:focus-visible,
+.agenda-tab-btn:focus-visible,
+.agenda-day-chip:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.agenda-icon-btn {
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        transform 0.12s ease;
+}
+
+.agenda-icon-btn:hover:not(:disabled) {
+    background-color: var(--glass-bg-hover) !important;
+    color: var(--text-primary) !important;
+}
+
+.agenda-pill {
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.12s ease;
+}
+
+.agenda-pill:hover:not(:disabled) {
+    background-color: var(--glass-bg-hover) !important;
+    border-color: var(--accent-primary) !important;
+    transform: translateY(-1px);
+}
+
+.agenda-tab-btn {
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.agenda-tab-btn:hover:not(:disabled) {
+    background-color: var(--glass-bg-hover) !important;
+    color: var(--text-primary) !important;
+}
+
+.agenda-day-chip {
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        transform 0.12s ease;
+}
+
+.agenda-day-chip:hover:not(:disabled) {
+    border-color: var(--accent-primary) !important;
+    transform: translateY(-1px);
+}
+
+.agenda-search-pill {
+    transition:
+        border-color 0.16s ease,
+        box-shadow 0.16s ease;
+}
+
+.agenda-search-pill:focus-within {
+    border-color: var(--accent-primary) !important;
+    box-shadow: 0 0 0 3px var(--accent-primary-transparent);
+}
+
+.agenda-time-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+.agenda-spread-grid {
+    position: relative;
+}
+
+@media (min-width: 769px) {
+    .agenda-page-left {
+        box-shadow:
+            var(--glass-shadow),
+            inset -10px 0 18px -14px rgba(0, 0, 0, 0.28) !important;
+    }
+
+    .agenda-page-right {
+        box-shadow:
+            var(--glass-shadow),
+            inset 10px 0 18px -14px rgba(0, 0, 0, 0.28) !important;
+    }
+}
+
+.agenda-entry-card {
+    transition:
+        border-color 0.15s ease,
+        background-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.agenda-entry-card:hover {
+    border-color: rgba(var(--accent-primary-rgb), 0.35) !important;
+}

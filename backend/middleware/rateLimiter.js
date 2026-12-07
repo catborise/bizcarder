@@ -83,7 +83,7 @@ const authLimiter = isTest
           standardHeaders: 'draft-7',
           legacyHeaders: false,
           store: createStore('auth'),
-          passOnStoreError: true,
+          passOnStoreError: false,
           message: {
               errorCode: 'AUTH_RATE_LIMIT_EXCEEDED',
               error: 'Login attempts limited for security. Please try again in 15 minutes.',
@@ -110,8 +110,23 @@ const ocrLimiter = isTest
           handler: violationHandler,
       });
 
+const importLimiter = isTest
+    ? passThrough
+    : rateLimit({
+          windowMs: 60 * 60 * 1000,
+          limit: 10,
+          keyGenerator: (req) => String(req.user.id),
+          standardHeaders: 'draft-7',
+          legacyHeaders: false,
+          store: createStore('import'),
+          passOnStoreError: false,
+          message: { errorCode: 'IMPORT_RATE_LIMIT_EXCEEDED' },
+          handler: violationHandler,
+      });
+
 module.exports = {
     apiLimiter,
+    importLimiter,
     authLimiter,
     ocrLimiter,
     redisClient,

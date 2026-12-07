@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { establishSession } = require('../utils/authSession');
 const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const { User } = require('../models');
@@ -54,6 +55,7 @@ router.post('/verify', authLimiter, async (req, res) => {
         if (!isValid) return res.status(400).json({ errorCode: 'INVALID_TOKEN' });
 
         await user.update({ twoFactorEnabled: true });
+        await establishSession(req, user);
         await logAction({
             action: 'TWO_FACTOR_ENABLE',
             details: `2FA etkinleştirildi: ${user.username || user.email}`,
@@ -86,6 +88,7 @@ router.post('/disable', authLimiter, async (req, res) => {
         if (!isValid) return res.status(400).json({ errorCode: 'INVALID_TOKEN' });
 
         await user.update({ twoFactorEnabled: false, twoFactorSecret: null });
+        await establishSession(req, user);
         await logAction({
             action: 'TWO_FACTOR_DISABLE',
             details: `2FA devre dışı bırakıldı: ${user.username || user.email}`,

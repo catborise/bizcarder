@@ -80,7 +80,7 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px',
-                marginBottom: '12px',
+                marginBottom: '10px',
             }}
         >
             {/* Compact 7-Day Quick Strip + Collapsible Full Year/Month Binder Toggle (Desktop & Mobile) */}
@@ -90,7 +90,7 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '8px',
-                    padding: '6px 10px',
+                    padding: '5px 8px',
                     borderRadius: '12px',
                     background: 'var(--glass-bg)',
                     border: '1px solid var(--glass-border)',
@@ -112,6 +112,7 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
                             <button
                                 key={item.dateKey}
                                 type="button"
+                                className="agenda-day-chip"
                                 aria-label={item.dateKey}
                                 aria-pressed={item.isSelected}
                                 title={item.dateKey}
@@ -152,6 +153,7 @@ const MonthIndexTabs = ({ selectedDate, yearOverview, onSelectDate, isMobile = f
 
                 <button
                     type="button"
+                    className="agenda-btn"
                     onClick={toggleCalendarExpanded}
                     aria-expanded={calendarExpanded}
                     title={t('agenda.toggleYearBinderHint', '12 Aylık Fihrist ve 30 Günlük Tam Şeridi Aç / Kapat')}

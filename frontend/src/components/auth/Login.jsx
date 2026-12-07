@@ -28,11 +28,12 @@ const Login = () => {
         companyLogo: '',
     });
 
-    const { loginLocal, registerLocal } = useAuth();
+    const { loginLocal, registerLocal, verifySaml2FA } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
 
     const from = location.state?.from?.pathname || '/contacts';
+    const samlChallenge = new URLSearchParams(location.search).get('saml2fa') === '1';
 
     useEffect(() => {
         const fetchConfig = async () => {
@@ -237,7 +238,39 @@ const Login = () => {
                         </div>
                     )}
 
-                    {showLocalForm ? (
+                    {samlChallenge ? (
+                        <form
+                            onSubmit={async (event) => {
+                                event.preventDefault();
+                                setLoading(true);
+                                setError('');
+                                try {
+                                    const result = await verifySaml2FA(totpToken);
+                                    if (result.success) navigate(from, { replace: true });
+                                    else setError(result.error);
+                                } finally {
+                                    setLoading(false);
+                                }
+                            }}
+                        >
+                            <p>{t('errors.REQUIRES_2FA')}</p>
+                            <label htmlFor="saml-totp">2FA</label>
+                            <input
+                                id="saml-totp"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                pattern="[0-9]{6}"
+                                maxLength={6}
+                                required
+                                value={totpToken}
+                                onChange={(event) => setTotpToken(event.target.value.replace(/\D/g, ''))}
+                            />
+                            <button type="submit" disabled={loading}>
+                                {t('login.loginButton')}
+                            </button>
+                        </form>
+                    ) : showLocalForm ? (
                         <form onSubmit={handleLocalSubmit}>
                             <div style={{ marginBottom: '20px' }}>
                                 <label

@@ -1,0 +1,15 @@
+# Used by make prod / make prod-upgrade. API and database have no host ports.
+services:
+    backend:
+        environment:
+            NODE_ENV: production
+            SESSION_SECURE: 'true'
+            TRUST_PROXY: uniquelocal
+        security_opt:
+            - no-new-privileges:true
+        cap_drop:
+            - ALL
+    caddy:
+        build:
+            args:
+                VITE_API_URL: ''

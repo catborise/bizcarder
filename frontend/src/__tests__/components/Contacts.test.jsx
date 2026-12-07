@@ -122,6 +122,8 @@ vi.mock('../../components/cards/InteractionLog', () => ({
 }));
 
 import Contacts from '../../components/cards/Contacts';
+import api from '../../api/axios';
+import { getOfflineCards } from '../../utils/offlineStore';
 
 describe('Contacts', () => {
     beforeEach(() => {
@@ -175,5 +177,12 @@ describe('Contacts', () => {
         await waitFor(() => {
             expect(api.get).toHaveBeenCalled();
         });
+    });
+    it('does not reveal cached contacts when the server rejects access', async () => {
+        getOfflineCards.mockClear();
+        api.get.mockRejectedValue({ response: { status: 403 } });
+        render(<Contacts />);
+        await waitFor(() => expect(screen.getByText('cards:contacts.error.loadFailedNoCache')).toBeInTheDocument());
+        expect(getOfflineCards).not.toHaveBeenCalled();
     });
 });

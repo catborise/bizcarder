@@ -19,13 +19,16 @@ export const AuthProvider = ({ children }) => {
             if (response.data.isAuthenticated) {
                 setUser(response.data.user);
                 setIsAuthenticated(true);
+                return true;
             } else {
                 setUser(null);
                 setIsAuthenticated(false);
+                return false;
             }
         } catch (error) {
             setUser(null);
             setIsAuthenticated(false);
+            return false;
         } finally {
             setLoading(false);
         }
@@ -108,30 +111,49 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    // Çıkış yap
-    const logout = async () => {
+    const verifySaml2FA = async (token) => {
         try {
-            const response = await api.post('/auth/logout');
-            setUser(null);
-            setIsAuthenticated(false);
-            // Clear cached offline cards, pending sync queue, and local drafts on logout (shared device PII safety)
-            await clearOfflineStore();
-            clearDraft();
-
-            // Eğer backend bir logoutUrl döndürürse (SAML için), oraya yönlendir
-            if (response.data.logoutUrl) {
-                window.location.href = response.data.logoutUrl;
-            }
+            await api.post('/auth/saml/verify-2fa', { token });
+            const success = await checkAuth();
+            return { success, error: success ? undefined : resolveErrorMessage(null, 'auth:loginFailed') };
         } catch (error) {
-            console.error('Logout error:', error);
+            return { success: false, error: resolveErrorMessage(error.response?.data, 'auth:loginFailed') };
         }
     };
+
+    // Clear local state even when the server cannot be reached during logout.
+    const logout = async () => {
+        const accountId = user?.id;
+        let logoutUrl;
+        try {
+            const response = await api.post('/auth/logout');
+            logoutUrl = response.data.logoutUrl;
+        } catch (error) {
+            console.error('Logout error:', error);
+        } finally {
+            setUser(null);
+            setIsAuthenticated(false);
+            clearDraft(accountId);
+            await clearOfflineStore(accountId).catch((error) => console.error('Offline cleanup failed:', error));
+        }
+        if (logoutUrl) window.location.href = logoutUrl;
+    };
+
+    useEffect(() => {
+        const expired = () => {
+            setUser(null);
+            setIsAuthenticated(false);
+        };
+        window.addEventListener('auth-expired', expired);
+        return () => window.removeEventListener('auth-expired', expired);
+    }, []);
 
     const value = {
         user,
         isAuthenticated,
         loading,
         loginLocal,
+        verifySaml2FA,
         registerLocal,
         logout,
         checkAuth,

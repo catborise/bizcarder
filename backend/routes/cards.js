@@ -20,9 +20,17 @@ const importController = require('../controllers/importController');
 const ocrController = require('../controllers/ocrController');
 const cardsExportController = require('../controllers/cardsExportController');
 const cardsBulkController = require('../controllers/cardsBulkController');
-const { ocrLimiter } = require('../middleware/rateLimiter');
+const { ocrLimiter, importLimiter } = require('../middleware/rateLimiter');
+const { limitConcurrentImports } = require('../utils/importLimits');
 
 const router = express.Router();
+router.use((req, res, next) => {
+    const expectedOwner = req.get('X-Offline-Owner-Id');
+    if (expectedOwner !== undefined && expectedOwner !== String(req.user.id)) {
+        return res.status(403).json({ errorCode: 'FORBIDDEN' });
+    }
+    next();
+});
 
 // Tarihi Gelmiş Hatırlatıcıları Getir
 router.get('/due-reminders', async (req, res) => {
@@ -505,11 +513,11 @@ router.get('/:id/history', async (req, res) => {
     try {
         const { id } = req.params;
         const card = await BusinessCard.findByPk(id);
-        if (!card) {
+        if (!card || card.deletedAt) {
             return res.status(404).json({ errorCode: 'CARD_NOT_FOUND' });
         }
 
-        if (card.visibility === 'private' && card.ownerId !== req.user.id && req.user.role !== 'admin') {
+        if (card.ownerId !== req.user.id && req.user.role !== 'admin') {
             return res.status(403).json({ errorCode: 'CARD_HISTORY_FORBIDDEN' });
         }
 
@@ -598,7 +606,13 @@ router.delete('/trash/empty', cardsBulkController.emptyTrash);
 
 // Bulk Import Rotaları
 router.get('/import/template', importController.downloadTemplate);
-router.post('/import/bulk', importUpload.single('file'), importController.importCards);
+router.post(
+    '/import/bulk',
+    importLimiter,
+    limitConcurrentImports,
+    importUpload.single('file'),
+    importController.importCards,
+);
 
 // Mükerrer Kart Birleştirme (OCR verisini veya başka bir kartı hedef karta birleştirir)
 router.post('/:id/merge', uploadFields, validateUploadedImages, async (req, res) => {

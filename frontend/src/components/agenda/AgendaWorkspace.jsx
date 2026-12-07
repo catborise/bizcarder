@@ -14,6 +14,7 @@ import AgendaAuditLogModal from './AgendaAuditLogModal';
 import DecisionInboxModal from './DecisionInboxModal';
 import CalendarIntegrationModal from './CalendarIntegrationModal';
 import BriefingModal from './BriefingModal';
+import './agenda.css';
 import {
     FaChevronLeft,
     FaChevronRight,
@@ -23,6 +24,7 @@ import {
     FaSearch,
     FaTimes,
     FaCalendarDay,
+    FaCalendarAlt,
     FaBell,
     FaCheck,
     FaPlus,
@@ -36,6 +38,9 @@ import {
     FaChevronUp,
     FaHistory,
     FaQuestionCircle,
+    FaInbox,
+    FaSun,
+    FaChartBar,
 } from 'react-icons/fa';
 
 function getTodayLocal() {
@@ -1050,11 +1055,9 @@ const AgendaWorkspace = () => {
             <header
                 style={{
                     display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: isMobile ? '8px' : '12px',
-                    padding: isMobile ? '10px 12px' : '14px 18px',
+                    flexDirection: 'column',
+                    gap: isMobile ? '8px' : '10px',
+                    padding: isMobile ? '10px 12px' : '12px 16px',
                     borderRadius: '16px',
                     background: 'var(--bg-card)',
                     border: '1px solid var(--glass-border)',
@@ -1062,135 +1065,287 @@ const AgendaWorkspace = () => {
                     marginBottom: '12px',
                 }}
             >
-                {/* Left: Active Agenda Switcher + Date Flipper */}
+                {/* Band 1: Date Title + Date Flipper + Active Agenda Switcher + Subtle Utility Icons */}
                 <div
-                    style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '10px', flexWrap: 'wrap' }}
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: isMobile ? '8px' : '12px',
+                        paddingBottom: isMobile ? '8px' : '10px',
+                        borderBottom: '1px solid var(--glass-border)',
+                    }}
                 >
-                    {delegationsData.incoming?.filter((d) => d.isCurrentlyActive).length > 0 && (
-                        <select
-                            aria-label={t('agenda.switchAgendaAria', 'Aktif Ajanda Seçimi')}
-                            value={activeOwnerId || ''}
-                            onChange={(e) => setActiveOwnerId(e.target.value ? Number(e.target.value) : null)}
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: isMobile ? '8px' : '12px',
+                            flexWrap: 'wrap',
+                            minWidth: 0,
+                        }}
+                    >
+                        <div
                             style={{
-                                padding: '8px 10px',
-                                borderRadius: '10px',
-                                border: '1px solid var(--accent-warning)',
-                                background: 'var(--bg-input)',
-                                color: 'var(--text-primary)',
-                                fontWeight: 700,
-                                fontSize: '0.83rem',
-                            }}
-                        >
-                            <option value="">📓 {t('agenda.myOwnAgendaOption', 'Kendi Ajandam')}</option>
-                            {delegationsData.incoming
-                                .filter((d) => d.isCurrentlyActive)
-                                .map((d) => (
-                                    <option key={d.id} value={d.principalUserId}>
-                                        🤝 {t('agenda.substitutePrefix', 'Vekâlet')}:{' '}
-                                        {d.principal?.displayName || d.principal?.username}
-                                    </option>
-                                ))}
-                        </select>
-                    )}
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <button
-                            type="button"
-                            onClick={() => setSelectedDate((prev) => shiftDateString(prev, -1))}
-                            aria-label={t('agenda.prevDay', 'Önceki Gün')}
-                            title={t('agenda.prevDayHint', 'Önceki Gün (←)')}
-                            style={{
-                                minWidth: isMobile ? '38px' : undefined,
-                                minHeight: isMobile ? '38px' : undefined,
-                                padding: '8px 10px',
-                                borderRadius: '9px',
-                                border: '1px solid var(--glass-border)',
-                                background: 'var(--glass-bg)',
-                                color: 'var(--text-primary)',
-                                cursor: 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <FaChevronLeft size={13} />
-                        </button>
-
-                        <input
-                            type="date"
-                            value={selectedDate}
-                            onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                            aria-label={t('agenda.datePickerAria', 'Ajanda Tarihi')}
-                            style={{
-                                minHeight: isMobile ? '38px' : undefined,
-                                padding: isMobile ? '6px 8px' : '7px 10px',
-                                borderRadius: '9px',
-                                border: '1px solid var(--glass-border)',
-                                background: 'var(--bg-input)',
+                                gap: '8px',
+                                fontSize: isMobile ? '0.96rem' : '1.08rem',
+                                fontWeight: 800,
+                                letterSpacing: '-0.01em',
                                 color: 'var(--text-primary)',
-                                fontWeight: 700,
-                                fontSize: isMobile ? '0.82rem' : '0.88rem',
-                            }}
-                        />
-
-                        <button
-                            type="button"
-                            onClick={() => setSelectedDate((prev) => shiftDateString(prev, 1))}
-                            aria-label={t('agenda.nextDay', 'Sonraki Gün')}
-                            title={t('agenda.nextDayHint', 'Sonraki Gün (→)')}
-                            style={{
-                                minWidth: isMobile ? '38px' : undefined,
-                                minHeight: isMobile ? '38px' : undefined,
-                                padding: '8px 10px',
-                                borderRadius: '9px',
-                                border: '1px solid var(--glass-border)',
-                                background: 'var(--glass-bg)',
-                                color: 'var(--text-primary)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
                             }}
                         >
-                            <FaChevronRight size={13} />
-                        </button>
+                            <span>{formattedHumanDate}</span>
+                            {isTodaySelected && (
+                                <span
+                                    style={{
+                                        padding: '2px 8px',
+                                        borderRadius: '999px',
+                                        background: 'var(--accent-primary-transparent)',
+                                        border: '1px solid var(--accent-primary)',
+                                        color: 'var(--accent-primary)',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 700,
+                                    }}
+                                >
+                                    {t('agenda.todayBtn', 'Bugün')}
+                                </span>
+                            )}
+                        </div>
 
-                        <button
-                            type="button"
-                            onClick={() => setSelectedDate(getTodayLocal())}
-                            aria-label={t('agenda.todayBtn', 'Bugün')}
-                            title={t('agenda.todayBtn', 'Bugün')}
-                            style={{
-                                minWidth: isMobile ? '38px' : undefined,
-                                minHeight: isMobile ? '38px' : undefined,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '5px',
-                                padding: isMobile ? '8px' : '7px 12px',
-                                borderRadius: '9px',
-                                border: '1px solid var(--accent-primary)',
-                                background: 'var(--accent-primary-transparent)',
-                                color: 'var(--accent-primary)',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            <FaCalendarDay size={13} />
-                            {!isMobile && <span>{t('agenda.todayBtn', 'Bugün')}</span>}
-                        </button>
+                        {/* Segmented Date Flipper + Today */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '2px',
+                                    padding: '2px',
+                                    borderRadius: '10px',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-input)',
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    className="agenda-icon-btn"
+                                    onClick={() => setSelectedDate((prev) => shiftDateString(prev, -1))}
+                                    aria-label={t('agenda.prevDay', 'Önceki Gün')}
+                                    title={t('agenda.prevDayHint', 'Önceki Gün (←)')}
+                                    style={{
+                                        minWidth: isMobile ? '34px' : '30px',
+                                        minHeight: isMobile ? '34px' : '30px',
+                                        padding: '6px 8px',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: 'var(--glass-bg)',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    <FaChevronLeft size={12} />
+                                </button>
+
+                                <input
+                                    type="date"
+                                    value={selectedDate}
+                                    onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                                    aria-label={t('agenda.datePickerAria', 'Ajanda Tarihi')}
+                                    style={{
+                                        minHeight: isMobile ? '34px' : '30px',
+                                        padding: isMobile ? '4px 6px' : '4px 8px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        fontWeight: 700,
+                                        fontSize: isMobile ? '0.8rem' : '0.84rem',
+                                    }}
+                                />
+
+                                <button
+                                    type="button"
+                                    className="agenda-icon-btn"
+                                    onClick={() => setSelectedDate((prev) => shiftDateString(prev, 1))}
+                                    aria-label={t('agenda.nextDay', 'Sonraki Gün')}
+                                    title={t('agenda.nextDayHint', 'Sonraki Gün (→)')}
+                                    style={{
+                                        minWidth: isMobile ? '34px' : '30px',
+                                        minHeight: isMobile ? '34px' : '30px',
+                                        padding: '6px 8px',
+                                        borderRadius: '8px',
+                                        border: 'none',
+                                        background: 'var(--glass-bg)',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    <FaChevronRight size={12} />
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="agenda-btn"
+                                onClick={() => setSelectedDate(getTodayLocal())}
+                                aria-label={t('agenda.todayBtn', 'Bugün')}
+                                title={t('agenda.todayBtn', 'Bugün')}
+                                style={{
+                                    minWidth: isMobile ? '36px' : undefined,
+                                    minHeight: isMobile ? '36px' : '34px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '5px',
+                                    padding: isMobile ? '8px' : '6px 10px',
+                                    borderRadius: '9px',
+                                    border: '1px solid var(--accent-primary)',
+                                    background: 'var(--accent-primary-transparent)',
+                                    color: 'var(--accent-primary)',
+                                    fontWeight: 700,
+                                    fontSize: '0.8rem',
+                                    whiteSpace: 'nowrap',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <FaCalendarDay size={12} />
+                                {!isMobile && <span>{t('agenda.todayBtn', 'Bugün')}</span>}
+                            </button>
+                        </div>
+
+                        {delegationsData.incoming?.filter((d) => d.isCurrentlyActive).length > 0 && (
+                            <select
+                                aria-label={t('agenda.switchAgendaAria', 'Aktif Ajanda Seçimi')}
+                                value={activeOwnerId || ''}
+                                onChange={(e) => setActiveOwnerId(e.target.value ? Number(e.target.value) : null)}
+                                style={{
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--accent-warning)',
+                                    background: 'var(--bg-input)',
+                                    color: 'var(--text-primary)',
+                                    fontWeight: 700,
+                                    fontSize: '0.8rem',
+                                }}
+                            >
+                                <option value="">📓 {t('agenda.myOwnAgendaOption', 'Kendi Ajandam')}</option>
+                                {delegationsData.incoming
+                                    .filter((d) => d.isCurrentlyActive)
+                                    .map((d) => (
+                                        <option key={d.id} value={d.principalUserId}>
+                                            🤝 {t('agenda.substitutePrefix', 'Vekâlet')}:{' '}
+                                            {d.principal?.displayName || d.principal?.username}
+                                        </option>
+                                    ))}
+                            </select>
+                        )}
                     </div>
 
-                    {!isMobile && (
-                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                            {formattedHumanDate}
-                        </div>
-                    )}
+                    {/* Secondary Utility Icons */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '3px',
+                            borderRadius: '10px',
+                            background: 'var(--glass-bg)',
+                            border: '1px solid var(--glass-border)',
+                        }}
+                    >
+                        {isOwner && (
+                            <>
+                                <button
+                                    type="button"
+                                    className="agenda-icon-btn"
+                                    onClick={handleOpenShareModal}
+                                    aria-label={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
+                                    title={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
+                                    style={{
+                                        minWidth: isMobile ? '34px' : '32px',
+                                        minHeight: isMobile ? '34px' : '30px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        padding: '6px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <FaShareAlt size={13} color="var(--accent-success)" />
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className="agenda-icon-btn"
+                                    onClick={() => setShowAuditModal(true)}
+                                    aria-label={t('agenda.auditLogsBtn', 'İşlem Geçmişi')}
+                                    title={t('agenda.auditLogsBtnHint', 'Ajanda İşlem Geçmişi & Denetim İzi')}
+                                    style={{
+                                        minWidth: isMobile ? '34px' : '32px',
+                                        minHeight: isMobile ? '34px' : '30px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        padding: '6px',
+                                        borderRadius: '7px',
+                                        border: 'none',
+                                        background: 'transparent',
+                                        color: 'var(--text-secondary)',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <FaHistory size={13} />
+                                </button>
+                            </>
+                        )}
+
+                        <button
+                            type="button"
+                            className="agenda-icon-btn"
+                            onClick={() => setShowShortcutsModal(true)}
+                            aria-label={t('agenda.shortcutsGuideBtn', 'Kısayol Rehberi')}
+                            title={t('agenda.shortcutsGuideBtnHint', 'Hızlı Giriş Sözdizimi & Klavye Kısayolları (?)')}
+                            style={{
+                                minWidth: isMobile ? '34px' : '32px',
+                                minHeight: isMobile ? '34px' : '30px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '6px',
+                                borderRadius: '7px',
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'var(--text-secondary)',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaQuestionCircle size={14} />
+                        </button>
+                    </div>
                 </div>
 
-                {/* Right: Search + Vekâlet + Share + Print (Icon-Only on Mobile) */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '8px', flexWrap: 'wrap' }}>
+                {/* Band 2: Wide Search Bar + Primary Module Buttons */}
+                <div
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: isMobile ? '6px' : '12px',
+                    }}
+                >
                     {isMobile ? (
                         <button
                             type="button"
@@ -1216,7 +1371,22 @@ const AgendaWorkspace = () => {
                             <FaSearch size={13} />
                         </button>
                     ) : (
-                        <form onSubmit={handleSearch} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <form
+                            onSubmit={handleSearch}
+                            className="agenda-search-pill"
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                flex: '1 1 260px',
+                                maxWidth: '460px',
+                                minWidth: '200px',
+                                padding: '3px 4px 3px 12px',
+                                borderRadius: '10px',
+                                border: '1px solid var(--glass-border)',
+                                background: 'var(--bg-input)',
+                            }}
+                        >
                             <input
                                 ref={searchInputRef}
                                 type="search"
@@ -1231,22 +1401,28 @@ const AgendaWorkspace = () => {
                                 }}
                                 placeholder={t('agenda.searchPlaceholderShortcut', 'Ajandada ara... (Ctrl+K)')}
                                 style={{
-                                    padding: '7px 11px',
-                                    borderRadius: '9px',
-                                    border: '1px solid var(--glass-border)',
-                                    background: 'var(--bg-input)',
+                                    flex: 1,
+                                    minWidth: 0,
+                                    padding: '6px 0',
+                                    border: 'none',
+                                    outline: 'none',
+                                    background: 'transparent',
                                     color: 'var(--text-primary)',
-                                    fontSize: '0.83rem',
-                                    width: '185px',
+                                    fontSize: '0.84rem',
                                 }}
                             />
                             <button
                                 type="submit"
                                 aria-label={t('agenda.searchBtnAria', 'Ajandada Ara')}
                                 style={{
-                                    padding: '8px 10px',
-                                    borderRadius: '9px',
-                                    border: '1px solid var(--glass-border)',
+                                    minWidth: '30px',
+                                    minHeight: '30px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '6px 9px',
+                                    borderRadius: '7px',
+                                    border: 'none',
                                     background: 'var(--glass-bg)',
                                     color: 'var(--text-primary)',
                                     cursor: 'pointer',
@@ -1257,219 +1433,170 @@ const AgendaWorkspace = () => {
                         </form>
                     )}
 
-                    {isOwner && (
-                        <>
+                    {/* Right: Primary Module Buttons */}
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: isMobile ? '6px' : '8px',
+                            flexWrap: 'wrap',
+                            justifyContent: 'flex-end',
+                        }}
+                    >
+                        <button
+                            type="button"
+                            className="agenda-btn"
+                            onClick={() => setShowDecisionModal(true)}
+                            aria-label={t('agenda.decisions.btn', 'Karar Kutusu')}
+                            title={t('agenda.decisions.title', 'Yönetici Karar Kutusu')}
+                            style={{
+                                position: 'relative',
+                                minHeight: isMobile ? '38px' : '34px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: isMobile ? '8px' : '6px 10px',
+                                borderRadius: '9px',
+                                border:
+                                    pendingDecisionsCount > 0
+                                        ? '1px solid rgba(245, 158, 11, 0.5)'
+                                        : '1px solid var(--glass-border)',
+                                background: pendingDecisionsCount > 0 ? 'rgba(245, 158, 11, 0.14)' : 'var(--glass-bg)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaInbox size={13} color="var(--accent-warning)" />
+                            {!isMobile && <span>{t('agenda.decisions.btn', 'Karar Kutusu')}</span>}
+                            {pendingDecisionsCount > 0 && (
+                                <span
+                                    style={{
+                                        padding: '1px 6px',
+                                        borderRadius: '999px',
+                                        background: '#f59e0b',
+                                        color: '#111827',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 800,
+                                    }}
+                                >
+                                    {pendingDecisionsCount}
+                                </span>
+                            )}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="agenda-btn"
+                            onClick={() => setShowBriefingModal(true)}
+                            aria-label={t('agenda.briefing.btn', 'Sabah Brifingi')}
+                            title={t('agenda.briefing.title', 'Sabah Brifingi & Haftalık Özet')}
+                            style={{
+                                minHeight: isMobile ? '38px' : '34px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: isMobile ? '8px' : '6px 10px',
+                                borderRadius: '9px',
+                                border: '1px solid var(--glass-border)',
+                                background: 'var(--glass-bg)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaSun size={13} color="var(--accent-warning)" />
+                            {!isMobile && <span>{t('agenda.briefing.btn', 'Brifing')}</span>}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="agenda-btn"
+                            onClick={() => setShowCalendarModal(true)}
+                            aria-label={t('agenda.calendar.btn', 'Takvim / Müsaitlik')}
+                            title={t('agenda.calendar.title', 'Kurumsal Takvim & Müsait/Meşgul')}
+                            style={{
+                                minHeight: isMobile ? '38px' : '34px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: isMobile ? '8px' : '6px 10px',
+                                borderRadius: '9px',
+                                border: '1px solid var(--glass-border)',
+                                background: 'var(--glass-bg)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                whiteSpace: 'nowrap',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <FaCalendarAlt size={13} color="var(--accent-primary)" />
+                            {!isMobile && <span>{t('agenda.calendar.btn', 'Takvim')}</span>}
+                        </button>
+
+                        {isOwner && (
                             <button
                                 type="button"
+                                className="agenda-btn"
                                 onClick={() => setShowDelegationModal(true)}
                                 aria-label={t('agenda.delegationBtn', 'Vekâlet / İzin')}
                                 title={t('agenda.delegationBtn', 'Vekâlet / İzin')}
                                 style={{
                                     minWidth: isMobile ? '38px' : undefined,
-                                    minHeight: isMobile ? '38px' : undefined,
+                                    minHeight: isMobile ? '38px' : '34px',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     gap: '6px',
-                                    padding: isMobile ? '8px' : '8px 12px',
+                                    padding: isMobile ? '8px' : '6px 10px',
                                     borderRadius: '9px',
                                     border: '1px solid var(--glass-border)',
                                     background: 'var(--glass-bg)',
                                     color: 'var(--text-primary)',
-                                    fontSize: '0.82rem',
+                                    fontSize: '0.8rem',
                                     fontWeight: 600,
+                                    whiteSpace: 'nowrap',
                                     cursor: 'pointer',
                                 }}
                             >
-                                <FaUserShield size={14} color="var(--accent-warning)" />
+                                <FaUserShield size={13} color="var(--accent-warning)" />
                                 {!isMobile && <span>{t('agenda.delegationBtn', 'Vekâlet / İzin')}</span>}
                             </button>
-
-                            <button
-                                type="button"
-                                onClick={handleOpenShareModal}
-                                aria-label={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
-                                title={t('agenda.sharePageBtn', 'Sayfayı Paylaş')}
-                                style={{
-                                    minWidth: isMobile ? '38px' : '36px',
-                                    minHeight: isMobile ? '38px' : '36px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    padding: '8px',
-                                    borderRadius: '9px',
-                                    border: '1px solid var(--glass-border)',
-                                    background: 'var(--glass-bg)',
-                                    color: 'var(--text-primary)',
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <FaShareAlt size={13} color="var(--accent-success)" />
-                            </button>
-                        </>
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={() => setShowPrintModal(true)}
-                        aria-label={t('agenda.printSheetBtn', 'Yazdır / PDF')}
-                        title={t('agenda.printSheetBtn', 'Yazdır / PDF')}
-                        style={{
-                            minWidth: isMobile ? '38px' : undefined,
-                            minHeight: isMobile ? '38px' : undefined,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            padding: isMobile ? '8px' : '8px 12px',
-                            borderRadius: '9px',
-                            border: '1px solid var(--glass-border)',
-                            background: 'var(--glass-bg)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.82rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <FaPrint size={13} color="var(--accent-primary)" />
-                        {!isMobile && <span>{t('agenda.printSheetBtn', 'Yazdır / PDF')}</span>}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setShowDecisionModal(true)}
-                        aria-label={t('agenda.decisions.btn', 'Karar Kutusu')}
-                        title={t('agenda.decisions.title', 'Yönetici Karar Kutusu')}
-                        style={{
-                            position: 'relative',
-                            minHeight: '36px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: isMobile ? '8px' : '8px 12px',
-                            borderRadius: '9px',
-                            border:
-                                pendingDecisionsCount > 0
-                                    ? '1px solid rgba(245, 158, 11, 0.5)'
-                                    : '1px solid var(--glass-border)',
-                            background: pendingDecisionsCount > 0 ? 'rgba(245, 158, 11, 0.14)' : 'var(--glass-bg)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.82rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <span>📥</span>
-                        {!isMobile && <span>{t('agenda.decisions.btn', 'Karar Kutusu')}</span>}
-                        {pendingDecisionsCount > 0 && (
-                            <span
-                                style={{
-                                    padding: '1px 6px',
-                                    borderRadius: '999px',
-                                    background: '#f59e0b',
-                                    color: '#111827',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 800,
-                                }}
-                            >
-                                {pendingDecisionsCount}
-                            </span>
                         )}
-                    </button>
 
-                    <button
-                        type="button"
-                        onClick={() => setShowBriefingModal(true)}
-                        aria-label={t('agenda.briefing.btn', 'Sabah Brifingi')}
-                        title={t('agenda.briefing.title', 'Sabah Brifingi & Haftalık Özet')}
-                        style={{
-                            minHeight: '36px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: isMobile ? '8px' : '8px 12px',
-                            borderRadius: '9px',
-                            border: '1px solid var(--glass-border)',
-                            background: 'var(--glass-bg)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.82rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <span>☀️</span>
-                        {!isMobile && <span>{t('agenda.briefing.btn', 'Brifing')}</span>}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setShowCalendarModal(true)}
-                        aria-label={t('agenda.calendar.btn', 'Takvim / Müsaitlik')}
-                        title={t('agenda.calendar.title', 'Kurumsal Takvim & Müsait/Meşgul')}
-                        style={{
-                            minHeight: '36px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: isMobile ? '8px' : '8px 12px',
-                            borderRadius: '9px',
-                            border: '1px solid var(--glass-border)',
-                            background: 'var(--glass-bg)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.82rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <span>📆</span>
-                        {!isMobile && <span>{t('agenda.calendar.btn', 'Takvim')}</span>}
-                    </button>
-
-                    {isOwner && (
                         <button
                             type="button"
-                            onClick={() => setShowAuditModal(true)}
-                            aria-label={t('agenda.auditLogsBtn', 'İşlem Geçmişi')}
-                            title={t('agenda.auditLogsBtnHint', 'Ajanda İşlem Geçmişi & Denetim İzi')}
+                            className="agenda-btn"
+                            onClick={() => setShowPrintModal(true)}
+                            aria-label={t('agenda.printSheetBtn', 'Yazdır / PDF')}
+                            title={t('agenda.printSheetBtn', 'Yazdır / PDF')}
                             style={{
-                                minWidth: '36px',
-                                minHeight: '36px',
+                                minWidth: isMobile ? '38px' : undefined,
+                                minHeight: isMobile ? '38px' : '34px',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                padding: '8px',
+                                gap: '6px',
+                                padding: isMobile ? '8px' : '6px 10px',
                                 borderRadius: '9px',
                                 border: '1px solid var(--glass-border)',
                                 background: 'var(--glass-bg)',
-                                color: 'var(--text-secondary)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                whiteSpace: 'nowrap',
                                 cursor: 'pointer',
                             }}
                         >
-                            <FaHistory size={13} />
+                            <FaPrint size={13} color="var(--accent-primary)" />
+                            {!isMobile && <span>{t('agenda.printSheetBtn', 'Yazdır / PDF')}</span>}
                         </button>
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={() => setShowShortcutsModal(true)}
-                        aria-label={t('agenda.shortcutsGuideBtn', 'Kısayol Rehberi')}
-                        title={t('agenda.shortcutsGuideBtnHint', 'Hızlı Giriş Sözdizimi & Klavye Kısayolları (?)')}
-                        style={{
-                            minWidth: '36px',
-                            minHeight: '36px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: '8px',
-                            borderRadius: '9px',
-                            border: '1px solid var(--glass-border)',
-                            background: 'var(--glass-bg)',
-                            color: 'var(--text-secondary)',
-                            cursor: 'pointer',
-                        }}
-                    >
-                        <FaQuestionCircle size={14} />
-                    </button>
+                    </div>
                 </div>
 
                 {/* Collapsible Mobile Search Input Row */}
@@ -1948,6 +2075,7 @@ const AgendaWorkspace = () => {
                                 <>
                                     <button
                                         type="button"
+                                        className="agenda-pill"
                                         onClick={() =>
                                             setShowMorningSummaryPills((prev) => {
                                                 const next = !prev;
@@ -1967,8 +2095,8 @@ const AgendaWorkspace = () => {
                                         style={{
                                             display: 'inline-flex',
                                             alignItems: 'center',
-                                            gap: '4px',
-                                            padding: '4px 8px',
+                                            gap: '5px',
+                                            padding: '4px 9px',
                                             borderRadius: '8px',
                                             border: '1px solid var(--glass-border)',
                                             background: 'var(--glass-bg)',
@@ -1979,7 +2107,8 @@ const AgendaWorkspace = () => {
                                             flexShrink: 0,
                                         }}
                                     >
-                                        <span>📊 {t('agenda.daySummaryBadge', 'Gün Özeti')}</span>
+                                        <FaChartBar size={11} color="var(--accent-primary)" />
+                                        <span>{t('agenda.daySummaryBadge', 'Gün Özeti')}</span>
                                         {showMorningSummaryPills ? (
                                             <FaChevronUp size={9} />
                                         ) : (
@@ -1992,6 +2121,7 @@ const AgendaWorkspace = () => {
                                             {/* Pill 1: Next Appointment */}
                                             <button
                                                 type="button"
+                                                className="agenda-pill"
                                                 onClick={() =>
                                                     setNotepadFocusRequest({
                                                         seq: Date.now(),
@@ -2056,6 +2186,7 @@ const AgendaWorkspace = () => {
                                             {/* Pill 2: Pending Phone / Callbacks */}
                                             <button
                                                 type="button"
+                                                className="agenda-pill"
                                                 onClick={() =>
                                                     setNotepadFocusRequest({
                                                         seq: Date.now(),
@@ -2116,6 +2247,7 @@ const AgendaWorkspace = () => {
                                             {/* Pill 3: Open Tasks & Follow-ups */}
                                             <button
                                                 type="button"
+                                                className="agenda-pill"
                                                 onClick={() =>
                                                     setNotepadFocusRequest({
                                                         seq: Date.now(),

@@ -247,6 +247,22 @@ Key variables in `.env` (see `.env.example` for the full list):
 
 ---
 
+## Security and production upgrades
+
+`make prod` uses `docker-compose.yml` and `docker-compose.prod.yml`. Only Caddy exposes production HTTP/HTTPS ports; the API and database remain on the Compose network. Local development ports are bound to `127.0.0.1` by `docker-compose.override.yml`. The standalone Nginx frontend is available with the `dev` profile.
+
+Before production startup, set a real HTTPS `FRONTEND_URL`, unique `SESSION_SECRET` and `CRM_API_ENCRYPTION_KEY` values of at least 32 characters, and a non-default database password. Replace any example administrator password. Production enforces `NODE_ENV=production` and Secure session cookies and rejects example secrets. Keep the encryption key in a separate secure recovery store: database backups cannot restore encrypted 2FA/API secrets without the original key.
+
+Run database migrations **before allowing SSO traffic**. This upgrade adds `SamlRequests`, a shared store for short-lived SAML request IDs and replay prevention. Existing login sessions require reauthentication. Approved local users can now sign in without administrator privileges; public registration still requires approval.
+
+The backend runs as the `node` user (UID 1000). For existing volumes created by a root container, grant that user ownership of `/app/uploads`, `/app/backups`, and `/app/logs` during the maintenance window before starting the new image. Keep existing volume contents. On development hosts with another UID/GID, set `LOCAL_UID` and `LOCAL_GID` accordingly.
+
+Offline read caches, drafts and queued changes are scoped to the account. Legacy cached cards are discarded because their account cannot be established. Legacy unscoped drafts and queued edits are preserved locally but are quarantined: they are never loaded or submitted as a newly authenticated user. Recover any unsent legacy records manually on the original trusted device before clearing browser storage. An offline reload can display the cached application shell; authenticated data still requires an established session.
+
+Imports accept up to 2,000 rows, a 10 MB uploaded file, and 64 MB of expanded ZIP data. Import requests are rate limited per account and only one import per backend process runs at a time. Authentication rejects requests when its Redis limiter is unavailable.
+
+For backups, use an encrypted destination outside the application host, retain the encryption key separately, and periodically restore into a disposable environment to verify both database and images. The built-in backup script creates local compressed files; it does not provide off-site storage or encryption by itself.
+
 ## Testing
 
 ```bash

@@ -1,13 +1,19 @@
-const STATIC_CACHE = 'bizcard-static-v2';
+const STATIC_CACHE = 'bizcard-static-v3';
 
 const urlsToCache = ['/manifest.json', '/favicon.ico', '/logo192.png', '/logo512.png'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches
-            .open(STATIC_CACHE)
-            .then((cache) => cache.addAll(urlsToCache))
-            .then(() => self.skipWaiting()),
+        (async () => {
+            const cache = await caches.open(STATIC_CACHE);
+            const response = await fetch('/index.html', { cache: 'reload', credentials: 'omit' });
+            if (!response.ok) throw new Error('Application shell unavailable');
+            const html = await response.clone().text();
+            const assets = [...new Set(html.match(/\/assets\/[^\s"'<>]+\.(?:js|css)/g) || [])];
+            await cache.addAll([...urlsToCache, ...assets]);
+            await cache.put('/index.html', response);
+            await self.skipWaiting();
+        })(),
     );
 });
 
@@ -31,6 +37,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const url = event.request.url;
+    const parsedUrl = new URL(url);
+    if (parsedUrl.origin !== self.location.origin) return;
 
     // Never cache non-GET requests, API calls, auth endpoints, or private uploaded card images
     if (
@@ -51,6 +59,8 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(fetch(event.request).catch(() => caches.match('/index.html')));
         return;
     }
+
+    if (!/\.(?:js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|json)$/.test(parsedUrl.pathname)) return;
 
     event.respondWith(
         caches.match(event.request).then((cachedResponse) => {

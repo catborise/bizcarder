@@ -1,5 +1,6 @@
 const sequelize = require('../config/database');
 const User = require('./User');
+const SamlRequest = require('./SamlRequest');
 const BusinessCard = require('./BusinessCard');
 const Interaction = require('./Interaction');
 const AuditLog = require('./AuditLog');
@@ -67,6 +68,7 @@ const connectDatabase = async (retries = 5, interval = 5000) => {
 
 module.exports = {
     sequelize,
+    SamlRequest,
     connectDatabase,
     User,
     BusinessCard,

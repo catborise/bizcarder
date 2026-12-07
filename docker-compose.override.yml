@@ -1,6 +1,12 @@
 # Development override (loaded automatically by `docker compose up`, bypassed by `make prod` which uses `-f docker-compose.yml`)
 services:
+    db:
+        ports:
+            - '127.0.0.1:5432:5432'
     backend:
+        user: '${LOCAL_UID:-1000}:${LOCAL_GID:-1000}'
+        ports:
+            - '127.0.0.1:5000:5000'
         volumes:
             - ./backend:/app
             - /app/node_modules

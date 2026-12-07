@@ -35,7 +35,7 @@ SAML_LOGOUT_URL=https://sso.example.com/idp/profile/Logout # Opsiyonel: Global L
 # --- FILTRELEME (OPSIYONEL) ---
 # Sadece belirli organizasyon birimlerine izin vermek için (Virgül ile ayırın)
 # eduPersonPrimaryOrgUnitDN (urn:oid:1.3.6.1.4.1.5923.1.1.1.8) kullanılır
-SAML_ALLOWED_ORG_UNITS="ou=unit1,dc=example,dc=com, ou=unit2"
+SAML_ALLOWED_ORG_UNITS='["ou=unit1,dc=example,dc=com","ou=unit2,dc=example,dc=com"]'
 
 # --- FRONTEND ---
 VITE_API_URL=https://crm.example.com
@@ -96,3 +96,11 @@ docker compose exec -T backend node scripts/seed.js
 3.  **Hata Ayıklama**: SAML ile ilgili bir sorun yaşarsanız, backend konteyner loglarını inceleyebilirsiniz:
     `docker logs -f crm_backend`
 4.  **Backend Erişimi**: Backend API'niz ve metadata dosyanız proxy üzerinde `/auth` ve `/api` prefiksleri ile dış dünyaya açık olmalıdır.
+
+## Güvenlik ve yükseltme
+
+- Organizasyon kuralları JSON dizisi veya noktalı virgülle ayrılmış tam DN değerleridir. Tam DN, tüm bileşenleriyle eşleşir. Tek bir `ou=unit1` kuralı yalnızca ilgili OU bileşenine izin verir; `dc=` bileşenleri tek başına izin kuralı olamaz.
+- Giriş uygulamanın `/auth/login` adresinden başlatılmalıdır. İstenmeden gönderilen IdP giriş yanıtları kabul edilmez. `InResponseTo` kontrolü ve beş dakikalık istek süresi zorunludur.
+- İstek kimlikleri ve kullanılmış assertion kimlikleri PostgreSQL'deki `SamlRequests` tablosunda saklanır. Yeni migrasyonu SSO trafiğini açmadan önce uygulayın. Aynı depo tüm backend instance'ları tarafından kullanılmalıdır.
+- Uygulamada 2FA etkinse SAML doğrulaması tek başına oturum açmaz. Kullanıcı giriş ekranında TOTP kodunu tamamlar; bu ara oturum API veya görselleri yetkili kullanıcı olarak açamaz.
+- Yeni oturum biçimi eski oturumları geçersiz kılar. Parola veya etkin 2FA kimlik bilgileri değiştiğinde diğer cihazlar yeniden giriş yapar.

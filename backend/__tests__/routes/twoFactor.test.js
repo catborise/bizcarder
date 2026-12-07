@@ -20,6 +20,7 @@ describe('Two-Factor Authentication Routes (/api/2fa)', () => {
     beforeEach(async () => {
         await User.update({ twoFactorEnabled: false, twoFactorSecret: null }, { where: { id: admin.id } });
         await admin.reload();
+        adminAgent = await getAuthAgent(admin);
     });
 
     describe('POST /api/2fa/setup', () => {
@@ -44,7 +45,9 @@ describe('Two-Factor Authentication Routes (/api/2fa)', () => {
         });
 
         test('returns 400 if 2FA is already enabled', async () => {
-            await admin.update({ twoFactorEnabled: true });
+            const setup = await adminAgent.post('/api/2fa/setup').expect(200);
+            const token = speakeasy.totp({ secret: setup.body.secret, encoding: 'base32' });
+            await adminAgent.post('/api/2fa/verify').send({ token }).expect(200);
 
             const res = await adminAgent.post('/api/2fa/setup');
             expect(res.status).toBe(400);
@@ -141,12 +144,12 @@ describe('Two-Factor Authentication Routes (/api/2fa)', () => {
             expect(res.body.errorCode).toBe('TWO_FACTOR_DISABLE_FAILED');
         });
 
-        test('returns 400 when stored secret is corrupted/undecryptable', async () => {
+        test('revokes the session when second-factor credentials are changed externally', async () => {
             await admin.update({ twoFactorEnabled: true, twoFactorSecret: 'corrupted-secret' });
 
             const res = await adminAgent.post('/api/2fa/disable').send({ token: '123456' });
-            expect(res.status).toBe(400);
-            expect(res.body.errorCode).toBe('TWO_FACTOR_DISABLE_FAILED');
+            expect(res.status).toBe(401);
+            await adminAgent.get('/auth/me').expect(401);
         });
 
         test('returns 400 INVALID_TOKEN for wrong TOTP code', async () => {

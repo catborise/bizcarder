@@ -467,14 +467,16 @@ const ContactCardItem = ({
                             >
                                 <FaDownload size={18} />
                             </button>
-                            <button
-                                onClick={() => onOpenHistory(card)}
-                                className="glass-button-square"
-                                title={t('cards:contacts.titleAttr.history')}
-                                aria-label={t('cards:contacts.titleAttr.history')}
-                            >
-                                <FaClock size={16} />
-                            </button>
+                            {onOpenHistory && (
+                                <button
+                                    onClick={() => onOpenHistory(card)}
+                                    className="glass-button-square"
+                                    title={t('cards:contacts.titleAttr.history')}
+                                    aria-label={t('cards:contacts.titleAttr.history')}
+                                >
+                                    <FaClock size={16} />
+                                </button>
+                            )}
                         </div>
 
                         <div style={{ display: 'flex', gap: '8px' }}>

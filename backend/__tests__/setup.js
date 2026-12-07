@@ -1,7 +1,13 @@
 // Ensure tests use a separate database to avoid destroying production data.
 // Override DB_NAME before any module reads the config.
 process.env.NODE_ENV = 'test';
-process.env.DB_NAME = process.env.DB_NAME_TEST || 'crm_db_test';
+const testDatabaseName = process.env.DB_NAME_TEST || 'crm_db_test';
+if (!/^(?:test_[a-z0-9_]+|[a-z0-9_]+_test)$/.test(testDatabaseName)) {
+    throw new Error('DB_NAME_TEST must start with test_ or end with _test.');
+}
+process.env.DB_NAME = testDatabaseName;
+process.env.DB_HOST = process.env.DB_HOST_TEST || process.env.DB_HOST || 'localhost';
+process.env.REDIS_URL = process.env.REDIS_URL_TEST || '';
 
 const { Sequelize } = require('sequelize');
 
@@ -14,6 +20,7 @@ module.exports = async () => {
     // Connect without a specific DB to create the test database if it doesn't exist
     const rootSeq = new Sequelize('postgres', dbUser, dbPass, {
         host: dbHost,
+        port: parseInt(process.env.DB_PORT, 10) || 5432,
         dialect: 'postgres',
         logging: false,
     });

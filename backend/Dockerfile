@@ -8,5 +8,8 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY . .
 
+RUN mkdir -p uploads/branding backups logs && chown -R node:node /app
+USER node
+
 EXPOSE 5000
 CMD ["npm", "start"]

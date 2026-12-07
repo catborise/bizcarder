@@ -43,7 +43,8 @@
         "sequelize-cli": "^6.6.5",
         "speakeasy": "^2.0.0",
         "vcf": "^2.1.2",
-        "winston": "^3.19.0"
+        "winston": "^3.19.0",
+        "yauzl": "^3.4.0"
     },
     "devDependencies": {
         "eslint": "^8.57.1",

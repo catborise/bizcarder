@@ -1,6 +1,20 @@
 import { useTranslation } from 'react-i18next';
 import Modal from '../shared/Modal';
-import { FaKeyboard, FaBolt, FaClock, FaUserTag, FaBell, FaCheckSquare, FaPhoneAlt } from 'react-icons/fa';
+import {
+    FaKeyboard,
+    FaBolt,
+    FaClock,
+    FaUserTag,
+    FaBell,
+    FaCheckSquare,
+    FaPhoneAlt,
+    FaInbox,
+    FaSun,
+    FaCalendarAlt,
+    FaUserShield,
+    FaPrint,
+    FaCompass,
+} from 'react-icons/fa';
 
 const AgendaShortcutsModal = ({ isOpen, onClose }) => {
     const { t } = useTranslation('pages');
@@ -49,6 +63,49 @@ const AgendaShortcutsModal = ({ isOpen, onClose }) => {
         },
     ];
 
+    const moduleGuides = [
+        {
+            icon: <FaInbox size={12} color="var(--accent-warning)" />,
+            name: t('agenda.decisions.btn', 'Karar Kutusu'),
+            desc: t(
+                'agenda.guideModuleDecisions',
+                'Asistanın onay istediği randevu ve görevleri tek tıkla onaylayın, reddedin veya alternatif saat önerin.',
+            ),
+        },
+        {
+            icon: <FaSun size={12} color="var(--accent-warning)" />,
+            name: t('agenda.briefing.btn', 'Brifing'),
+            desc: t(
+                'agenda.guideModuleBriefing',
+                'Sabah Brifingi (geciken, teyitsiz, bugünkü kritik işler) ve yazdırılabilir Haftalık Özet raporunu açar.',
+            ),
+        },
+        {
+            icon: <FaCalendarAlt size={12} color="var(--accent-primary)" />,
+            name: t('agenda.calendar.btn', 'Takvim'),
+            desc: t(
+                'agenda.guideModuleCalendar',
+                'Saatlik Müsait/Meşgul durumunu gösterir ve Outlook/Apple Takvim için iptal edilebilir WebCal (.ics) linki üretir.',
+            ),
+        },
+        {
+            icon: <FaUserShield size={12} color="var(--accent-warning)" />,
+            name: t('agenda.delegationBtn', 'Vekâlet / İzin'),
+            desc: t(
+                'agenda.guideModuleDelegation',
+                'İzinliyken asistana süreli yetki verir; Özel Notlar ve Özel Karalama alanı vekillere gizli kalır.',
+            ),
+        },
+        {
+            icon: <FaPrint size={12} color="var(--accent-primary)" />,
+            name: t('agenda.printSheetBtn', 'Yazdır / PDF'),
+            desc: t(
+                'agenda.guideModulePrint',
+                'Günlük veya 7 günlük kurumsal ajanda yaprağını PDF olarak indirir ya da yazdırır.',
+            ),
+        },
+    ];
+
     const shortcutItems = [
         {
             keys: 'Ctrl + K / ⌘ + K',
@@ -79,6 +136,61 @@ const AgendaShortcutsModal = ({ isOpen, onClose }) => {
             maxWidth="640px"
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', fontSize: '0.84rem' }}>
+                <div>
+                    <h4
+                        style={{
+                            margin: '0 0 8px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '7px',
+                            fontSize: '0.9rem',
+                            color: 'var(--text-primary)',
+                        }}
+                    >
+                        <FaCompass color="var(--accent-primary)" size={13} />
+                        <span>{t('agenda.guideModulesSectionTitle', 'Ajanda Araçları Ne İşe Yarar?')}</span>
+                    </h4>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+                            gap: '7px',
+                        }}
+                    >
+                        {moduleGuides.map((mod) => (
+                            <div
+                                key={mod.name}
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '3px',
+                                    padding: '8px 10px',
+                                    borderRadius: '10px',
+                                    background: 'var(--glass-bg)',
+                                    border: '1px solid var(--glass-border)',
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        fontWeight: 700,
+                                        color: 'var(--text-primary)',
+                                        fontSize: '0.8rem',
+                                    }}
+                                >
+                                    {mod.icon}
+                                    <span>{mod.name}</span>
+                                </div>
+                                <span style={{ color: 'var(--text-secondary)', fontSize: '0.77rem', lineHeight: 1.4 }}>
+                                    {mod.desc}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
                 <div>
                     <h4
                         style={{
