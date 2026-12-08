@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const { isTest, sessionSecure } = require('../config/environment');
+const { sendError } = require('./httpErrors');
 
 const CSRF_COOKIE = 'csrf-token';
 const CSRF_HEADER = 'x-csrf-token';
@@ -6,7 +8,7 @@ const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 function csrfProtection(req, res, next) {
     // Skip in test environment
-    if (process.env.NODE_ENV === 'test') return next();
+    if (isTest()) return next();
 
     // Always set/refresh the CSRF cookie
     if (!req.cookies[CSRF_COOKIE]) {
@@ -14,7 +16,7 @@ function csrfProtection(req, res, next) {
         res.cookie(CSRF_COOKIE, token, {
             httpOnly: false, // JS must read this
             sameSite: 'lax', // 'strict' blocks cookie on SAML callback redirects
-            secure: process.env.SESSION_SECURE === 'true',
+            secure: sessionSecure(),
             path: '/',
         });
         // For this first request, set it on req too so validation can pass
@@ -37,14 +39,14 @@ function csrfProtection(req, res, next) {
     const headerToken = req.headers[CSRF_HEADER];
 
     if (typeof cookieToken !== 'string' || typeof headerToken !== 'string' || !cookieToken || !headerToken) {
-        return res.status(403).json({ errorCode: 'CSRF_TOKEN_MISMATCH', error: 'CSRF token mismatch.' });
+        return sendError(res, 403, 'CSRF_TOKEN_MISMATCH', { error: 'CSRF token mismatch.' });
     }
 
     const cookieBuf = Buffer.from(cookieToken, 'utf8');
     const headerBuf = Buffer.from(headerToken, 'utf8');
 
     if (cookieBuf.length !== headerBuf.length || !crypto.timingSafeEqual(cookieBuf, headerBuf)) {
-        return res.status(403).json({ errorCode: 'CSRF_TOKEN_MISMATCH', error: 'CSRF token mismatch.' });
+        return sendError(res, 403, 'CSRF_TOKEN_MISMATCH', { error: 'CSRF token mismatch.' });
     }
 
     next();

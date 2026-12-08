@@ -2,6 +2,7 @@ const path = require('path');
 const crypto = require('crypto');
 const PDFDocument = require('pdfkit-table');
 const { Op } = require('sequelize');
+const { agendaTimeZone } = require('../config/environment');
 const {
     sequelize,
     AgendaPage,
@@ -2308,7 +2309,7 @@ function buildIcsCalendar(
     entries,
     { maskPrivateAsBusy = false, calendarName = 'Bizcarder Ajanda', includeRefreshHeader = false } = {},
 ) {
-    const agendaTimeZone = process.env.AGENDA_TIMEZONE || process.env.TZ || 'Europe/Istanbul';
+    const timeZone = agendaTimeZone();
     const dtStamp = formatUtcDateForIcs(new Date());
 
     const lines = [
@@ -2333,12 +2334,12 @@ function buildIcsCalendar(
         lines.push(`DTSTAMP:${dtStamp}`);
 
         if (entry.timeSlot) {
-            const startUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 0, agendaTimeZone);
+            const startUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 0, timeZone);
             let endUtc;
             if (entry.endTime && entry.endTime > entry.timeSlot) {
-                endUtc = localDateTimeToUtcDate(entry.date, entry.endTime, 0, agendaTimeZone);
+                endUtc = localDateTimeToUtcDate(entry.date, entry.endTime, 0, timeZone);
             } else {
-                endUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 30, agendaTimeZone);
+                endUtc = localDateTimeToUtcDate(entry.date, entry.timeSlot, 30, timeZone);
             }
             if (endUtc.getTime() <= startUtc.getTime()) {
                 endUtc = new Date(startUtc.getTime() + 30 * 60 * 1000);

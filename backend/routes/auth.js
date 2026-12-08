@@ -1,3 +1,6 @@
+const { frontendUrl, readSamlConfig } = require('../config/environment');
+const { SESSION_COOKIE_NAME } = require('../config/session');
+const { sendError } = require('../middleware/httpErrors');
 const express = require('express');
 const passport = require('passport');
 const speakeasy = require('speakeasy');
@@ -21,10 +24,10 @@ router.get('/login', authLimiter, (req, res, next) => {
     const isSamlConfigured = passport._strategies && passport._strategies.saml;
 
     if (!isSamlConfigured) {
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const redirectOrigin = frontendUrl();
         const errorCode = 'SAML_NOT_CONFIGURED';
         console.warn('[AUTH] SAML login attempted but strategy not configured. Redirecting to login with error.');
-        return res.redirect(`${frontendUrl}/login?errorCode=${encodeURIComponent(errorCode)}`);
+        return res.redirect(`${redirectOrigin}/login?errorCode=${encodeURIComponent(errorCode)}`);
     }
 
     return passport.authenticate('saml', { failureRedirect: '/auth/login/fail' })(req, res, next);
@@ -35,10 +38,10 @@ router.get('/login', authLimiter, (req, res, next) => {
 router.post('/login/callback', authLimiter, (req, res, next) => {
     passport.authenticate('saml', async (err, user, info) => {
         if (err) return next(err);
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+        const redirectOrigin = frontendUrl();
         if (!user || !user.isApproved) {
             return res.redirect(
-                `${frontendUrl}/login?errorCode=${encodeURIComponent(info?.message || 'SAML_LOGIN_FAILED')}`,
+                `${redirectOrigin}/login?errorCode=${encodeURIComponent(info?.message || 'SAML_LOGIN_FAILED')}`,
             );
         }
         try {
@@ -54,11 +57,11 @@ router.post('/login/callback', authLimiter, (req, res, next) => {
                 await new Promise((resolve, reject) =>
                     req.session.save((error) => (error ? reject(error) : resolve())),
                 );
-                return res.redirect(`${frontendUrl}/login?saml2fa=1`);
+                return res.redirect(`${redirectOrigin}/login?saml2fa=1`);
             }
             await establishSession(req, user);
             await logAction({ action: 'USER_LOGIN_SAML', details: `SAML login: ${user.username}`, req });
-            return res.redirect(`${frontendUrl}/`);
+            return res.redirect(`${redirectOrigin}/`);
         } catch (error) {
             return next(error);
         }
@@ -70,12 +73,12 @@ router.post('/saml/verify-2fa', authLimiter, async (req, res, next) => {
         const pending = req.session.pendingSaml2FA;
         if (!pending || pending.expiresAt <= Date.now()) {
             delete req.session.pendingSaml2FA;
-            return res.status(401).json({ errorCode: 'SAML_LOGIN_FAILED' });
+            return sendError(res, 401, 'SAML_LOGIN_FAILED');
         }
         const user = await User.findByPk(pending.userId);
         if (!user?.isApproved || !user.twoFactorEnabled || pending.stamp !== securityStamp(user)) {
             delete req.session.pendingSaml2FA;
-            return res.status(401).json({ errorCode: 'SAML_LOGIN_FAILED' });
+            return sendError(res, 401, 'SAML_LOGIN_FAILED');
         }
         const secret = decrypt(user.twoFactorSecret);
         const token = req.body?.token;
@@ -85,7 +88,7 @@ router.post('/saml/verify-2fa', authLimiter, async (req, res, next) => {
             !/^\d{6}$/.test(token) ||
             !speakeasy.totp.verify({ secret, encoding: 'base32', token, window: 1 })
         ) {
-            return res.status(401).json({ errorCode: 'INVALID_2FA_TOKEN' });
+            return sendError(res, 401, 'INVALID_2FA_TOKEN');
         }
         await establishSession(req, user);
         await logAction({ action: 'USER_LOGIN_SAML', details: `SAML + TOTP login: ${user.username}`, req });
@@ -102,15 +105,15 @@ router.post('/saml/verify-2fa', authLimiter, async (req, res, next) => {
 router.get('/login/fail', (req, res) => {
     const messages = req.flash('error');
     const message = messages.length > 0 ? messages[0] : 'SAML_LOGIN_FAILED';
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const redirectOrigin = frontendUrl();
     console.warn('[SAML AUTH FAIL] Redirecting to frontend with error:', message);
 
     // Organizasyon kısıtlaması nedeniyle reddedildiyse, özel sayfaya yönlendir
     if (message === 'SAML_ORG_ACCESS_DENIED') {
-        return res.redirect(`${frontendUrl}/access-denied?errorCode=${encodeURIComponent(message)}`);
+        return res.redirect(`${redirectOrigin}/access-denied?errorCode=${encodeURIComponent(message)}`);
     }
 
-    res.redirect(`${frontendUrl}/login?errorCode=${encodeURIComponent(message)}`);
+    res.redirect(`${redirectOrigin}/login?errorCode=${encodeURIComponent(message)}`);
 });
 
 // SAML Metadata Endpoint (IdP yetkilendirmesi için)
@@ -119,19 +122,19 @@ router.get('/metadata.xml', (req, res) => {
     try {
         const strategy = passport.samlStrategy || (passport._strategies && passport._strategies.saml);
         if (!strategy) {
-            return res.status(404).json({ errorCode: 'SAML_NOT_CONFIGURED' });
+            return sendError(res, 404, 'SAML_NOT_CONFIGURED');
         }
 
         const metadata = strategy.generateServiceProviderMetadata(
-            process.env.SAML_DECRYPTION_CERT || null,
-            process.env.SAML_SIGNING_CERT || null,
+            readSamlConfig().decryptionCert,
+            readSamlConfig().signingCert,
         );
 
         res.type('application/xml');
         res.status(200).send(metadata);
     } catch (err) {
         console.error('SAML Metadata Error:', err);
-        res.status(500).json({ errorCode: 'SAML_METADATA_FAILED' });
+        sendError(res, 500, 'SAML_METADATA_FAILED');
     }
 });
 
@@ -145,7 +148,7 @@ router.post('/local/login', authLimiter, (req, res, next) => {
             return next(authErr);
         }
         if (!user) {
-            return res.status(401).json({ errorCode: 'INVALID_CREDENTIALS' });
+            return sendError(res, 401, 'INVALID_CREDENTIALS');
         }
 
         // Onay durumunu kontrol et
@@ -167,7 +170,7 @@ router.post('/local/login', authLimiter, (req, res, next) => {
 
             const secret = decrypt(user.twoFactorSecret);
             if (!secret) {
-                return res.status(500).json({ errorCode: 'TWO_FACTOR_VERIFY_FAILED' });
+                return sendError(res, 500, 'TWO_FACTOR_VERIFY_FAILED');
             }
 
             const isValid = speakeasy.totp.verify({
@@ -177,7 +180,7 @@ router.post('/local/login', authLimiter, (req, res, next) => {
                 window: 1,
             });
             if (!isValid) {
-                return res.status(401).json({ errorCode: 'INVALID_2FA_TOKEN' });
+                return sendError(res, 401, 'INVALID_2FA_TOKEN');
             }
         }
 
@@ -185,12 +188,12 @@ router.post('/local/login', authLimiter, (req, res, next) => {
         req.session.regenerate((err) => {
             if (err) {
                 console.error('Session regenerate error:', err);
-                return res.status(500).json({ errorCode: 'SESSION_CREATE_FAILED' });
+                return sendError(res, 500, 'SESSION_CREATE_FAILED');
             }
             req.logIn(user, (loginErr) => {
                 if (loginErr) {
                     console.error('Re-login error:', loginErr);
-                    return res.status(500).json({ errorCode: 'SESSION_CREATE_FAILED' });
+                    return sendError(res, 500, 'SESSION_CREATE_FAILED');
                 }
                 req.session.save((saveErr) => {
                     if (saveErr) return next(saveErr);
@@ -296,7 +299,7 @@ router.post(
             });
         } catch (error) {
             console.error('Kayıt hatası:', error);
-            res.status(500).json({ errorCode: 'REGISTRATION_FAILED' });
+            sendError(res, 500, 'REGISTRATION_FAILED');
         }
     },
 );
@@ -315,16 +318,16 @@ router.post('/logout', (req, res) => {
     }
     req.logout((err) => {
         if (err) {
-            return res.status(500).json({ errorCode: 'LOGOUT_FAILED' });
+            return sendError(res, 500, 'LOGOUT_FAILED');
         }
 
         const finishLogout = () => {
-            res.clearCookie('bizcarder.sid', { path: '/' });
-            if (isSamlUser && process.env.SAML_LOGOUT_URL) {
+            res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+            if (isSamlUser && readSamlConfig().logoutUrl) {
                 return res.json({
                     success: true,
                     messageCode: 'LOGOUT_SUCCESS',
-                    logoutUrl: process.env.SAML_LOGOUT_URL,
+                    logoutUrl: readSamlConfig().logoutUrl,
                 });
             }
             return res.json({ success: true, messageCode: 'LOGOUT_SUCCESS' });
@@ -341,7 +344,7 @@ router.post('/logout', (req, res) => {
 // Şifre Değiştirme (Kullanıcı Kendi Şifresini Değiştirir)
 router.put('/change-password', authLimiter, async (req, res) => {
     if (!req.isAuthenticated()) {
-        return res.status(401).json({ errorCode: 'AUTH_REQUIRED' });
+        return sendError(res, 401, 'AUTH_REQUIRED');
     }
 
     try {
@@ -349,30 +352,30 @@ router.put('/change-password', authLimiter, async (req, res) => {
         const user = await User.findByPk(req.user.id);
 
         if (!user) {
-            return res.status(404).json({ errorCode: 'USER_NOT_FOUND' });
+            return sendError(res, 404, 'USER_NOT_FOUND');
         }
 
         // Mevcut şifreyi doğrula
         // Not: Shibboleth kullanıcılarının şifresi olmayabilir, onlara bu işlemi yaptırmamalıyız.
         if (!user.password) {
-            return res.status(400).json({ errorCode: 'EXTERNAL_AUTH_NO_PASSWORD' });
+            return sendError(res, 400, 'EXTERNAL_AUTH_NO_PASSWORD');
         }
 
         if (typeof currentPassword !== 'string' || !currentPassword) {
-            return res.status(400).json({ errorCode: 'CURRENT_PASSWORD_WRONG' });
+            return sendError(res, 400, 'CURRENT_PASSWORD_WRONG');
         }
 
         const isValid = await user.validatePassword(currentPassword);
         if (!isValid) {
-            return res.status(400).json({ errorCode: 'CURRENT_PASSWORD_WRONG' });
+            return sendError(res, 400, 'CURRENT_PASSWORD_WRONG');
         }
 
         // Şifre politikası kontrolü
         if (typeof newPassword !== 'string' || newPassword.length < 8) {
-            return res.status(400).json({ errorCode: 'PASSWORD_TOO_SHORT' });
+            return sendError(res, 400, 'PASSWORD_TOO_SHORT');
         }
         if (!/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-            return res.status(400).json({ errorCode: 'PASSWORD_COMPLEXITY_FAILED' });
+            return sendError(res, 400, 'PASSWORD_COMPLEXITY_FAILED');
         }
 
         // Yeni şifreyi kaydet (Model hook'u hashleyecek)
@@ -389,7 +392,7 @@ router.put('/change-password', authLimiter, async (req, res) => {
         res.json({ success: true, messageCode: 'PASSWORD_CHANGED' });
     } catch (error) {
         console.error('Password change error:', error);
-        res.status(500).json({ errorCode: 'PASSWORD_CHANGE_FAILED' });
+        sendError(res, 500, 'PASSWORD_CHANGE_FAILED');
     }
 });
 
@@ -421,7 +424,7 @@ router.get('/me', (req, res) => {
 // Kullanıcı Bilgilerini Güncelle (AI Ayarları Dahil)
 router.put('/profile', async (req, res) => {
     if (!req.isAuthenticated()) {
-        return res.status(401).json({ errorCode: 'AUTH_REQUIRED' });
+        return sendError(res, 401, 'AUTH_REQUIRED');
     }
 
     try {
@@ -429,7 +432,7 @@ router.put('/profile', async (req, res) => {
         const user = await User.findByPk(req.user.id);
 
         if (!user) {
-            return res.status(404).json({ errorCode: 'USER_NOT_FOUND' });
+            return sendError(res, 404, 'USER_NOT_FOUND');
         }
 
         const updateData = {};
@@ -440,12 +443,12 @@ router.put('/profile', async (req, res) => {
             // Basit e-posta doğrulama
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             if (!emailRegex.test(email)) {
-                return res.status(400).json({ errorCode: 'INVALID_EMAIL' });
+                return sendError(res, 400, 'INVALID_EMAIL');
             }
 
             const existingUser = await User.findOne({ where: { email } });
             if (existingUser) {
-                return res.status(400).json({ errorCode: 'EMAIL_ALREADY_EXISTS' });
+                return sendError(res, 400, 'EMAIL_ALREADY_EXISTS');
             }
             updateData.email = email;
         }
@@ -453,7 +456,7 @@ router.put('/profile', async (req, res) => {
         if (trashRetentionDays !== undefined) {
             const days = parseInt(trashRetentionDays);
             if (isNaN(days) || days < 1 || days > 365) {
-                return res.status(400).json({ errorCode: 'INVALID_RETENTION_DAYS' });
+                return sendError(res, 400, 'INVALID_RETENTION_DAYS');
             }
             updateData.trashRetentionDays = days;
         }
@@ -484,7 +487,7 @@ router.put('/profile', async (req, res) => {
         });
     } catch (error) {
         console.error('Profile update error:', error);
-        res.status(500).json({ errorCode: 'PROFILE_UPDATE_FAILED' });
+        sendError(res, 500, 'PROFILE_UPDATE_FAILED');
     }
 });
 

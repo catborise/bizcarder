@@ -1,15 +1,19 @@
 const rateLimit = require('express-rate-limit');
+const { isTest, redisUrl } = require('../config/environment');
+const { redactShareTokens } = require('./httpErrors');
 
 // Use Redis store for multi-instance deployments
 // Each limiter needs its own RedisStore instance with a unique prefix
 let redisClient = null;
 let RedisStore = null;
 
-if (process.env.REDIS_URL) {
+function startRateLimitRedis() {
+    const url = redisUrl();
+    if (isTest() || !url || redisClient) return;
     try {
         RedisStore = require('rate-limit-redis').RedisStore;
         const { createClient } = require('redis');
-        redisClient = createClient({ url: process.env.REDIS_URL });
+        redisClient = createClient({ url });
         // Prevent uncaught 'error' events from crashing Node.js when Redis restarts/disconnects
         redisClient.on('error', (err) => {
             console.error('[RATE-LIMIT] Redis client error:', err.message);
@@ -30,24 +34,38 @@ if (process.env.REDIS_URL) {
     }
 }
 
+async function stopRateLimitRedis() {
+    if (redisClient?.isOpen) await redisClient.quit();
+}
+
 function createStore(prefix) {
     if (!redisClient || !RedisStore) return undefined;
     return new RedisStore({ sendCommand: (...args) => redisClient.sendCommand(args), prefix: `rl:${prefix}:` });
 }
 
 // In test environment, use a passthrough middleware to avoid rate limiting interference
-const isTest = process.env.NODE_ENV === 'test';
-const passThrough = (_req, _res, next) => next();
+const initializeLimiters = [];
+
+function createLimiter(prefix, options) {
+    if (isTest()) return (_req, _res, next) => next();
+    let limiter;
+    initializeLimiters.push(() => {
+        limiter ||= rateLimit({ ...options, store: createStore(prefix) });
+    });
+    return (req, res, next) => limiter(req, res, next);
+}
+
+function configureRateLimiters() {
+    startRateLimitRedis();
+    for (const initialize of initializeLimiters) initialize();
+}
 
 /**
  * Shared violation handler — logs the event to AuditLog then returns 429.
  */
 const violationHandler = (req, res, next, options) => {
     const { logAction } = require('../utils/logger');
-    const safeUrl = String(req.originalUrl || '').replace(
-        /(\/api\/public\/agenda\/(?:calendar\/)?)[0-9a-fA-F]{16,}(\.ics)?/g,
-        '$1[REDACTED]$2',
-    );
+    const safeUrl = redactShareTokens(req.originalUrl);
     logAction({
         action: 'RATE_LIMIT_EXCEEDED',
         details: `Rate limit exceeded: ${options.message?.error || 'Unknown limiter'}. IP: ${req.ip}, Path: ${safeUrl}`,
@@ -59,75 +77,64 @@ const violationHandler = (req, res, next, options) => {
 /**
  * General API limiter — 100 requests per minute
  */
-const apiLimiter = isTest
-    ? passThrough
-    : rateLimit({
-          windowMs: 1 * 60 * 1000,
-          limit: 100,
-          standardHeaders: 'draft-7',
-          legacyHeaders: false,
-          store: createStore('api'),
-          passOnStoreError: true,
-          message: { errorCode: 'RATE_LIMIT_EXCEEDED', error: 'Too many requests. Please try again in a minute.' },
-          handler: violationHandler,
-      });
+const apiLimiter = createLimiter('api', {
+    windowMs: 1 * 60 * 1000,
+    limit: 100,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    passOnStoreError: true,
+    message: { errorCode: 'RATE_LIMIT_EXCEEDED', error: 'Too many requests. Please try again in a minute.' },
+    handler: violationHandler,
+});
 
 /**
  * Auth limiter (brute-force protection) — 5 attempts per 15 minutes
  */
-const authLimiter = isTest
-    ? passThrough
-    : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          limit: 5,
-          standardHeaders: 'draft-7',
-          legacyHeaders: false,
-          store: createStore('auth'),
-          passOnStoreError: false,
-          message: {
-              errorCode: 'AUTH_RATE_LIMIT_EXCEEDED',
-              error: 'Login attempts limited for security. Please try again in 15 minutes.',
-          },
-          handler: violationHandler,
-      });
+const authLimiter = createLimiter('auth', {
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    passOnStoreError: false,
+    message: {
+        errorCode: 'AUTH_RATE_LIMIT_EXCEEDED',
+        error: 'Login attempts limited for security. Please try again in 15 minutes.',
+    },
+    handler: violationHandler,
+});
 
 /**
  * AI OCR limiter (cost/abuse control) — 20 per hour
  */
-const ocrLimiter = isTest
-    ? passThrough
-    : rateLimit({
-          windowMs: 60 * 60 * 1000,
-          limit: 20,
-          standardHeaders: 'draft-7',
-          legacyHeaders: false,
-          store: createStore('ocr'),
-          passOnStoreError: true,
-          message: {
-              errorCode: 'OCR_RATE_LIMIT_EXCEEDED',
-              error: 'Hourly AI analysis limit reached. Please try again later.',
-          },
-          handler: violationHandler,
-      });
+const ocrLimiter = createLimiter('ocr', {
+    windowMs: 60 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    passOnStoreError: true,
+    message: {
+        errorCode: 'OCR_RATE_LIMIT_EXCEEDED',
+        error: 'Hourly AI analysis limit reached. Please try again later.',
+    },
+    handler: violationHandler,
+});
 
-const importLimiter = isTest
-    ? passThrough
-    : rateLimit({
-          windowMs: 60 * 60 * 1000,
-          limit: 10,
-          keyGenerator: (req) => String(req.user.id),
-          standardHeaders: 'draft-7',
-          legacyHeaders: false,
-          store: createStore('import'),
-          passOnStoreError: false,
-          message: { errorCode: 'IMPORT_RATE_LIMIT_EXCEEDED' },
-          handler: violationHandler,
-      });
+const importLimiter = createLimiter('import', {
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => String(req.user.id),
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    passOnStoreError: false,
+    message: { errorCode: 'IMPORT_RATE_LIMIT_EXCEEDED' },
+    handler: violationHandler,
+});
 
 module.exports = {
     apiLimiter,
     importLimiter,
     authLimiter,
     ocrLimiter,
-    redisClient,
+    configureRateLimiters,
+    stopRateLimitRedis,
 };

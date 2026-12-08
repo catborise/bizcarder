@@ -13,14 +13,14 @@ router.get('/:filename', async (req, res, next) => {
         if (!FILENAME.test(req.params.filename)) return res.sendStatus(404);
         const url = `/uploads/${req.params.filename}`;
         const access = [{ visibility: 'public' }];
-        if (req.isAuthenticated()) access.push({ ownerId: req.user.id });
+        if (req.actor) access.push({ ownerId: req.actor.userId });
         const card = await BusinessCard.findOne({
             attributes: ['id'],
             where: {
                 deletedAt: null,
                 [Op.and]: [
                     { [Op.or]: [{ frontImageUrl: url }, { backImageUrl: url }, { logoUrl: url }] },
-                    ...(req.user?.role === 'admin' ? [] : [{ [Op.or]: access }]),
+                    ...(req.actor?.role === 'admin' ? [] : [{ [Op.or]: access }]),
                 ],
             },
         });

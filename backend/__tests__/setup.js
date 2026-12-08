@@ -40,8 +40,10 @@ module.exports = async () => {
     // Now load models with the test DB name and sync
     const sequelize = require('../config/database');
     const { connectDatabase } = require('../models');
+    const { createSessionStore } = require('../config/session');
 
     await connectDatabase();
+    createSessionStore();
     await sequelize.sync({ force: true });
     console.log(`Test DB "${dbName}" synced.`);
 };

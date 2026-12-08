@@ -28,7 +28,7 @@ const requireRole = (role) => {
             });
         }
 
-        if (req.user.role !== role) {
+        if (req.actor?.role !== role) {
             return res.status(403).json({
                 error: 'Forbidden',
                 message: 'Bu işlem için yetkiniz bulunmuyor.',

@@ -147,23 +147,21 @@ for (const [file, { ast }] of parsed) {
     bindings.set(file, names);
     modules.push({ file, local: [...local].sort(), external: [...external].sort() });
 }
-const server = parsed.get('backend/server.js');
-walk(server.ast, (node) => {
+const appFile = 'backend/app.js';
+walk(parsed.get(appFile).ast, (node) => {
     if (node.type !== 'CallExpression' || node.callee?.object?.name !== 'app' || node.callee?.property?.name !== 'use')
         return;
     const prefix = typeof literal(node.arguments[0]) === 'string' ? literal(node.arguments[0]) : '';
     for (const arg of node.arguments) {
         const request = requirePath(arg);
-        const file = request?.startsWith('.')
-            ? resolveLocal('backend/server.js', request)
-            : bindings.get('backend/server.js').get(arg.name);
+        const file = request?.startsWith('.') ? resolveLocal(appFile, request) : bindings.get(appFile).get(arg.name);
         if (file?.startsWith('backend/routes/')) mounts.push({ prefix, file, line: node.loc.start.line });
     }
 });
 const api = routes
     .flatMap((route) => {
         const prefixes =
-            route.file === 'backend/server.js' ? [{ prefix: '' }] : mounts.filter((mount) => mount.file === route.file);
+            route.file === appFile ? [{ prefix: '' }] : mounts.filter((mount) => mount.file === route.file);
         if (!prefixes.length) throw new Error(`Unresolved route mount: ${route.file}`);
         return prefixes.map(({ prefix }) => ({
             ...route,

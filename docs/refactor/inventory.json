@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "scope": "Static runtime JS/JSX imports, literal Express routes and Sequelize model declarations; middleware policies are documented separately.",
     "api": [
-        { "method": "GET", "path": "/", "file": "backend/server.js", "line": 214, "handlers": ["inline handler"] },
+        { "method": "GET", "path": "/", "file": "backend/app.js", "line": 127, "handlers": ["inline handler"] },
         {
             "method": "POST",
             "path": "/api/2fa/disable",
@@ -639,28 +639,28 @@
             "method": "PUT",
             "path": "/auth/change-password",
             "file": "backend/routes/auth.js",
-            "line": 342,
+            "line": 345,
             "handlers": ["authLimiter", "inline handler"]
         },
         {
             "method": "GET",
             "path": "/auth/config",
             "file": "backend/routes/auth.js",
-            "line": 492,
+            "line": 495,
             "handlers": ["inline handler"]
         },
         {
             "method": "POST",
             "path": "/auth/local/login",
             "file": "backend/routes/auth.js",
-            "line": 142,
+            "line": 145,
             "handlers": ["authLimiter", "inline handler"]
         },
         {
             "method": "POST",
             "path": "/auth/local/register",
             "file": "backend/routes/auth.js",
-            "line": 220,
+            "line": 223,
             "handlers": [
                 "authLimiter",
                 "[ body('username').trim().isLength({ min: 3 }).withMessage('USERNAME_TOO_SHORT'), body('email').isEmail().withMessage('INVALID_EMAIL'), body('password') .isLength({ min: 8 }) .withMessage('PASSWORD_TOO_SHORT') .matches(/[A-Z]/) .withMessage('PASSWORD_NEEDS_UPPERCASE') .matches(/[a-z]/) .withMessage('PASSWORD_NEEDS_LOWERCASE') .matches(/[0-9]/) .withMessage('PASSWORD_NEEDS_DIGIT'), body('displayName').optional().trim().isLength({ max: 50 }).withMessage('DISPLAY_NAME_TOO_LONG'), ]",
@@ -672,65 +672,59 @@
             "method": "GET",
             "path": "/auth/login",
             "file": "backend/routes/auth.js",
-            "line": 18,
+            "line": 21,
             "handlers": ["authLimiter", "inline handler"]
         },
         {
             "method": "POST",
             "path": "/auth/login/callback",
             "file": "backend/routes/auth.js",
-            "line": 35,
+            "line": 38,
             "handlers": ["authLimiter", "inline handler"]
         },
         {
             "method": "GET",
             "path": "/auth/login/fail",
             "file": "backend/routes/auth.js",
-            "line": 102,
+            "line": 105,
             "handlers": ["inline handler"]
         },
         {
             "method": "POST",
             "path": "/auth/logout",
             "file": "backend/routes/auth.js",
-            "line": 307,
+            "line": 310,
             "handlers": ["inline handler"]
         },
         {
             "method": "GET",
             "path": "/auth/me",
             "file": "backend/routes/auth.js",
-            "line": 397,
+            "line": 400,
             "handlers": ["inline handler"]
         },
         {
             "method": "GET",
             "path": "/auth/metadata.xml",
             "file": "backend/routes/auth.js",
-            "line": 118,
+            "line": 121,
             "handlers": ["inline handler"]
         },
         {
             "method": "PUT",
             "path": "/auth/profile",
             "file": "backend/routes/auth.js",
-            "line": 422,
+            "line": 425,
             "handlers": ["inline handler"]
         },
         {
             "method": "POST",
             "path": "/auth/saml/verify-2fa",
             "file": "backend/routes/auth.js",
-            "line": 68,
+            "line": 71,
             "handlers": ["authLimiter", "inline handler"]
         },
-        {
-            "method": "GET",
-            "path": "/health",
-            "file": "backend/server.js",
-            "line": 218,
-            "handlers": ["inline handler"]
-        },
+        { "method": "GET", "path": "/health", "file": "backend/app.js", "line": 131, "handlers": ["inline handler"] },
         {
             "method": "GET",
             "path": "/uploads/:filename",
@@ -1191,7 +1185,7 @@
         {
             "name": "AuditLog",
             "file": "backend/models/AuditLog.js",
-            "line": 10,
+            "line": 11,
             "fields": [
                 {
                     "name": "id",
@@ -1826,7 +1820,7 @@
             "to": "User",
             "options": "{ as: 'user', foreignKey: 'userId' }",
             "file": "backend/models/AuditLog.js",
-            "line": 90
+            "line": 91
         },
         {
             "from": "User",
@@ -1834,7 +1828,7 @@
             "to": "AuditLog",
             "options": "{ foreignKey: 'userId' }",
             "file": "backend/models/AuditLog.js",
-            "line": 91
+            "line": 92
         },
         {
             "from": "BusinessCard",
@@ -2062,11 +2056,45 @@
         }
     ],
     "modules": [
-        { "file": "backend/config/config.js", "local": [], "external": ["dotenv", "path"] },
-        { "file": "backend/config/database.js", "local": [], "external": ["sequelize"] },
+        {
+            "file": "backend/app.js",
+            "local": [
+                "backend/config/environment.js",
+                "backend/config/passport.js",
+                "backend/config/session.js",
+                "backend/middleware/auth.js",
+                "backend/middleware/csrf.js",
+                "backend/middleware/httpErrors.js",
+                "backend/middleware/rateLimiter.js",
+                "backend/middleware/requestActor.js",
+                "backend/models/index.js",
+                "backend/routes/agenda.js",
+                "backend/routes/auth.js",
+                "backend/routes/cards.js",
+                "backend/routes/dashboardTiles.js",
+                "backend/routes/interactions.js",
+                "backend/routes/logs.js",
+                "backend/routes/public.js",
+                "backend/routes/settings.js",
+                "backend/routes/tags.js",
+                "backend/routes/twoFactor.js",
+                "backend/routes/uploads.js",
+                "backend/routes/users.js",
+                "backend/utils/logger.js"
+            ],
+            "external": ["connect-flash", "cookie-parser", "cors", "express", "helmet", "morgan", "path"]
+        },
+        { "file": "backend/config/config.js", "local": ["backend/config/environment.js"], "external": [] },
+        { "file": "backend/config/database.js", "local": ["backend/config/environment.js"], "external": ["sequelize"] },
+        {
+            "file": "backend/config/environment.js",
+            "local": ["backend/config/security.js"],
+            "external": ["dotenv", "path"]
+        },
         {
             "file": "backend/config/passport.js",
             "local": [
+                "backend/config/environment.js",
                 "backend/models/index.js",
                 "backend/utils/authSession.js",
                 "backend/utils/samlCache.js",
@@ -2076,8 +2104,13 @@
         },
         { "file": "backend/config/security.js", "local": [], "external": [] },
         {
+            "file": "backend/config/session.js",
+            "local": ["backend/config/database.js", "backend/utils/logger.js"],
+            "external": ["connect-session-sequelize", "crypto", "express-session"]
+        },
+        {
             "file": "backend/controllers/agendaController.js",
-            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "local": ["backend/config/environment.js", "backend/models/index.js", "backend/utils/logger.js"],
             "external": ["crypto", "path", "pdfkit-table", "sequelize"]
         },
         {
@@ -2129,19 +2162,29 @@
         { "file": "backend/jest.config.js", "local": [], "external": [] },
         {
             "file": "backend/middleware/agendaAccess.js",
-            "local": ["backend/models/index.js"],
-            "external": ["sequelize"]
+            "local": ["backend/middleware/httpErrors.js", "backend/policies/agendaAccess.js"],
+            "external": []
         },
         { "file": "backend/middleware/auth.js", "local": [], "external": [] },
-        { "file": "backend/middleware/csrf.js", "local": [], "external": ["crypto"] },
         {
-            "file": "backend/middleware/rateLimiter.js",
-            "local": ["backend/utils/logger.js"],
-            "external": ["express-rate-limit", "rate-limit-redis", "redis"]
+            "file": "backend/middleware/csrf.js",
+            "local": ["backend/config/environment.js", "backend/middleware/httpErrors.js"],
+            "external": ["crypto"]
         },
         {
+            "file": "backend/middleware/httpErrors.js",
+            "local": ["backend/config/environment.js", "backend/utils/logger.js"],
+            "external": []
+        },
+        {
+            "file": "backend/middleware/rateLimiter.js",
+            "local": ["backend/config/environment.js", "backend/middleware/httpErrors.js", "backend/utils/logger.js"],
+            "external": ["express-rate-limit", "rate-limit-redis", "redis"]
+        },
+        { "file": "backend/middleware/requestActor.js", "local": [], "external": [] },
+        {
             "file": "backend/middleware/validator.js",
-            "local": ["backend/utils/fileSecurity.js"],
+            "local": ["backend/middleware/httpErrors.js", "backend/utils/fileSecurity.js"],
             "external": ["express-validator"]
         },
         {
@@ -2164,7 +2207,12 @@
         { "file": "backend/models/AgendaShare.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
         {
             "file": "backend/models/AuditLog.js",
-            "local": ["backend/config/database.js", "backend/models/User.js", "backend/models/index.js"],
+            "local": [
+                "backend/config/database.js",
+                "backend/config/environment.js",
+                "backend/models/User.js",
+                "backend/models/index.js"
+            ],
             "external": ["sequelize"]
         },
         {
@@ -2227,6 +2275,7 @@
             ],
             "external": []
         },
+        { "file": "backend/policies/agendaAccess.js", "local": ["backend/models/index.js"], "external": ["sequelize"] },
         {
             "file": "backend/routes/agenda.js",
             "local": [
@@ -2240,6 +2289,9 @@
         {
             "file": "backend/routes/auth.js",
             "local": [
+                "backend/config/environment.js",
+                "backend/config/session.js",
+                "backend/middleware/httpErrors.js",
                 "backend/middleware/rateLimiter.js",
                 "backend/middleware/validator.js",
                 "backend/models/index.js",
@@ -2338,44 +2390,20 @@
             ],
             "external": ["express"]
         },
+        { "file": "backend/server.js", "local": ["backend/app.js", "backend/startServer.js"], "external": [] },
         {
-            "file": "backend/server.js",
+            "file": "backend/startServer.js",
             "local": [
-                "backend/config/passport.js",
-                "backend/config/security.js",
-                "backend/middleware/auth.js",
-                "backend/middleware/csrf.js",
+                "backend/app.js",
+                "backend/config/environment.js",
+                "backend/config/session.js",
                 "backend/middleware/rateLimiter.js",
                 "backend/models/index.js",
-                "backend/routes/agenda.js",
-                "backend/routes/auth.js",
-                "backend/routes/cards.js",
-                "backend/routes/dashboardTiles.js",
-                "backend/routes/interactions.js",
-                "backend/routes/logs.js",
-                "backend/routes/public.js",
-                "backend/routes/settings.js",
-                "backend/routes/tags.js",
-                "backend/routes/twoFactor.js",
-                "backend/routes/uploads.js",
-                "backend/routes/users.js",
                 "backend/utils/logger.js",
                 "backend/utils/reminderNotifier.js",
                 "backend/utils/trashCleanup.js"
             ],
-            "external": [
-                "connect-flash",
-                "connect-session-sequelize",
-                "cookie-parser",
-                "cors",
-                "crypto",
-                "dotenv",
-                "express",
-                "express-session",
-                "helmet",
-                "morgan",
-                "path"
-            ]
+            "external": []
         },
         { "file": "backend/utils/authSession.js", "local": [], "external": ["crypto"] },
         {
@@ -2384,12 +2412,16 @@
             "external": ["crypto", "express-validator", "fs", "multer", "path", "sequelize"]
         },
         { "file": "backend/utils/duplicateMatcher.js", "local": [], "external": [] },
-        { "file": "backend/utils/encryption.js", "local": [], "external": ["crypto"] },
+        { "file": "backend/utils/encryption.js", "local": ["backend/config/environment.js"], "external": ["crypto"] },
         { "file": "backend/utils/fileSecurity.js", "local": [], "external": ["fs", "path"] },
         { "file": "backend/utils/helpers.js", "local": [], "external": [] },
         { "file": "backend/utils/importLimits.js", "local": [], "external": ["yauzl"] },
-        { "file": "backend/utils/logger.js", "local": ["backend/models/index.js"], "external": ["path", "winston"] },
-        { "file": "backend/utils/mailer.js", "local": [], "external": ["nodemailer"] },
+        {
+            "file": "backend/utils/logger.js",
+            "local": ["backend/config/environment.js", "backend/models/index.js"],
+            "external": ["path", "winston"]
+        },
+        { "file": "backend/utils/mailer.js", "local": ["backend/config/environment.js"], "external": ["nodemailer"] },
         {
             "file": "backend/utils/reminderNotifier.js",
             "local": ["backend/config/database.js", "backend/models/index.js", "backend/utils/mailer.js"],

@@ -1,3 +1,4 @@
+const { readSamlConfig } = require('./environment');
 const passport = require('passport');
 const { Strategy: SamlStrategy } = require('@node-saml/passport-saml');
 const LocalStrategy = require('passport-local').Strategy;
@@ -30,8 +31,8 @@ passport.deserializeUser(async (sessionUser, done) => {
 // SAML Stratejisi
 // NOT: Bu konfigürasyon Identity Provider (IdP) bilgilerinize göre doldurulmalıdır.
 // Geliştirme ortamında mock (sahte) bir IdP kullanılabilir veya çevre değişkenleri ile ayarlanabilir.
-const samlEntryPoint = process.env.SAML_ENTRY_POINT;
-const samlCert = process.env.SAML_CERT;
+const saml = readSamlConfig();
+const { entryPoint: samlEntryPoint, cert: samlCert } = saml;
 
 const isDummyCert = samlCert && samlCert.includes('BURAYA_IDP_SERTIFIKASINI_YAPISTIRIN');
 
@@ -44,13 +45,13 @@ if (samlEntryPoint && samlCert && !isDummyCert) {
         {
             // Temel Yapılandırma
             entryPoint: samlEntryPoint,
-            issuer: process.env.SAML_ISSUER || 'crm-bizcard-app',
-            callbackUrl: process.env.SAML_CALLBACK_URL || 'http://localhost:5000/auth/login/callback',
+            issuer: saml.issuer,
+            callbackUrl: saml.callbackUrl,
             idpCert: samlCert, // @node-saml/passport-saml için idpCert kullanılmalı
 
             // Gelişmiş Ayarlar
             identifierFormat: null, // Genellikle IdP tarafından belirlenir
-            decryptionPvk: process.env.SAML_PRIVATE_KEY || null, // Opsiyonel: Şifreli assertion kullanılıyorsa
+            decryptionPvk: saml.privateKey, // Opsiyonel: Şifreli assertion kullanılıyorsa
             signatureAlgorithm: 'sha256',
             digestAlgorithm: 'sha256',
 
@@ -122,7 +123,7 @@ if (samlEntryPoint && samlCert && !isDummyCert) {
 
                 // 4. Organizasyon Filtreleme (Filtrasyon Mantığı)
                 const orgUnitDN = getAttr('eduPersonPrimaryOrgUnitDN') || getAttr('urn:oid:1.3.6.1.4.1.5923.1.1.1.8');
-                const allowedOrgUnits = process.env.SAML_ALLOWED_ORG_UNITS;
+                const allowedOrgUnits = readSamlConfig().allowedOrgUnits;
 
                 if (!isOrgAllowed(orgUnitDN, allowedOrgUnits)) {
                     return done(null, false, { message: 'SAML_ORG_ACCESS_DENIED' });

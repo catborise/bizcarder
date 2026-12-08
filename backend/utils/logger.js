@@ -1,3 +1,4 @@
+const { isProduction } = require('../config/environment');
 const winston = require('winston');
 const { AuditLog } = require('../models');
 const path = require('path');
@@ -32,7 +33,7 @@ const logger = winston.createLogger({
 });
 
 // Geliştirme ortamında konsola da yaz
-if (process.env.NODE_ENV !== 'production') {
+if (!isProduction()) {
     logger.add(
         new winston.transports.Console({
             format: winston.format.combine(winston.format.colorize(), winston.format.simple()),

@@ -1,3 +1,4 @@
+const { readMailConfig } = require('../config/environment');
 const nodemailer = require('nodemailer');
 
 let transporter = null;
@@ -5,10 +6,7 @@ let transporter = null;
 function getTransporter() {
     if (transporter) return transporter;
 
-    const host = process.env.SMTP_HOST;
-    const port = process.env.SMTP_PORT || 587;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
+    const { host, port, user, password: pass } = readMailConfig();
 
     if (!host || !user || !pass) {
         console.warn('[MAILER] SMTP not configured. Email notifications disabled.');
@@ -30,7 +28,7 @@ async function sendEmail({ to, subject, html, text }) {
     if (!t) return null;
 
     try {
-        const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+        const { from } = readMailConfig();
         const result = await t.sendMail({ from, to, subject, html, text });
         console.log(`[MAILER] Email sent to ${to}: ${subject}`);
         return result;

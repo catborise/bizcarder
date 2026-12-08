@@ -1,3 +1,4 @@
+const { encryptionKey } = require('../config/environment');
 const crypto = require('crypto');
 
 const IV_LENGTH = 12; // GCM recommended: 12 bytes
@@ -8,7 +9,7 @@ function deriveKey(secret) {
 }
 
 // Validate encryption key at module load time
-const RAW_KEY = process.env.CRM_API_ENCRYPTION_KEY;
+const RAW_KEY = encryptionKey();
 let DERIVED_KEY = null;
 
 if (RAW_KEY) {

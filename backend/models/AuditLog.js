@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const { isTest } = require('../config/environment');
 const sequelize = require('../config/database');
 const User = require('./User');
 
@@ -39,7 +40,7 @@ const AuditLog = sequelize.define(
                 const now = Date.now();
                 writesSinceCleanup += 1;
                 if (
-                    process.env.NODE_ENV !== 'test' &&
+                    !isTest() &&
                     writesSinceCleanup < CLEANUP_BATCH_THRESHOLD &&
                     now - lastCleanupAt < CLEANUP_INTERVAL_MS
                 ) {
