@@ -2056,6 +2056,9 @@
         }
     ],
     "modules": [
+        { "file": "backend/agenda/dateTime.js", "local": [], "external": [] },
+        { "file": "backend/agenda/entryState.js", "local": ["backend/agenda/dateTime.js"], "external": [] },
+        { "file": "backend/agenda/inlineSyntax.js", "local": ["backend/agenda/dateTime.js"], "external": [] },
         {
             "file": "backend/app.js",
             "local": [
@@ -2110,12 +2113,19 @@
         },
         {
             "file": "backend/controllers/agendaController.js",
-            "local": ["backend/config/environment.js", "backend/models/index.js", "backend/utils/logger.js"],
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryState.js",
+                "backend/agenda/inlineSyntax.js",
+                "backend/config/environment.js",
+                "backend/models/index.js",
+                "backend/utils/logger.js"
+            ],
             "external": ["crypto", "path", "pdfkit-table", "sequelize"]
         },
         {
             "file": "backend/controllers/agendaShareController.js",
-            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "local": ["backend/agenda/dateTime.js", "backend/models/index.js", "backend/utils/logger.js"],
             "external": ["crypto", "sequelize"]
         },
         {
@@ -2141,7 +2151,7 @@
         },
         {
             "file": "backend/controllers/delegationController.js",
-            "local": ["backend/models/index.js", "backend/utils/logger.js"],
+            "local": ["backend/agenda/entryState.js", "backend/models/index.js", "backend/utils/logger.js"],
             "external": ["sequelize"]
         },
         {

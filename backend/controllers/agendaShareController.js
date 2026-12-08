@@ -2,15 +2,9 @@ const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { sequelize, AgendaShare, AgendaPage, AgendaEntry, AgendaEntryContact, Tag, User } = require('../models');
 const { logAction } = require('../utils/logger');
+const { dateDistanceDays, isValidDateString } = require('../agenda/dateTime');
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const HEX64_REGEX = /^[0-9a-f]{64}$/i;
-
-function isValidDateString(dateStr) {
-    if (!DATE_REGEX.test(String(dateStr || ''))) return false;
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dateStr;
-}
 
 function hashToken(rawToken) {
     return crypto.createHash('sha256').update(String(rawToken).toLowerCase()).digest('hex');
@@ -33,9 +27,7 @@ exports.createShare = async (req, res) => {
             return res.status(400).json({ errorCode: 'INVALID_SHARE_DATE_RANGE' });
         }
 
-        const diffDays =
-            (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
-            (1000 * 60 * 60 * 24);
+        const diffDays = dateDistanceDays(startDate, endDate);
         if (diffDays > 31) {
             return res.status(400).json({ errorCode: 'SHARE_RANGE_TOO_LARGE' });
         }

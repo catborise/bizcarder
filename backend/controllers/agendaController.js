@@ -4,6 +4,36 @@ const PDFDocument = require('pdfkit-table');
 const { Op } = require('sequelize');
 const { agendaTimeZone } = require('../config/environment');
 const {
+    addDays,
+    dateDistanceDays,
+    dateDistanceMs,
+    formatUtcDateForIcs,
+    getMondayOfWeek,
+    isReversedTimeRange,
+    isValidDateString,
+    isValidTime,
+    localDateTimeToUtcDate,
+    minToTime,
+    timeToMin,
+} = require('../agenda/dateTime');
+const { parseInlineSyntax } = require('../agenda/inlineSyntax');
+const {
+    formatApprovalNote,
+    getCallOutcomeChanges,
+    getDecisionChanges,
+    getEntryStatusChanges,
+    getProposalChanges,
+    getReusedCloneChanges,
+    getRolloverApprovalChanges,
+    getRolloverSourceChanges,
+    getScheduleApprovalChanges,
+    isCallOutcome,
+    isDecisionAction,
+    readCallOutcome,
+    stripCallOutcome,
+    validateProposalSchedule,
+} = require('../agenda/entryState');
+const {
     sequelize,
     AgendaPage,
     AgendaEntry,
@@ -17,8 +47,6 @@ const {
 } = require('../models');
 const { logAction } = require('../utils/logger');
 
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAX_CONTENT_LENGTH = 5000;
 const MAX_NOTES_LENGTH = 50000;
 const ROLLOVER_UNDO_TTL_MS = 30 * 1000;
@@ -77,92 +105,6 @@ function belongsToAgendaOwner(logItem, ownerId) {
     return false;
 }
 
-function isValidDateString(dateStr) {
-    if (!DATE_REGEX.test(String(dateStr || ''))) return false;
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === dateStr;
-}
-
-function addDays(dateStr, days) {
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-}
-
-function getTodayLocalStr() {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-}
-
-const CALL_OUTCOME_TAG_REGEX = /\s*\[CALL_OUTCOME:(reached|no_answer|callback_tomorrow)\]$/;
-
-/**
- * Parses secretary-friendly single-line input:
- * e.g. "14:30 @Ahmet Yılmaz bütçe görüşmesi #finans !yarın 10:00"
- */
-function parseInlineSyntax(rawText, baseDate) {
-    let text = String(rawText || '').trim();
-    let timeSlot = null;
-    let entryType = null;
-    let reminderAt = null;
-    const inlineTagNames = [];
-
-    // 1. Leading time: "14:30 " or "9.15 "
-    const timeMatch = text.match(/^([01]?\d|2[0-3])[:.]([0-5]\d)\s+([\s\S]+)$/);
-    if (timeMatch) {
-        const hh = timeMatch[1].padStart(2, '0');
-        const mm = timeMatch[2];
-        timeSlot = `${hh}:${mm}`;
-        text = timeMatch[3].trim();
-        entryType = 'schedule';
-    }
-
-    // 2. Leading type symbol: "[] ", "[ ] ", "☎ "
-    if (text.startsWith('[] ') || text.startsWith('[ ] ')) {
-        entryType = 'task';
-        text = text.replace(/^\[\s?\]\s+/, '').trim();
-    } else if (text.startsWith('☎ ') || text.toLowerCase().startsWith('[arama] ')) {
-        entryType = 'call';
-        text = text.replace(/^(☎|\[arama\])\s+/i, '').trim();
-    }
-
-    // 3. Inline #etiket tokens
-    const tagRegex = /(?:^|\s)#([\p{L}\p{N}_-]{2,32})/gu;
-    let match;
-    while ((match = tagRegex.exec(text)) !== null) {
-        inlineTagNames.push(match[1]);
-    }
-
-    // 4. Inline !hatırlatıcı: "!yarın", "!yarın 10:00", "!bugün 16:00", "!2026-11-30 09:00"
-    const remMatch = text.match(
-        /(?:^|\s)!(yarın|yarin|tomorrow|bugün|bugun|today|\d{4}-\d{2}-\d{2})(?:\s+([01]?\d|2[0-3])[:.]([0-5]\d))?(?=\s|$)/i,
-    );
-    if (remMatch) {
-        const keyword = remMatch[1].toLowerCase();
-        const hh = remMatch[2] ? remMatch[2].padStart(2, '0') : '09';
-        const mm = remMatch[3] || '00';
-        const refDate = isValidDateString(baseDate) ? baseDate : new Date().toISOString().slice(0, 10);
-        let targetDate = refDate;
-        if (keyword === 'yarın' || keyword === 'yarin' || keyword === 'tomorrow') {
-            targetDate = addDays(refDate, 1);
-        } else if (DATE_REGEX.test(keyword)) {
-            targetDate = keyword;
-        }
-        reminderAt = new Date(`${targetDate}T${hh}:${mm}:00`);
-    }
-
-    return {
-        cleanContent: text || String(rawText || '').trim(),
-        timeSlot,
-        entryType,
-        reminderAt,
-        inlineTagNames,
-    };
-}
-
 function buildEntryIncludes() {
     return [
         { model: User, as: 'createdBy', attributes: ['id', 'username', 'displayName'] },
@@ -210,10 +152,10 @@ function buildEntryIncludes() {
 function sanitizeEntryForAccess(entryInstance, access) {
     const entry = entryInstance.toJSON ? entryInstance.toJSON() : { ...entryInstance };
     if (typeof entry.content === 'string') {
-        const outcomeMatch = entry.content.match(CALL_OUTCOME_TAG_REGEX);
-        if (outcomeMatch) {
-            entry.callOutcome = outcomeMatch[1];
-            entry.content = entry.content.replace(CALL_OUTCOME_TAG_REGEX, '');
+        const outcome = readCallOutcome(entry.content);
+        if (outcome) {
+            entry.callOutcome = outcome;
+            entry.content = stripCallOutcome(entry.content);
         }
     }
     if (Array.isArray(entry.contactLinks)) {
@@ -491,16 +433,16 @@ exports.createEntry = async (req, res) => {
 
         const parsed = parseInlineSyntax(content, date);
         const finalTimeSlot = rawTimeSlot !== undefined ? rawTimeSlot : parsed.timeSlot;
-        if (finalTimeSlot && !TIME_REGEX.test(finalTimeSlot)) {
+        if (finalTimeSlot && !isValidTime(finalTimeSlot)) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
         }
         const finalEndTime = rawEndTime || null;
-        if (finalEndTime && !TIME_REGEX.test(finalEndTime)) {
+        if (finalEndTime && !isValidTime(finalEndTime)) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
         }
-        if (finalTimeSlot && finalEndTime && finalEndTime < finalTimeSlot) {
+        if (isReversedTimeRange(finalTimeSlot, finalEndTime)) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
         }
@@ -518,10 +460,7 @@ exports.createEntry = async (req, res) => {
         }
 
         const wantsApproval = requestApproval === true || rawApprovalStatus === 'pending_approval';
-        const cleanApprovalNote =
-            rawApprovalNote !== undefined && rawApprovalNote !== null
-                ? String(rawApprovalNote).trim().slice(0, 500) || null
-                : null;
+        const cleanApprovalNote = formatApprovalNote(rawApprovalNote, null);
 
         const entry = await AgendaEntry.create(
             {
@@ -705,9 +644,7 @@ exports.updateEntry = async (req, res) => {
             }
         }
 
-        const prevDate = entry.date;
-        const prevTimeSlot = entry.timeSlot;
-        const prevEndTime = entry.endTime;
+        const previousSchedule = { date: entry.date, timeSlot: entry.timeSlot, endTime: entry.endTime };
 
         if (date !== undefined) {
             if (!isValidDateString(date)) {
@@ -717,32 +654,24 @@ exports.updateEntry = async (req, res) => {
             entry.date = date;
         }
         if (timeSlot !== undefined) {
-            if (timeSlot !== null && timeSlot !== '' && !TIME_REGEX.test(timeSlot)) {
+            if (timeSlot !== null && timeSlot !== '' && !isValidTime(timeSlot)) {
                 await t.rollback();
                 return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
             }
             entry.timeSlot = timeSlot || null;
         }
         if (endTime !== undefined) {
-            if (endTime !== null && endTime !== '' && !TIME_REGEX.test(endTime)) {
+            if (endTime !== null && endTime !== '' && !isValidTime(endTime)) {
                 await t.rollback();
                 return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
             }
             entry.endTime = endTime || null;
         }
-        if (entry.timeSlot && entry.endTime && entry.endTime < entry.timeSlot) {
+        if (isReversedTimeRange(entry.timeSlot, entry.endTime)) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
         }
-        if (
-            !isOwner &&
-            entry.approvalStatus === 'approved' &&
-            (entry.date !== prevDate || entry.timeSlot !== prevTimeSlot || entry.endTime !== prevEndTime)
-        ) {
-            entry.approvalStatus = 'pending_approval';
-            entry.approvedByUserId = null;
-            entry.approvedAt = null;
-        }
+        Object.assign(entry, getScheduleApprovalChanges(entry, previousSchedule, isOwner));
         if (content !== undefined) {
             if (!String(content).trim()) {
                 await t.rollback();
@@ -759,15 +688,12 @@ exports.updateEntry = async (req, res) => {
             if (allowedTypes.includes(entryType)) entry.entryType = entryType;
         }
         if (status !== undefined) {
-            const allowedStatuses = ['open', 'done', 'migrated', 'cancelled'];
-            if (!allowedStatuses.includes(status)) {
+            const changes = getEntryStatusChanges(entry, status);
+            if (!changes) {
                 await t.rollback();
                 return res.status(400).json({ errorCode: 'INVALID_AGENDA_STATUS' });
             }
-            entry.status = status;
-            if (status === 'open' && typeof entry.content === 'string') {
-                entry.content = entry.content.replace(CALL_OUTCOME_TAG_REGEX, '');
-            }
+            Object.assign(entry, changes);
         }
         if (priority !== undefined) {
             entry.priority = Math.min(5, Math.max(1, Number(priority) || 3));
@@ -956,8 +882,7 @@ exports.recordCallOutcome = async (req, res) => {
     }
 
     const { outcome, outcomeNote } = req.body || {};
-    const allowedOutcomes = ['reached', 'no_answer', 'callback_tomorrow'];
-    if (!allowedOutcomes.includes(outcome)) {
+    if (!isCallOutcome(outcome)) {
         return res.status(400).json({ errorCode: 'INVALID_CALL_OUTCOME' });
     }
 
@@ -979,29 +904,18 @@ exports.recordCallOutcome = async (req, res) => {
             return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
         }
 
-        if (entry.entryType !== 'call') {
+        const {
+            changes,
+            cleanContent: cleanBaseContent,
+            followUpDate,
+            errorCode,
+        } = getCallOutcomeChanges(entry, outcome);
+        if (errorCode) {
             await t.rollback();
-            return res.status(400).json({ errorCode: 'CALL_OUTCOME_ONLY_FOR_CALL_ENTRIES' });
+            return res.status(errorCode === 'AGENDA_CALL_ALREADY_RESOLVED' ? 409 : 400).json({ errorCode });
         }
-
-        if (entry.status !== 'open') {
-            await t.rollback();
-            return res.status(409).json({ errorCode: 'AGENDA_CALL_ALREADY_RESOLVED' });
-        }
-
-        const cleanBaseContent = String(entry.content || '').replace(CALL_OUTCOME_TAG_REGEX, '');
         let followUpEntryId = null;
-        let followUpDate = null;
-
-        if (outcome === 'callback_tomorrow') {
-            const todayStr = getTodayLocalStr();
-            const baseDateForFollowUp = entry.date > todayStr ? entry.date : todayStr;
-            followUpDate = addDays(baseDateForFollowUp, 1);
-            entry.migratedToDate = followUpDate;
-        }
-
-        entry.status = 'done';
-        entry.content = `${cleanBaseContent} [CALL_OUTCOME:${outcome}]`;
+        Object.assign(entry, changes);
         entry.updatedByUserId = actorUserId;
         await entry.save({ transaction: t });
 
@@ -1059,12 +973,8 @@ exports.recordCallOutcome = async (req, res) => {
 
                 followUpEntryId = clone.id;
             } else {
-                existingClone.isPrivate = Boolean(existingClone.isPrivate || entry.isPrivate);
-                if (existingClone.deletedAt !== null && isOwner) {
-                    existingClone.deletedAt = null;
-                    existingClone.status = 'open';
-                    existingClone.updatedByUserId = actorUserId;
-                }
+                const { changes: cloneChanges } = getReusedCloneChanges(existingClone, entry, isOwner, actorUserId);
+                Object.assign(existingClone, cloneChanges);
                 await existingClone.save({ transaction: t });
                 followUpEntryId = existingClone.id;
             }
@@ -1212,7 +1122,7 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             }
         }
 
-        const dateDeltaMs = new Date(`${toDate}T00:00:00Z`).getTime() - new Date(`${fromDate}T00:00:00Z`).getTime();
+        const dateDeltaMs = dateDistanceMs(fromDate, toDate);
 
         // Lock source rows first (without outer join includes)
         const lockedSources = await AgendaEntry.findAll({
@@ -1265,7 +1175,7 @@ exports.migrateUnfinishedEntries = async (req, res) => {
             }
 
             if (!existingClone) {
-                const carryPending = source.approvalStatus === 'pending_approval';
+                const approval = getRolloverApprovalChanges(source, shouldClearTime);
                 // CRITICAL SECURITY FIX (K3): Preserve original createdByUserId so a substitute rolling over
                 // the principal's entry cannot gain authorship to edit/delete the principal's text on the next day!
                 const clone = await AgendaEntry.create(
@@ -1285,25 +1195,13 @@ exports.migrateUnfinishedEntries = async (req, res) => {
                         migratedFromEntryId: source.id,
                         isPrivate: source.isPrivate,
                         sortOrder: source.sortOrder,
-                        approvalStatus: carryPending ? 'pending_approval' : 'none',
-                        proposedDate: carryPending && !shouldClearTime ? source.proposedDate : null,
-                        proposedTimeSlot: carryPending && !shouldClearTime ? source.proposedTimeSlot : null,
-                        proposedEndTime: carryPending && !shouldClearTime ? source.proposedEndTime : null,
-                        approvalNote: carryPending ? source.approvalNote : null,
+                        ...approval.target,
                     },
                     { transaction: t },
                 );
 
-                if (carryPending) {
-                    await source.update(
-                        {
-                            approvalStatus: 'none',
-                            proposedDate: null,
-                            proposedTimeSlot: null,
-                            proposedEndTime: null,
-                        },
-                        { transaction: t },
-                    );
+                if (approval.source) {
+                    await source.update(approval.source, { transaction: t });
                 }
 
                 if (contactLinks.length > 0) {
@@ -1338,13 +1236,9 @@ exports.migrateUnfinishedEntries = async (req, res) => {
                     prevUpdatedByUserId: existingClone.updatedByUserId,
                 };
                 // Never downgrade privacy on an existing target clone (Kritik-3)
-                existingClone.isPrivate = Boolean(existingClone.isPrivate || source.isPrivate);
-                if (existingClone.deletedAt !== null && isOwner) {
-                    existingClone.deletedAt = null;
-                    existingClone.status = 'open';
-                    existingClone.updatedByUserId = actorUserId;
-                    migratedIds.push(existingClone.id);
-                }
+                const { changes, restored } = getReusedCloneChanges(existingClone, source, isOwner, actorUserId);
+                Object.assign(existingClone, changes);
+                if (restored) migratedIds.push(existingClone.id);
                 await existingClone.save({ transaction: t });
                 reusedClones.push({
                     ...prevCloneSnapshot,
@@ -1352,8 +1246,7 @@ exports.migrateUnfinishedEntries = async (req, res) => {
                 });
             }
 
-            source.status = 'migrated';
-            source.migratedToDate = toDate;
+            Object.assign(source, getRolloverSourceChanges(toDate));
             source.updatedByUserId = actorUserId;
             await source.save({ transaction: t });
             sourceIds.push(source.id);
@@ -1542,8 +1435,7 @@ exports.undoMigrateEntries = async (req, res) => {
 
         const revertedSourceIds = [];
         for (const source of lockedSources) {
-            source.status = 'open';
-            source.migratedToDate = null;
+            Object.assign(source, getRolloverSourceChanges(null));
             source.updatedByUserId = actorUserId;
             await source.save({ transaction: t });
             revertedSourceIds.push(source.id);
@@ -1862,9 +1754,7 @@ exports.getRangePages = async (req, res) => {
             return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE_RANGE' });
         }
 
-        const diffDays =
-            (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
-            (1000 * 60 * 60 * 24);
+        const diffDays = dateDistanceDays(startDate, endDate);
         if (diffDays > 31) {
             return res.status(400).json({ errorCode: 'AGENDA_RANGE_TOO_LARGE' });
         }
@@ -1937,9 +1827,7 @@ exports.exportAgendaPdf = async (req, res) => {
             return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE_RANGE' });
         }
 
-        const diffDays =
-            (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
-            (1000 * 60 * 60 * 24);
+        const diffDays = dateDistanceDays(startDate, endDate);
         if (diffDays > 31) {
             return res.status(400).json({ errorCode: 'AGENDA_RANGE_TOO_LARGE' });
         }
@@ -2259,52 +2147,6 @@ function foldIcsLine(line) {
     return chunks.join('\r\n');
 }
 
-function getTimeZoneOffsetMs(utcDate, timeZone) {
-    try {
-        const parts = new Intl.DateTimeFormat('en-US', {
-            timeZone,
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hourCycle: 'h23',
-        }).formatToParts(utcDate);
-        const map = {};
-        for (const p of parts) {
-            if (p.type !== 'literal') map[p.type] = Number(p.value);
-        }
-        const asUtcMs = Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second);
-        return asUtcMs - utcDate.getTime();
-    } catch {
-        // Fallback to Europe/Istanbul (+03:00)
-        return 3 * 60 * 60 * 1000;
-    }
-}
-
-function localDateTimeToUtcDate(dateStr, timeStr, addMinutes = 0, timeZone = 'Europe/Istanbul') {
-    const [yr, mo, dy] = String(dateStr || '2026-01-01')
-        .split('-')
-        .map(Number);
-    const [hh, mm] = String(timeStr || '09:00')
-        .split(':')
-        .map(Number);
-    const wallClockAsUtcMs = Date.UTC(yr, (mo || 1) - 1, dy || 1, hh || 0, mm || 0, 0) + addMinutes * 60 * 1000;
-    const guessDate = new Date(wallClockAsUtcMs);
-    const offset1 = getTimeZoneOffsetMs(guessDate, timeZone);
-    const adjusted = new Date(wallClockAsUtcMs - offset1);
-    const offset2 = getTimeZoneOffsetMs(adjusted, timeZone);
-    return new Date(wallClockAsUtcMs - offset2);
-}
-
-function formatUtcDateForIcs(dateObj) {
-    return dateObj
-        .toISOString()
-        .replace(/[-:]/g, '')
-        .replace(/\.\d{3}Z$/, 'Z');
-}
-
 function buildIcsCalendar(
     entries,
     { maskPrivateAsBusy = false, calendarName = 'Bizcarder Ajanda', includeRefreshHeader = false } = {},
@@ -2419,9 +2261,7 @@ exports.exportAgendaIcs = async (req, res) => {
             if (!isValidDateString(endDate) || endDate < startDate) {
                 return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE_RANGE' });
             }
-            const diffDays =
-                (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
-                (1000 * 60 * 60 * 24);
+            const diffDays = dateDistanceDays(startDate, endDate);
             if (diffDays > 31) {
                 return res.status(400).json({ errorCode: 'AGENDA_RANGE_TOO_LARGE' });
             }
@@ -2633,61 +2473,19 @@ exports.proposeEntry = async (req, res) => {
             return res.status(404).json({ errorCode: 'AGENDA_ENTRY_NOT_FOUND' });
         }
 
-        const { proposedDate, proposedTimeSlot, proposedEndTime, approvalNote } = req.body || {};
-
-        if (
-            proposedDate !== undefined &&
-            proposedDate !== null &&
-            proposedDate !== '' &&
-            !isValidDateString(proposedDate)
-        ) {
+        const proposal = req.body || {};
+        const scheduleError = validateProposalSchedule(proposal);
+        if (scheduleError) {
             await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+            return res.status(400).json({ errorCode: scheduleError });
         }
-        if (
-            proposedTimeSlot !== undefined &&
-            proposedTimeSlot !== null &&
-            proposedTimeSlot !== '' &&
-            !TIME_REGEX.test(proposedTimeSlot)
-        ) {
-            await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
-        }
-        if (
-            proposedEndTime !== undefined &&
-            proposedEndTime !== null &&
-            proposedEndTime !== '' &&
-            !TIME_REGEX.test(proposedEndTime)
-        ) {
-            await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
-        }
-
-        const nextTime = proposedTimeSlot || null;
-        const nextEnd = proposedEndTime || null;
-        if (nextTime && nextEnd && nextEnd < nextTime) {
+        if (isReversedTimeRange(proposal.proposedTimeSlot, proposal.proposedEndTime)) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
         }
 
-        const cleanNote =
-            approvalNote !== undefined && approvalNote !== null
-                ? String(approvalNote).trim().slice(0, 500) || null
-                : entry.approvalNote;
-
-        await entry.update(
-            {
-                approvalStatus: 'pending_approval',
-                proposedDate: proposedDate || null,
-                proposedTimeSlot: nextTime,
-                proposedEndTime: nextEnd,
-                approvalNote: cleanNote,
-                approvedByUserId: null,
-                approvedAt: null,
-                updatedByUserId: actorUserId,
-            },
-            { transaction: t },
-        );
+        const changes = getProposalChanges(entry, proposal);
+        await entry.update({ ...changes, updatedByUserId: actorUserId }, { transaction: t });
 
         await t.commit();
 
@@ -2695,7 +2493,7 @@ exports.proposeEntry = async (req, res) => {
 
         await logAction({
             action: 'AGENDA_PROPOSAL_SUBMITTED',
-            details: `Saat önerisi gönderildi (id=${entry.id}, target=${proposedDate || entry.date} ${nextTime || ''}, ownerId=${ownerId}, actorId=${actorUserId})`,
+            details: `Saat önerisi gönderildi (id=${entry.id}, target=${changes.proposedDate || entry.date} ${changes.proposedTimeSlot || ''}, ownerId=${ownerId}, actorId=${actorUserId})`,
             req,
         });
 
@@ -2721,9 +2519,9 @@ exports.decideEntry = async (req, res) => {
             return res.status(400).json({ errorCode: 'INVALID_ENTRY_ID' });
         }
 
-        const { action, proposedDate, proposedTimeSlot, proposedEndTime, approvalNote, expectedUpdatedAt } =
-            req.body || {};
-        if (!['approve', 'reschedule', 'reject'].includes(action)) {
+        const proposal = req.body || {};
+        const { action, expectedUpdatedAt } = proposal;
+        if (!isDecisionAction(action)) {
             await t.rollback();
             return res.status(400).json({ errorCode: 'INVALID_DECISION_ACTION' });
         }
@@ -2750,86 +2548,22 @@ exports.decideEntry = async (req, res) => {
             }
         }
 
-        if (
-            proposedDate !== undefined &&
-            proposedDate !== null &&
-            proposedDate !== '' &&
-            !isValidDateString(proposedDate)
-        ) {
+        const scheduleError = validateProposalSchedule(proposal);
+        if (scheduleError) {
             await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE' });
+            return res.status(400).json({ errorCode: scheduleError });
         }
-        if (
-            proposedTimeSlot !== undefined &&
-            proposedTimeSlot !== null &&
-            proposedTimeSlot !== '' &&
-            !TIME_REGEX.test(proposedTimeSlot)
-        ) {
+
+        const updates = getDecisionChanges(entry, action, proposal);
+        if (!updates) {
             await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
-        }
-        if (
-            proposedEndTime !== undefined &&
-            proposedEndTime !== null &&
-            proposedEndTime !== '' &&
-            !TIME_REGEX.test(proposedEndTime)
-        ) {
-            await t.rollback();
-            return res.status(400).json({ errorCode: 'INVALID_TIME_SLOT' });
+            return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
         }
 
-        const cleanNote =
-            approvalNote !== undefined && approvalNote !== null
-                ? String(approvalNote).trim().slice(0, 500) || null
-                : entry.approvalNote;
-
-        const updates = {
-            approvedByUserId: actorUserId,
-            approvedAt: new Date(),
-            updatedByUserId: actorUserId,
-            approvalNote: cleanNote,
-            proposedDate: null,
-            proposedTimeSlot: null,
-            proposedEndTime: null,
-        };
-
-        if (action === 'approve') {
-            const finalTime = entry.proposedTimeSlot || entry.timeSlot;
-            let finalEnd = entry.proposedEndTime || entry.endTime;
-            if (entry.proposedTimeSlot && !entry.proposedEndTime && finalEnd && finalEnd < finalTime) {
-                finalEnd = null;
-            }
-            if (finalTime && finalEnd && finalEnd < finalTime) {
-                await t.rollback();
-                return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
-            }
-            updates.approvalStatus = 'approved';
-            if (entry.proposedDate) updates.date = entry.proposedDate;
-            if (entry.proposedTimeSlot) {
-                updates.timeSlot = entry.proposedTimeSlot;
-                updates.entryType = 'schedule';
-            }
-            updates.endTime = finalEnd;
-        } else if (action === 'reschedule') {
-            const nextDate = proposedDate || entry.proposedDate || entry.date;
-            const nextTime =
-                proposedTimeSlot !== undefined ? proposedTimeSlot || null : entry.proposedTimeSlot || entry.timeSlot;
-            const nextEnd =
-                proposedEndTime !== undefined ? proposedEndTime || null : entry.proposedEndTime || entry.endTime;
-            if (nextTime && nextEnd && nextEnd < nextTime) {
-                await t.rollback();
-                return res.status(400).json({ errorCode: 'INVALID_TIME_RANGE' });
-            }
-            updates.approvalStatus = 'approved';
-            updates.date = nextDate;
-            updates.timeSlot = nextTime;
-            updates.endTime = nextEnd;
-            if (nextTime) updates.entryType = 'schedule';
-        } else {
-            updates.approvalStatus = 'rejected';
-        }
-
-        await entry.update(updates, { transaction: t });
+        await entry.update(
+            { ...updates, approvedByUserId: actorUserId, approvedAt: new Date(), updatedByUserId: actorUserId },
+            { transaction: t },
+        );
         await t.commit();
 
         const fullEntry = await AgendaEntry.findByPk(entry.id, { include: buildEntryIncludes() });
@@ -2847,18 +2581,6 @@ exports.decideEntry = async (req, res) => {
         return res.status(500).json({ errorCode: 'AGENDA_DECISION_FAILED' });
     }
 };
-
-function timeToMin(hhmm) {
-    const [h, m] = String(hhmm).split(':').map(Number);
-    return h * 60 + m;
-}
-
-function minToTime(totalMinutes) {
-    const clamped = Math.max(0, Math.min(23 * 60 + 59, totalMinutes));
-    const h = String(Math.floor(clamped / 60)).padStart(2, '0');
-    const m = String(clamped % 60).padStart(2, '0');
-    return `${h}:${m}`;
-}
 
 function hashFeedToken(rawToken) {
     return crypto.createHash('sha256').update(String(rawToken).toLowerCase()).digest('hex');
@@ -2879,9 +2601,7 @@ exports.getFreeBusy = async (req, res) => {
             return res.status(400).json({ errorCode: 'INVALID_AGENDA_DATE_RANGE' });
         }
 
-        const diffDays =
-            (new Date(`${endDate}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) /
-            (1000 * 60 * 60 * 24);
+        const diffDays = dateDistanceDays(startDate, endDate);
         if (diffDays > 14) {
             return res.status(400).json({ errorCode: 'AGENDA_RANGE_TOO_LARGE' });
         }
@@ -3083,14 +2803,6 @@ exports.getPublicCalendarFeed = async (req, res) => {
         return res.status(500).send('Calendar Feed Error');
     }
 };
-
-function getMondayOfWeek(dateStr) {
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    const day = d.getUTCDay(); // 0=Sun..6=Sat
-    const diff = day === 0 ? -6 : 1 - day;
-    d.setUTCDate(d.getUTCDate() + diff);
-    return d.toISOString().slice(0, 10);
-}
 
 /**
  * GET /api/agenda/briefing?date=YYYY-MM-DD&weekStart=YYYY-MM-DD

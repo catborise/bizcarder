@@ -22,7 +22,7 @@ Bu aşamada uygulama ve sunucu yaşam döngüsü ayrıldı, ortam yapılandırma
 
 ## P1 · Ajanda backend’i
 
-- [ ] **R09** Tarih ve saat işlemlerini, hızlı giriş ayrıştırıcısını ve durum geçişlerini bağımsız, test edilebilir iş kurallarına çıkar.
+- [x] **R09** Tarih ve saat işlemlerini, hızlı giriş ayrıştırıcısını ve durum geçişlerini bağımsız, test edilebilir iş kurallarına çıkar. [Ajanda kuralları](ARCHITECTURE.md#ajanda-iş-kuralları)
 - [ ] **R10** Günlük sayfa, not ve kayıt işlemlerini ayrı servislere taşı.
 - [ ] **R11** Onay, yeniden planlama, arama sonucu ve devir–geri alma süreçlerini kendi servislerine ayır.
 - [ ] **R12** PDF, ICS, takvim aboneliği ve brifing üretimini ayrı modüllere taşı.

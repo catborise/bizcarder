@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, AgendaDelegation, AgendaEntry, AgendaPage, Tag, User } = require('../models');
 const { logAction } = require('../utils/logger');
+const { stripCallOutcome } = require('../agenda/entryState');
 
 const MAX_DELEGATION_DAYS = 365;
 
@@ -339,7 +340,7 @@ exports.getDelegationHandover = async (req, res) => {
         const cleanEntry = (e) => {
             const plain = e.toJSON ? e.toJSON() : { ...e };
             if (typeof plain.content === 'string') {
-                plain.content = plain.content.replace(/\s*\[CALL_OUTCOME:(reached|no_answer|callback_tomorrow)\]$/, '');
+                plain.content = stripCallOutcome(plain.content);
             }
             return plain;
         };

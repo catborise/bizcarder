@@ -39,6 +39,12 @@ flowchart LR
 - Passport oturumu doğruladıktan sonra `req.actor`, işlemi yapan kullanıcının `userId` ve `role` alanlarını taşır. Ajanda politikası bu kimliği hedef sahiple karşılaştırır ve gerekiyorsa vekâleti doğrular. Servisler için `req.agendaAccess` ayrıca `ownerId`, `actorUserId`, izin ve vekâlet bilgisini taşır. [İstek aktörü](../../backend/middleware/requestActor.js) · [Ajanda politikası](../../backend/policies/agendaAccess.js) · [Erişim matrisi](ACCESS_MATRIX.md)
 - Kodlu HTTP hataları `errorCode` alanını kullanır. Doğrulama yanıtları mevcut `error`, `message` ve `details` alanlarını içerir. Eski oturum/yetki yanıtları ve beklenmeyen sunucu hataları kendi mevcut biçimlerini korur. Beklenmeyen hatalarda üretim yanıtı genel bir mesaj taşır, ayrıntılı hata geliştirme yanıtında yer alır. [HTTP hata sözleşmesi](../../backend/middleware/httpErrors.js) · [Doğrulama middleware’i](../../backend/middleware/validator.js)
 
+## Ajanda iş kuralları
+
+- Tarih doğrulama, tarih aralığı hesabı, hafta başlangıcı, saat karşılaştırması ve ICS saat dilimi dönüşümü ortak modüldedir. Ajanda controller’ı ile sayfa paylaşımı aynı tarih kurallarını kullanır. [Tarih ve saat](../../backend/agenda/dateTime.js)
+- Hızlı giriş ayrıştırıcısı saat, kayıt türü, hatırlatma zamanı ve etiketleri çıkarır. Kişi ve etiket ilişkilerinin aranması controller’da yapılır. [Hızlı giriş](../../backend/agenda/inlineSyntax.js)
+- Kayıt durum değişiklikleri, arama sonucu, onay ve devir kuralları uygulanacak alanları hesaplar. Controller izinleri, veritabanı işlemlerini, kilitleri ve HTTP sonuçlarını yönetir. [Kayıt durum kuralları](../../backend/agenda/entryState.js) · [Birim testleri](../../backend/__tests__/agenda/rules.test.js)
+
 ## Veri sahipliği
 
 | Veri                    | Saklandığı yer ve sınırı                                                                                                                                                                                                                                                                                                                                                                |
