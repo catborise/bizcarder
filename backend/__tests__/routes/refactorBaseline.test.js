@@ -283,4 +283,50 @@ describe('P0 refactor behavior contracts', () => {
         expect(expiredResponse.body).toEqual(missingResponse.body);
         expect(expiredResponse.headers['cache-control']).toBe('no-store');
     });
+
+    test('B13 undo restores the privacy and deletion state of a reused target entry', async () => {
+        const fromDate = '2030-02-07';
+        const toDate = '2030-02-08';
+        const source = await AgendaEntry.create({
+            ownerId: owner.id,
+            createdByUserId: owner.id,
+            date: fromDate,
+            entryType: 'task',
+            content: 'private source',
+            isPrivate: true,
+        });
+        const deletedAt = new Date('2026-01-01T00:00:00Z');
+        const target = await AgendaEntry.create({
+            ownerId: owner.id,
+            createdByUserId: owner.id,
+            updatedByUserId: writer.id,
+            date: toDate,
+            entryType: 'task',
+            content: 'existing target',
+            migratedFromEntryId: source.id,
+            status: 'cancelled',
+            isPrivate: false,
+            deletedAt,
+        });
+
+        const migrated = await ownerAgent
+            .post('/api/agenda/entries/migrate-unfinished')
+            .send({ fromDate, toDate, entryIds: [source.id] })
+            .expect(200);
+        expect(migrated.body.createdCloneIds).toEqual([target.id]);
+        expect(await target.reload()).toMatchObject({ isPrivate: true, status: 'open', deletedAt: null });
+
+        await ownerAgent
+            .post('/api/agenda/entries/undo-migrate')
+            .send({ undoToken: migrated.body.undoToken })
+            .expect(200);
+
+        expect(await target.reload()).toMatchObject({
+            isPrivate: false,
+            status: 'cancelled',
+            deletedAt,
+            updatedByUserId: writer.id,
+        });
+        expect(await source.reload()).toMatchObject({ status: 'open', migratedToDate: null });
+    });
 });

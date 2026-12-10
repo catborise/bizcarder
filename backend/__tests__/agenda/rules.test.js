@@ -115,7 +115,7 @@ describe('agenda entry state changes', () => {
         );
     });
 
-    test('rollover and undo preserve target privacy and only owners can restore a deleted clone', () => {
+    test('rollover preserves target privacy and only owners can restore a deleted clone', () => {
         expect(getRolloverSourceChanges('2030-01-06')).toEqual({ status: 'migrated', migratedToDate: '2030-01-06' });
         expect(getRolloverSourceChanges(null)).toEqual({ status: 'open', migratedToDate: null });
         const clone = { isPrivate: true, deletedAt: new Date(0) };

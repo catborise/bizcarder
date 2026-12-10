@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const { sequelize, AgendaDelegation, AgendaEntry, AgendaPage, Tag, User } = require('../models');
 const { logAction } = require('../utils/logger');
 const { stripCallOutcome } = require('../agenda/entryState');
+const { entryScope } = require('../agenda/entryQueries');
 
 const MAX_DELEGATION_DAYS = 365;
 
@@ -245,7 +246,7 @@ exports.getDelegationHandover = async (req, res) => {
                 : plannedEndMs;
         const windowEnd = new Date(effectiveEndMs);
         // Strict privacy rule: only the agenda principal can ever view isPrivate entries
-        const privacyFilter = isPrincipal ? {} : { isPrivate: false };
+        const access = { ownerId, isOwner: isPrincipal };
 
         const entryAttributes = [
             'id',
@@ -275,16 +276,13 @@ exports.getDelegationHandover = async (req, res) => {
             },
         ];
 
-        const createdWhere = {
-            ownerId,
+        const createdWhere = entryScope(access, {
             createdByUserId: delegateId,
             deletedAt: null,
             createdAt: { [Op.between]: [windowStart, windowEnd] },
-            ...privacyFilter,
-        };
+        });
 
-        const updatedWhere = {
-            ownerId,
+        const updatedWhere = entryScope(access, {
             updatedByUserId: delegateId,
             deletedAt: null,
             updatedAt: { [Op.between]: [windowStart, windowEnd] },
@@ -293,8 +291,7 @@ exports.getDelegationHandover = async (req, res) => {
                 { createdByUserId: null },
                 { createdAt: { [Op.lt]: windowStart } },
             ],
-            ...privacyFilter,
-        };
+        });
 
         const pagesWhere = {
             ownerId,

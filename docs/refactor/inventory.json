@@ -2057,8 +2057,152 @@
     ],
     "modules": [
         { "file": "backend/agenda/dateTime.js", "local": [], "external": [] },
+        {
+            "file": "backend/agenda/entryAccess.js",
+            "local": ["backend/agenda/entryState.js", "backend/models/index.js"],
+            "external": []
+        },
+        {
+            "file": "backend/agenda/entryQueries.js",
+            "local": ["backend/agenda/entryAccess.js", "backend/models/index.js"],
+            "external": ["sequelize"]
+        },
         { "file": "backend/agenda/entryState.js", "local": ["backend/agenda/dateTime.js"], "external": [] },
+        {
+            "file": "backend/agenda/icsFormat.js",
+            "local": ["backend/agenda/dateTime.js", "backend/config/environment.js"],
+            "external": []
+        },
         { "file": "backend/agenda/inlineSyntax.js", "local": ["backend/agenda/dateTime.js"], "external": [] },
+        {
+            "file": "backend/agenda/services/availability.js",
+            "local": ["backend/agenda/dateTime.js", "backend/agenda/services/errors.js", "backend/models/index.js"],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/briefing.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/calendarFeed.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/icsFormat.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["crypto", "sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/calls.js",
+            "local": [
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/entryState.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/decisions.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/entryState.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/entries.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/entryState.js",
+                "backend/agenda/inlineSyntax.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        { "file": "backend/agenda/services/errors.js", "local": [], "external": [] },
+        {
+            "file": "backend/agenda/services/ics.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/icsFormat.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/lookup.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/notes.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": []
+        },
+        {
+            "file": "backend/agenda/services/pages.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/agenda/services/pdf.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryAccess.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/services/errors.js"
+            ],
+            "external": ["path", "pdfkit-table"]
+        },
+        {
+            "file": "backend/agenda/services/rollover.js",
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/entryState.js",
+                "backend/agenda/services/errors.js",
+                "backend/models/index.js"
+            ],
+            "external": ["crypto", "sequelize"]
+        },
         {
             "file": "backend/app.js",
             "local": [
@@ -2114,18 +2258,32 @@
         {
             "file": "backend/controllers/agendaController.js",
             "local": [
-                "backend/agenda/dateTime.js",
-                "backend/agenda/entryState.js",
-                "backend/agenda/inlineSyntax.js",
-                "backend/config/environment.js",
-                "backend/models/index.js",
+                "backend/agenda/services/availability.js",
+                "backend/agenda/services/briefing.js",
+                "backend/agenda/services/calendarFeed.js",
+                "backend/agenda/services/calls.js",
+                "backend/agenda/services/decisions.js",
+                "backend/agenda/services/entries.js",
+                "backend/agenda/services/errors.js",
+                "backend/agenda/services/ics.js",
+                "backend/agenda/services/lookup.js",
+                "backend/agenda/services/notes.js",
+                "backend/agenda/services/pages.js",
+                "backend/agenda/services/pdf.js",
+                "backend/agenda/services/rollover.js",
+                "backend/middleware/httpErrors.js",
                 "backend/utils/logger.js"
             ],
-            "external": ["crypto", "path", "pdfkit-table", "sequelize"]
+            "external": []
         },
         {
             "file": "backend/controllers/agendaShareController.js",
-            "local": ["backend/agenda/dateTime.js", "backend/models/index.js", "backend/utils/logger.js"],
+            "local": [
+                "backend/agenda/dateTime.js",
+                "backend/agenda/entryQueries.js",
+                "backend/models/index.js",
+                "backend/utils/logger.js"
+            ],
             "external": ["crypto", "sequelize"]
         },
         {
@@ -2151,7 +2309,12 @@
         },
         {
             "file": "backend/controllers/delegationController.js",
-            "local": ["backend/agenda/entryState.js", "backend/models/index.js", "backend/utils/logger.js"],
+            "local": [
+                "backend/agenda/entryQueries.js",
+                "backend/agenda/entryState.js",
+                "backend/models/index.js",
+                "backend/utils/logger.js"
+            ],
             "external": ["sequelize"]
         },
         {

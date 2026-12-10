@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const { sequelize, AgendaShare, AgendaPage, AgendaEntry, AgendaEntryContact, Tag, User } = require('../models');
 const { logAction } = require('../utils/logger');
 const { dateDistanceDays, isValidDateString } = require('../agenda/dateTime');
+const { entryScope } = require('../agenda/entryQueries');
 
 const HEX64_REGEX = /^[0-9a-f]{64}$/i;
 
@@ -250,12 +251,10 @@ exports.getPublicSharedAgenda = async (req, res) => {
                     'priority',
                     'migratedToDate',
                 ],
-                where: {
-                    ownerId: share.ownerId,
-                    date: { [Op.between]: [share.startDate, share.endDate] },
-                    deletedAt: null,
-                    isPrivate: false,
-                },
+                where: entryScope(
+                    { ownerId: share.ownerId, isOwner: false },
+                    { date: { [Op.between]: [share.startDate, share.endDate] }, deletedAt: null },
+                ),
                 include: [
                     { model: User, as: 'createdBy', attributes: ['displayName'] },
                     {

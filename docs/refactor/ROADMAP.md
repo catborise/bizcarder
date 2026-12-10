@@ -23,12 +23,12 @@ Bu aşamada uygulama ve sunucu yaşam döngüsü ayrıldı, ortam yapılandırma
 ## P1 · Ajanda backend’i
 
 - [x] **R09** Tarih ve saat işlemlerini, hızlı giriş ayrıştırıcısını ve durum geçişlerini bağımsız, test edilebilir iş kurallarına çıkar. [Ajanda kuralları](ARCHITECTURE.md#ajanda-iş-kuralları)
-- [ ] **R10** Günlük sayfa, not ve kayıt işlemlerini ayrı servislere taşı.
-- [ ] **R11** Onay, yeniden planlama, arama sonucu ve devir–geri alma süreçlerini kendi servislerine ayır.
-- [ ] **R12** PDF, ICS, takvim aboneliği ve brifing üretimini ayrı modüllere taşı.
-- [ ] **R13** Tekrarlanan yetkili sorguları ve yanıt filtrelerini merkezileştir. Veritabanı işlemi, satır kilidi ve işlem geçmişi sorumluluklarını servislerde tanımla.
+- [x] **R10** Günlük sayfa, not ve kayıt işlemlerini ayrı servislere taşı.
+- [x] **R11** Onay, yeniden planlama, arama sonucu ve devir–geri alma süreçlerini kendi servislerine ayır.
+- [x] **R12** PDF, ICS, takvim aboneliği ve brifing üretimini ayrı modüllere taşı.
+- [x] **R13** Tekrarlanan yetkili sorguları ve yanıt filtrelerini merkezileştir. Veritabanı işlemi, satır kilidi ve işlem geçmişi sorumluluklarını servislerde tanımla.
 
-Controller HTTP isteğini ve yanıtını yönetir. Erişim politikası izinleri değerlendirir. Servis iş kurallarını ve veritabanı işlemini yönetir. Sorgu ve yanıt katmanları sırasıyla veri erişimini ve paylaşılabilecek alanları belirler. Gizlilik, eşzamanlı güncelleme ve geri alma testleri geçmeli.
+Controller HTTP isteğini ve yanıtını yönetir. Erişim politikası izinleri değerlendirir. Servis iş kurallarını ve veritabanı işlemini yönetir. Sorgu ve yanıt katmanları sırasıyla veri erişimini ve paylaşılabilecek alanları belirler. Gizlilik, eşzamanlı güncelleme ve geri alma testleri PostgreSQL 18 üzerinde doğrulandı. [Ajanda servisleri](ARCHITECTURE.md#ajanda-servisleri)
 
 ## P1 · Ajanda frontend’i
 
