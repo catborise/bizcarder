@@ -84,13 +84,22 @@ async function searchAgenda({ access, query }) {
             whereClause.content = { [Op.iLike]: `%${escaped}%` };
         }
 
-        const include = buildEntryIncludes();
         const hasCardFilter = Boolean(cardId && Number.isInteger(Number(cardId)));
+        const include = buildEntryIncludes(hasCardFilter ? { cardId: Number(cardId) } : undefined);
+        let cardQueryOptions = {};
         if (hasCardFilter) {
-            include[2] = {
-                ...include[2],
-                where: { cardId: Number(cardId) },
-                required: true,
+            // Filter before LIMIT and keep card visibility and link matching in the same query.
+            whereClause[Op.and] = sequelize.literal(`EXISTS (
+                SELECT 1
+                FROM "AgendaEntryContacts" AS "link"
+                JOIN "BusinessCards" AS "card" ON "card"."id" = "link"."cardId"
+                WHERE "link"."entryId" = "AgendaEntry"."id"
+                  AND "link"."cardId" = $agendaSearchCardId
+                  AND "card"."deletedAt" IS NULL
+                  AND ("card"."visibility" = 'public' OR "card"."ownerId" = $agendaSearchActorId)
+            )`);
+            cardQueryOptions = {
+                bind: { agendaSearchCardId: Number(cardId), agendaSearchActorId: access.actorUserId },
             };
         }
 
@@ -98,6 +107,7 @@ async function searchAgenda({ access, query }) {
 
         const [entries, freeformMatchedPages, privateMatchedPages] = await Promise.all([
             AgendaEntry.findAll({
+                ...cardQueryOptions,
                 where: whereClause,
                 include,
                 order: [

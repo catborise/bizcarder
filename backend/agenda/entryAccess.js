@@ -1,7 +1,7 @@
 const { User, AgendaEntryContact, BusinessCard, Tag } = require('../models');
 const { readCallOutcome, stripCallOutcome } = require('./entryState');
 
-function buildEntryIncludes() {
+function buildEntryIncludes({ cardId } = {}) {
     return [
         { model: User, as: 'createdBy', attributes: ['id', 'username', 'displayName'] },
         { model: User, as: 'updatedBy', attributes: ['id', 'username', 'displayName'] },
@@ -10,6 +10,7 @@ function buildEntryIncludes() {
             model: AgendaEntryContact,
             as: 'contactLinks',
             attributes: ['id', 'cardId', 'displayNameSnapshot'],
+            ...(cardId !== undefined ? { where: { cardId }, required: false } : {}),
             include: [
                 {
                     model: BusinessCard,

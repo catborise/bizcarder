@@ -264,10 +264,10 @@ async function exportAgendaPdf({ access, query, audit }) {
         const content = Buffer.concat(await doc.toArray());
         const filename = startDate === endDate ? `ajanda_${startDate}.pdf` : `ajanda_${startDate}_${endDate}.pdf`;
 
-        await audit({
+        audit({
             action: 'AGENDA_PDF_EXPORT',
             details: `Ajanda PDF çıktısı alındı (${startDate}..${endDate}, ownerId=${ownerId})`,
-        });
+        }).catch((error) => console.error('[AGENDA PDF AUDIT ERROR]', error));
         return { content, filename };
     } catch (error) {
         if (error instanceof AgendaError) throw error;

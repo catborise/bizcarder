@@ -106,6 +106,7 @@ async function migrateUnfinishedEntries({ access, body, audit }) {
                 }
             }
 
+            let previousProposal;
             if (!existingClone) {
                 const approval = getRolloverApprovalChanges(source, shouldClearTime);
                 // CRITICAL SECURITY FIX (K3): Preserve original createdByUserId so a substitute rolling over
@@ -133,6 +134,12 @@ async function migrateUnfinishedEntries({ access, body, audit }) {
                 );
 
                 if (approval.source) {
+                    previousProposal = {
+                        approvalStatus: source.approvalStatus,
+                        proposedDate: source.proposedDate,
+                        proposedTimeSlot: source.proposedTimeSlot,
+                        proposedEndTime: source.proposedEndTime,
+                    };
                     await source.update(approval.source, { transaction: t });
                 }
 
@@ -185,6 +192,7 @@ async function migrateUnfinishedEntries({ access, body, audit }) {
             sourceSnapshots.push({
                 id: source.id,
                 updatedAtMs: new Date(source.updatedAt).getTime(),
+                previousProposal,
             });
         }
 
@@ -353,7 +361,8 @@ async function undoMigrateEntries({ access, body, audit }) {
 
         const revertedSourceIds = [];
         for (const source of lockedSources) {
-            Object.assign(source, getRolloverSourceChanges(null));
+            const { previousProposal } = expectedSourceMap.get(Number(source.id));
+            Object.assign(source, getRolloverSourceChanges(null), previousProposal);
             source.updatedByUserId = actorUserId;
             await source.save({ transaction: t });
             revertedSourceIds.push(source.id);

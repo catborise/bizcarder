@@ -2,8 +2,15 @@ const request = require('supertest');
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const app = require('../../server');
-const { createTestUser, createTestAdmin, getAuthAgent } = require('../helpers');
-const { AgendaPage, AgendaEntry, AgendaDelegation, AgendaShare, AuditLog } = require('../../models');
+const { createTestUser, createTestAdmin, createTestCard, getAuthAgent } = require('../helpers');
+const {
+    AgendaPage,
+    AgendaEntry,
+    AgendaEntryContact,
+    AgendaDelegation,
+    AgendaShare,
+    AuditLog,
+} = require('../../models');
 
 const DAY = '2030-01-10';
 const SECRET = 'p0-owner-private-notes';
@@ -328,5 +335,97 @@ describe('P0 refactor behavior contracts', () => {
             updatedByUserId: writer.id,
         });
         expect(await source.reload()).toMatchObject({ status: 'open', migratedToDate: null });
+    });
+
+    test('B14 undo restores the pending proposal even when the target clears scheduled times', async () => {
+        const fromDate = '2030-02-09';
+        const toDate = '2030-02-10';
+        const proposal = {
+            approvalStatus: 'pending_approval',
+            proposedDate: fromDate,
+            proposedTimeSlot: '10:00',
+            proposedEndTime: '10:30',
+            approvalNote: 'Toplantı önerisi',
+        };
+        const source = await AgendaEntry.create({
+            ownerId: owner.id,
+            createdByUserId: owner.id,
+            date: fromDate,
+            timeSlot: '09:00',
+            entryType: 'schedule',
+            content: 'pending appointment',
+            ...proposal,
+        });
+
+        const migrated = await ownerAgent
+            .post('/api/agenda/entries/migrate-unfinished')
+            .send({ fromDate, toDate, entryIds: [source.id], clearScheduleTimes: true })
+            .expect(200);
+        const [targetId] = migrated.body.createdCloneIds;
+        expect(await source.reload()).toMatchObject({ status: 'migrated', approvalStatus: 'none' });
+        expect(await AgendaEntry.findByPk(targetId)).toMatchObject({
+            approvalStatus: 'pending_approval',
+            proposedDate: null,
+            proposedTimeSlot: null,
+            proposedEndTime: null,
+        });
+
+        await ownerAgent
+            .post('/api/agenda/entries/undo-migrate')
+            .send({ undoToken: migrated.body.undoToken })
+            .expect(200);
+
+        expect(await source.reload()).toMatchObject({ ...proposal, status: 'open', migratedToDate: null });
+        expect(await AgendaEntry.findByPk(targetId)).toBeNull();
+    });
+
+    test('B15 card-filtered searches include only matching entries and visible cards', async () => {
+        const publicCard = await createTestCard(owner.id, { visibility: 'public', email: 'agenda-public@test.com' });
+        const privateCard = await createTestCard(owner.id, { visibility: 'private', email: 'agenda-private@test.com' });
+        const unrelatedCard = await createTestCard(owner.id, { visibility: 'public', email: 'agenda-other@test.com' });
+        await AgendaEntryContact.bulkCreate([
+            { entryId: publicEntry.id, cardId: publicCard.id, displayNameSnapshot: 'Public contact' },
+            { entryId: publicEntry.id, cardId: privateCard.id, displayNameSnapshot: 'Private contact' },
+            { entryId: privateEntry.id, cardId: publicCard.id, displayNameSnapshot: 'Public contact' },
+        ]);
+        const delegateSearch = (cardId) =>
+            readerAgent.get('/api/agenda/search').query({ cardId }).set('X-Agenda-Owner-Id', String(owner.id));
+
+        const delegated = await delegateSearch(publicCard.id).expect(200);
+        expect(delegated.body.entries.map(({ id }) => id)).toEqual([publicEntry.id]);
+        expect(delegated.body.entries[0].contactLinks.map(({ cardId }) => cardId)).toEqual([publicCard.id]);
+        expect((await delegateSearch(privateCard.id).expect(200)).body.entries).toEqual([]);
+        expect((await delegateSearch(unrelatedCard.id).expect(200)).body.entries).toEqual([]);
+
+        const owned = await ownerAgent.get('/api/agenda/search').query({ cardId: privateCard.id }).expect(200);
+        expect(owned.body.entries.map(({ id }) => id)).toEqual([publicEntry.id]);
+    });
+
+    test('B16 the PDF download can finish while its audit insert remains pending', async () => {
+        let releaseAudit;
+        let pdfInsert;
+        const pending = new Promise((resolve) => {
+            releaseAudit = resolve;
+        });
+        const create = AuditLog.create.bind(AuditLog);
+        const write = jest.spyOn(AuditLog, 'create').mockImplementation((record, ...options) => {
+            if (record.action !== 'AGENDA_PDF_EXPORT') return create(record, ...options);
+            pdfInsert = pending.then(() => create(record, ...options));
+            return pdfInsert;
+        });
+
+        try {
+            const response = await ownerAgent
+                .get('/api/agenda/export/pdf')
+                .query({ startDate: DAY })
+                .timeout({ deadline: 5000 })
+                .expect(200);
+            expect(response.headers['content-type']).toBe('application/pdf');
+            expect(pdfInsert).toBeDefined();
+        } finally {
+            write.mockRestore();
+            releaseAudit();
+            await pdfInsert;
+        }
     });
 });
