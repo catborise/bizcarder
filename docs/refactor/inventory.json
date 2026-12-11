@@ -2742,6 +2742,7 @@
                 "frontend/src/components/agenda/DailyPageSpread.jsx",
                 "frontend/src/components/agenda/DecisionInboxModal.jsx",
                 "frontend/src/components/agenda/DelegationModal.jsx",
+                "frontend/src/components/agenda/LazyAgendaModal.jsx",
                 "frontend/src/components/agenda/MonthIndexTabs.jsx",
                 "frontend/src/components/agenda/QuickEntryBar.jsx",
                 "frontend/src/components/agenda/agenda.css",
@@ -2797,6 +2798,11 @@
             "file": "frontend/src/components/agenda/DelegationModal.jsx",
             "local": ["frontend/src/api/agenda.js", "frontend/src/components/shared/Modal.jsx"],
             "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/LazyAgendaModal.jsx",
+            "local": ["frontend/src/components/shared/Modal.jsx"],
+            "external": ["react"]
         },
         {
             "file": "frontend/src/components/agenda/MonthIndexTabs.jsx",

@@ -13,18 +13,14 @@ export function useAgendaSearch({
     selectedDateRef,
     effectiveOwnerIdRef,
     delegatedOwner,
-    showNotificationRef,
-    tRef,
 }) {
     // Search state
     const [searchQuery, setSearchQuery] = useState('');
     const [result, setResult] = useState(null);
     const searchRequestSeqRef = useRef(0);
-    const hasSubmittedSearch = useRef(false);
 
     const clearSearchResults = useCallback(() => {
         searchRequestSeqRef.current += 1;
-        hasSubmittedSearch.current = false;
         setResult(null);
     }, []);
 
@@ -49,15 +45,15 @@ export function useAgendaSearch({
                 clearSearchResults();
                 return;
             }
-            hasSubmittedSearch.current = true;
             const seq = ++searchRequestSeqRef.current;
             const requestedOwnerId = effectiveOwnerIdRef.current;
             const targetBaseDate = baseDate || selectedDateRef.current;
-            const key = periodKey(targetBaseDate, rangeVal);
+            const scope = { ownerId: requestedOwnerId, range: rangeVal, key: periodKey(targetBaseDate, rangeVal) };
+            setResult({ ...scope, status: 'loading' });
             const isCurrent = () =>
                 seq === searchRequestSeqRef.current &&
                 Number(requestedOwnerId) === Number(effectiveOwnerIdRef.current) &&
-                key === periodKey(selectedDateRef.current, rangeVal);
+                scope.key === periodKey(selectedDateRef.current, rangeVal);
             try {
                 const params = new URLSearchParams();
                 params.set('q', queryText.trim());
@@ -76,30 +72,22 @@ export function useAgendaSearch({
                 const res = await agendaApi.search({ params, ownerId: delegatedOwner(requestedOwnerId) });
                 if (isCurrent()) {
                     setResult({
-                        ownerId: requestedOwnerId,
-                        key,
+                        ...scope,
+                        status: 'success',
                         entries: res.data.entries || [],
                         pages: res.data.pages || [],
                     });
                 }
             } catch {
                 if (isCurrent()) {
-                    showNotificationRef.current(tRef.current('agenda.searchError', 'Arama yapılamadı.'), 'error');
+                    setResult({ ...scope, status: 'error' });
                 }
             }
         },
-        [
-            searchStatusFilter,
-            searchDateRange,
-            delegatedOwner,
-            selectedDateRef,
-            effectiveOwnerIdRef,
-            clearSearchResults,
-            showNotificationRef,
-            tRef,
-        ],
+        [searchStatusFilter, searchDateRange, delegatedOwner, selectedDateRef, effectiveOwnerIdRef, clearSearchResults],
     );
 
+    const searchOpen = Boolean(result && result.ownerId === effectiveOwnerId);
     const selectedMonthKey = selectedDate.slice(0, 7);
     const selectedYearKey = selectedDate.slice(0, 4);
     const prevPeriodRef = useRef({ month: selectedMonthKey, year: selectedYearKey });
@@ -110,11 +98,12 @@ export function useAgendaSearch({
         const yearChanged = prev.year !== selectedYearKey;
         prevPeriodRef.current = { month: selectedMonthKey, year: selectedYearKey };
 
-        if (!hasSubmittedSearch.current || !searchQuery.trim()) return;
+        if (!searchOpen || !searchQuery.trim()) return;
         if ((searchDateRange === 'month' && monthChanged) || (searchDateRange === 'year' && yearChanged)) {
             executeSearch(searchQuery, searchStatusFilter, searchDateRange, selectedDate);
         }
     }, [
+        searchOpen,
         selectedMonthKey,
         selectedYearKey,
         selectedDate,
@@ -130,15 +119,18 @@ export function useAgendaSearch({
     };
 
     const matches =
-        result &&
-        Number(result.ownerId) === Number(effectiveOwnerId) &&
-        result.key === periodKey(selectedDate, searchDateRange);
-    const searchResults = matches ? result.entries : null;
-    const searchPagesResults = matches ? result.pages : [];
+        searchOpen && result.range === searchDateRange && result.key === periodKey(selectedDate, searchDateRange);
+    const searchLoading = searchOpen && (!matches || result.status === 'loading');
+    const searchFailed = matches && result.status === 'error';
+    const searchResults = matches ? (result.entries ?? null) : null;
+    const searchPagesResults = matches ? (result.pages ?? []) : [];
 
     return {
         searchQuery,
         setSearchQuery,
+        searchOpen,
+        searchLoading,
+        searchFailed,
         searchResults,
         searchPagesResults,
         searchStatusFilter,

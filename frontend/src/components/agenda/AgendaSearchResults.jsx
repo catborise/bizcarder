@@ -2,6 +2,8 @@ import { FaTimes, FaLock, FaStickyNote } from 'react-icons/fa';
 
 export default function AgendaSearchResults({
     t,
+    loading,
+    failed,
     searchResults,
     searchPagesResults,
     searchStatusFilter,
@@ -39,8 +41,8 @@ export default function AgendaSearchResults({
                 }}
             >
                 <strong style={{ fontSize: '0.86rem' }}>
-                    {t('agenda.searchResultsTitle', 'Ajanda Arama Sonuçları')} (
-                    {searchResults.length + searchPagesResults.length})
+                    {t('agenda.searchResultsTitle', 'Ajanda Arama Sonuçları')}
+                    {!loading && !failed && ` (${searchResults.length + searchPagesResults.length})`}
                 </strong>
 
                 {/* Status & Date Range Filter Controls */}
@@ -92,9 +94,8 @@ export default function AgendaSearchResults({
 
                     <button
                         type="button"
-                        onClick={() => {
-                            clearSearchResults();
-                        }}
+                        onClick={clearSearchResults}
+                        aria-label={t('common:close', 'Kapat')}
                         style={{
                             border: 'none',
                             background: 'transparent',
@@ -108,7 +109,11 @@ export default function AgendaSearchResults({
                 </div>
             </div>
 
-            {searchResults.length === 0 && searchPagesResults.length === 0 ? (
+            {loading ? (
+                <div role="status">{t('common:loading', 'Yükleniyor...')}</div>
+            ) : failed ? (
+                <div role="alert">{t('agenda.searchError', 'Arama yapılamadı.')}</div>
+            ) : searchResults.length === 0 && searchPagesResults.length === 0 ? (
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-tertiary)' }}>
                     {t('agenda.noSearchResults', 'Eşleşen ajanda kaydı bulunamadı.')}
                 </div>

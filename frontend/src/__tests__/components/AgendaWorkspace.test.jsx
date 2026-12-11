@@ -207,6 +207,37 @@ describe('AgendaWorkspace Component', () => {
         expect(screen.getByLabelText(/İşlem Geçmişi/i)).toBeInTheDocument();
     });
 
+    it('keeps the date filter focused when a filtered search is pending or fails', async () => {
+        const filteredSearch = Promise.withResolvers();
+        api.get.mockImplementation((url, config) => {
+            if (url === '/api/agenda/search') {
+                if (config.params.has('fromDate')) return filteredSearch.promise;
+                return Promise.resolve({ data: { entries: [{ id: 1, date: '2026-11-24', content: 'İlk sonuç' }] } });
+            }
+            return Promise.resolve({ data: {} });
+        });
+
+        render(<AgendaWorkspace />);
+        const search = screen.getByPlaceholderText('Ajandada ara... (Ctrl+K)');
+        fireEvent.change(search, { target: { value: 'toplantı' } });
+        fireEvent.submit(search.closest('form'));
+        expect(await screen.findByText(/İlk sonuç/)).toBeInTheDocument();
+
+        const dateFilter = screen.getByRole('combobox', { name: 'Arama Tarih Aralığı' });
+        dateFilter.focus();
+        fireEvent.change(dateFilter, { target: { value: 'month' } });
+        expect(dateFilter).toHaveFocus();
+        expect(screen.getByText('Yükleniyor...')).toBeInTheDocument();
+        expect(screen.queryByText(/İlk sonuç/)).not.toBeInTheDocument();
+
+        filteredSearch.reject(new Error('request failed'));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Arama yapılamadı.');
+        expect(dateFilter).toHaveFocus();
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(dateFilter).not.toBeInTheDocument();
+    });
+
     it('enforces Substitute (Vekâlet) UI restrictions: shows banner and hides private scratchpad, share, and delegation buttons', async () => {
         api.get.mockImplementation((url) => {
             if (url.startsWith('/api/agenda/day/')) {

@@ -17,7 +17,7 @@ export default function DecisionInboxModal({
     showNotification,
 }) {
     const { t } = useTranslation('pages');
-    const { decisions, loading, filter, setFilter, page, setPage, totalPages, fetchDecisions } = useAgendaDecisions({
+    const { decisions, loading, filter, setFilter, page, setPage, totalPages, refreshDecisions } = useAgendaDecisions({
         isOpen,
         activeOwnerId,
         onError: () => showNotification?.(t('agenda.decisions.loadFailed', 'Karar kutusu yüklenemedi.'), 'error'),
@@ -36,7 +36,7 @@ export default function DecisionInboxModal({
             );
             showNotification?.(t('agenda.decisions.applied', 'Karar kaydedildi.'), 'success');
             setRescheduleId(null);
-            await fetchDecisions();
+            refreshDecisions();
             onDecisionApplied?.();
         } catch {
             showNotification?.(t('agenda.decisions.failed', 'Karar uygulanamadı.'), 'error');

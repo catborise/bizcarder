@@ -4,6 +4,8 @@ import { agendaApi } from '../../api/agenda';
 export function useAgendaDecisions({ isOpen, activeOwnerId, onError }) {
     const [filter, setFilter] = useState('pending_approval');
     const [page, setPage] = useState(1);
+    const [refreshVersion, setRefreshVersion] = useState(0);
+    const refreshDecisions = useCallback(() => setRefreshVersion((version) => version + 1), []);
     const [result, setResult] = useState(null);
     const request = useRef(0);
     const errorRef = useRef(onError);
@@ -41,7 +43,7 @@ export function useAgendaDecisions({ isOpen, activeOwnerId, onError }) {
         return () => {
             request.current += 1;
         };
-    }, [fetchDecisions]);
+    }, [fetchDecisions, refreshVersion]);
 
     const current = result?.scope === scope ? result : null;
     return {
@@ -52,6 +54,6 @@ export function useAgendaDecisions({ isOpen, activeOwnerId, onError }) {
         page,
         setPage,
         totalPages: current?.totalPages || 1,
-        fetchDecisions,
+        refreshDecisions,
     };
 }

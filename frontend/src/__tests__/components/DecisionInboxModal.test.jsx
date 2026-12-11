@@ -65,6 +65,36 @@ describe('DecisionInboxModal', () => {
         });
     });
 
+    it('refreshes the approved list when an approval finishes after switching tabs', async () => {
+        const approval = Promise.withResolvers();
+        const entry = {
+            id: 10,
+            date: '2026-12-12',
+            content: 'Onay bekleyen toplantı',
+            approvalStatus: 'pending_approval',
+        };
+        api.get
+            .mockResolvedValueOnce({ data: { decisions: [entry] } })
+            .mockResolvedValueOnce({ data: { decisions: [] } })
+            .mockResolvedValueOnce({ data: { decisions: [{ ...entry, approvalStatus: 'approved' }] } });
+        api.post.mockReturnValueOnce(approval.promise);
+        render(<DecisionInboxModal isOpen onClose={vi.fn()} activeOwnerId={null} isOwner />);
+
+        await screen.findByText(entry.content);
+        fireEvent.click(screen.getByRole('button', { name: /^✅ Onayla$/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Onaylananlar/i }));
+        await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.queryByText(entry.content)).not.toBeInTheDocument());
+
+        approval.resolve({ data: { id: entry.id } });
+
+        expect(await screen.findByText(entry.content)).toBeInTheDocument();
+        expect(api.get).toHaveBeenLastCalledWith(
+            '/api/agenda/decisions',
+            expect.objectContaining({ params: expect.objectContaining({ status: 'approved', page: 1 }) }),
+        );
+    });
+
     it('lets owner propose a new time and apply reschedule', async () => {
         render(
             <DecisionInboxModal

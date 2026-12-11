@@ -1,6 +1,6 @@
 import { getTodayLocal, shiftAgendaDate } from '../../utils/agendaDates';
 import AgendaSearchResults from './AgendaSearchResults';
-import { lazy, Suspense, useState, useEffect, useCallback, useReducer, useRef } from 'react';
+import { useState, useEffect, useCallback, useReducer, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { agendaApi } from '../../api/agenda';
@@ -17,6 +17,7 @@ import DelegationModal from './DelegationModal';
 import AgendaShareModal from './AgendaShareModal';
 import AgendaShortcutsModal from './AgendaShortcutsModal';
 import DecisionInboxModal from './DecisionInboxModal';
+import LazyAgendaModal from './LazyAgendaModal';
 import './agenda.css';
 import {
     FaChevronLeft,
@@ -44,15 +45,15 @@ import {
     FaChartBar,
 } from 'react-icons/fa';
 
-const AgendaPrintModal = lazy(() => import('./AgendaPrintModal'));
-const AgendaAuditLogModal = lazy(() => import('./AgendaAuditLogModal'));
-const CalendarIntegrationModal = lazy(() => import('./CalendarIntegrationModal'));
-const BriefingModal = lazy(() => import('./BriefingModal'));
+const loadAgendaPrintModal = () => import('./AgendaPrintModal');
+const loadAgendaAuditLogModal = () => import('./AgendaAuditLogModal');
+const loadCalendarIntegrationModal = () => import('./CalendarIntegrationModal');
+const loadBriefingModal = () => import('./BriefingModal');
 
 function panelReducer(state, action) {
     switch (action.type) {
         case 'open':
-            return { ...state, modal: action.modal, opened: { ...state.opened, [action.modal]: true } };
+            return { ...state, modal: action.modal };
         case 'close':
             return { ...state, modal: null };
         case 'contact':
@@ -86,7 +87,6 @@ const AgendaWorkspace = () => {
 
     const [panels, dispatchPanel] = useReducer(panelReducer, {
         modal: null,
-        opened: {},
         mobileSearch: false,
         reminders: false,
         contact: null,
@@ -171,6 +171,9 @@ const AgendaWorkspace = () => {
     const {
         searchQuery,
         setSearchQuery,
+        searchOpen,
+        searchLoading,
+        searchFailed,
         searchResults,
         searchPagesResults,
         searchStatusFilter,
@@ -290,7 +293,7 @@ const AgendaWorkspace = () => {
                 closeContact();
                 return;
             }
-            if (e.key === 'Escape' && searchResults !== null) {
+            if (e.key === 'Escape' && searchOpen) {
                 e.preventDefault();
                 clearSearchResults();
                 return;
@@ -331,7 +334,7 @@ const AgendaWorkspace = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [modal, contactDrawer, closeContact, clearSearchResults, isMobile, searchResults]);
+    }, [modal, contactDrawer, closeContact, clearSearchResults, isMobile, searchOpen]);
 
     const handleCreateEntry = async (payload) => {
         const targetDate = selectedDate;
@@ -1452,10 +1455,12 @@ const AgendaWorkspace = () => {
             </header>
 
             {/* Search Results Overlay Strip (Entries + Right-Page Freeform/Private Notes + Filters) */}
-            {searchResults !== null && (
+            {searchOpen && (
                 <AgendaSearchResults
                     t={t}
-                    searchResults={searchResults}
+                    loading={searchLoading}
+                    failed={searchFailed}
+                    searchResults={searchResults || []}
                     searchPagesResults={searchPagesResults}
                     searchStatusFilter={searchStatusFilter}
                     setSearchStatusFilter={setSearchStatusFilter}
@@ -2370,52 +2375,55 @@ const AgendaWorkspace = () => {
                 }}
             />
 
-            <Suspense fallback={null}>
-                {panels.opened.print && (
-                    <AgendaPrintModal
-                        isOpen={modal === 'print'}
-                        onClose={() => dispatchPanel({ type: 'close' })}
-                        selectedDate={selectedDate}
-                        isOwner={isOwner}
-                        ownerId={effectiveOwnerId}
-                        currentUserId={user?.id}
-                        onError={(msg) => showNotification(msg, 'error')}
-                    />
-                )}
+            <LazyAgendaModal
+                load={loadAgendaPrintModal}
+                t={t}
+                isOpen={modal === 'print'}
+                onClose={() => dispatchPanel({ type: 'close' })}
+                selectedDate={selectedDate}
+                isOwner={isOwner}
+                ownerId={effectiveOwnerId}
+                currentUserId={user?.id}
+                onError={(msg) => showNotification(msg, 'error')}
+            />
 
-                {isOwner && panels.opened.audit && (
-                    <AgendaAuditLogModal isOpen={modal === 'audit'} onClose={() => dispatchPanel({ type: 'close' })} />
-                )}
+            {isOwner && (
+                <LazyAgendaModal
+                    load={loadAgendaAuditLogModal}
+                    t={t}
+                    isOpen={modal === 'audit'}
+                    onClose={() => dispatchPanel({ type: 'close' })}
+                />
+            )}
 
-                {panels.opened.calendar && (
-                    <CalendarIntegrationModal
-                        isOpen={modal === 'calendar'}
-                        onClose={() => dispatchPanel({ type: 'close' })}
-                        selectedDate={selectedDate}
-                        activeOwnerId={activeOwnerId}
-                        isOwner={isOwner}
-                        showNotification={showNotification}
-                    />
-                )}
+            <LazyAgendaModal
+                load={loadCalendarIntegrationModal}
+                t={t}
+                isOpen={modal === 'calendar'}
+                onClose={() => dispatchPanel({ type: 'close' })}
+                selectedDate={selectedDate}
+                activeOwnerId={activeOwnerId}
+                isOwner={isOwner}
+                showNotification={showNotification}
+            />
 
-                {panels.opened.briefing && (
-                    <BriefingModal
-                        isOpen={modal === 'briefing'}
-                        onClose={() => dispatchPanel({ type: 'close' })}
-                        selectedDate={selectedDate}
-                        activeOwnerId={activeOwnerId}
-                        isOwner={isOwner}
-                        canWrite={canWrite}
-                        onSelectDate={(dStr) => setSelectedDate(dStr)}
-                        showNotification={showNotification}
-                        onMutated={() => {
-                            fetchDailyPage();
-                            fetchYearOverview();
-                            fetchPendingDecisionsCount();
-                        }}
-                    />
-                )}
-            </Suspense>
+            <LazyAgendaModal
+                load={loadBriefingModal}
+                t={t}
+                isOpen={modal === 'briefing'}
+                onClose={() => dispatchPanel({ type: 'close' })}
+                selectedDate={selectedDate}
+                activeOwnerId={activeOwnerId}
+                isOwner={isOwner}
+                canWrite={canWrite}
+                onSelectDate={(dStr) => setSelectedDate(dStr)}
+                showNotification={showNotification}
+                onMutated={() => {
+                    fetchDailyPage();
+                    fetchYearOverview();
+                    fetchPendingDecisionsCount();
+                }}
+            />
         </div>
     );
 };
