@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../shared/Modal';
-import api from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
 import { FaHistory, FaUserShield, FaSyncAlt } from 'react-icons/fa';
 
 const AgendaAuditLogModal = ({ isOpen, onClose }) => {
@@ -23,7 +23,7 @@ const AgendaAuditLogModal = ({ isOpen, onClose }) => {
             try {
                 const params = new URLSearchParams({ limit: '60' });
                 if (filterVal) params.set('action', filterVal);
-                const res = await api.get(`/api/agenda/audit-logs?${params.toString()}`);
+                const res = await agendaApi.getAuditLogs({ params });
                 if (seq !== requestSeqRef.current) return;
                 setLogs(res.data?.logs || []);
             } catch {

@@ -32,13 +32,13 @@ Controller HTTP isteğini ve yanıtını yönetir. Erişim politikası izinleri 
 
 ## P1 · Ajanda frontend’i
 
-- [ ] **R14** Ajanda API çağrılarını tek istemci modülünde topla.
-- [ ] **R15** Günlük veri, arama, vekâlet ve karar kutusu durumlarını ayrı hook’lara çıkar. Eski isteklerin yeni ekran durumunu ezmesini engelle.
-- [ ] **R16** Modal ve çekmece yönetimini düzenle. Birlikte değişen ekran durumlarını bir reducer altında grupla.
-- [ ] **R17** `DailyPageSpread` içinden kayıt satırını, düzenleyiciyi, not alanını, arama sonucunu ve devir seçiciyi ayır. `QuickEntryBar` içinden kişi ve etiket seçicilerini çıkar.
-- [ ] **R18** Yazdırma önizlemesini, tarih yardımcılarını ve tekrarlanan stilleri ortaklaştır. Seyrek kullanılan modalları gerektiğinde yükle.
+- [x] **R14** Ajanda API çağrılarını tek istemci modülünde topla.
+- [x] **R15** Günlük veri, arama, vekâlet ve karar kutusu durumlarını ayrı hook’lara çıkar. Eski isteklerin yeni ekran durumunu ezmesini engelle.
+- [x] **R16** Modal ve çekmece yönetimini düzenle. Birlikte değişen ekran durumlarını bir reducer altında grupla.
+- [x] **R17** `DailyPageSpread` içinden kayıt satırını, düzenleyiciyi, not alanını, arama sonucunu ve devir seçiciyi ayır. `QuickEntryBar` içinden kişi ve etiket seçicilerini çıkar.
+- [x] **R18** Yazdırma önizlemesini, tarih yardımcılarını ve tekrarlanan stilleri ortaklaştır. Seyrek kullanılan modalları gerektiğinde yükle.
 
-`AgendaWorkspace` ekranı koordine etmeli. Mobil görünüm, klavye kısayolları, not kaydetme ve sürüm çakışması davranışları korunmalı.
+Ajanda istekleri ortak istemciden geçer. Gün ve sahip değiştiğinde eski yanıtlar ekrana uygulanmaz. Günlük sayfa, arama sonuçları, hızlı giriş seçicileri ve yazdırma önizlemesi ayrı bileşenlerde yer alır. Yazdırma, denetim geçmişi, takvim ve brifing pencerelerinin kodu ilk açılışta yüklenir.
 
 ## P1 · CRM ve uygulama kabuğu
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import api from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
 import { FaPrint, FaCalendarAlt, FaUserTag } from 'react-icons/fa';
 
 const SharedAgendaView = () => {
@@ -17,7 +17,7 @@ const SharedAgendaView = () => {
         const loadShared = async () => {
             setLoading(true);
             try {
-                const res = await api.get(`/api/public/agenda/${token}`);
+                const res = await agendaApi.getSharedAgenda(token);
                 setData(res.data);
                 setNotFound(false);
             } catch {

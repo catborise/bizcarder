@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import api from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
+import { useAgendaDecisions } from '../../hooks/agenda/useAgendaDecisions';
 import Modal from '../shared/Modal';
 
 /**
@@ -16,59 +17,22 @@ export default function DecisionInboxModal({
     showNotification,
 }) {
     const { t } = useTranslation('pages');
-    const [decisions, setDecisions] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [filter, setFilter] = useState('pending_approval');
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
+    const { decisions, loading, filter, setFilter, page, setPage, totalPages, fetchDecisions } = useAgendaDecisions({
+        isOpen,
+        activeOwnerId,
+        onError: () => showNotification?.(t('agenda.decisions.loadFailed', 'Karar kutusu yüklenemedi.'), 'error'),
+    });
     const [actingId, setActingId] = useState(null);
     const [rescheduleId, setRescheduleId] = useState(null);
     const [rescheduleForm, setRescheduleForm] = useState({ date: '', timeSlot: '', endTime: '', note: '' });
-    const requestSeqRef = useRef(0);
-
-    const headers = activeOwnerId ? { 'X-Agenda-Owner-Id': String(activeOwnerId) } : {};
-
-    const fetchDecisions = useCallback(async () => {
-        if (!isOpen) return;
-        const seq = ++requestSeqRef.current;
-        setLoading(true);
-        setDecisions([]);
-        try {
-            const res = await api.get('/api/agenda/decisions', {
-                params: { status: filter, page, limit: 25 },
-                headers: activeOwnerId ? { 'X-Agenda-Owner-Id': String(activeOwnerId) } : {},
-            });
-            if (seq !== requestSeqRef.current) return;
-            setDecisions(res.data?.decisions || []);
-            setTotalPages(Math.max(1, res.data?.totalPages || 1));
-        } catch {
-            if (seq !== requestSeqRef.current) return;
-            setDecisions([]);
-            showNotification?.(t('agenda.decisions.loadFailed', 'Karar kutusu yüklenemedi.'), 'error');
-        } finally {
-            if (seq === requestSeqRef.current) {
-                setLoading(false);
-            }
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, filter, page, activeOwnerId]);
-
-    useEffect(() => {
-        setPage(1);
-    }, [filter, activeOwnerId]);
-
-    useEffect(() => {
-        fetchDecisions();
-    }, [fetchDecisions]);
-
     const handleDecision = async (entry, payload) => {
         if (actingId) return;
         setActingId(entry.id);
         try {
-            await api.post(
-                `/api/agenda/entries/${entry.id}/decision`,
+            await agendaApi.decideEntry(
+                entry.id,
                 { ...payload, expectedUpdatedAt: entry.updatedAt },
-                { headers },
+                { ownerId: activeOwnerId },
             );
             showNotification?.(t('agenda.decisions.applied', 'Karar kaydedildi.'), 'success');
             setRescheduleId(null);

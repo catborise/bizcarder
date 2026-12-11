@@ -186,13 +186,17 @@ describe('AgendaWorkspace Component', () => {
         const printBtn = screen.getByText(/Yazdır \/ PDF/i);
         fireEvent.click(printBtn);
 
+        expect(
+            await screen.findByText(/Ajanda Yaprağı Yazdır & Kurumsal PDF Çıktısı/i, {}, { timeout: 3000 }),
+        ).toBeInTheDocument();
         await waitFor(() => {
-            expect(screen.getByText(/Ajanda Yaprağı Yazdır & Kurumsal PDF Çıktısı/i)).toBeInTheDocument();
             expect(screen.getByText(/Günlük Ajanda Yaprağı \(1 Gün\)/i)).toBeInTheDocument();
             expect(screen.getByText(/Haftalık Program \(7 Gün\)/i)).toBeInTheDocument();
             expect(screen.getByText(/Kurumsal PDF İndir/i)).toBeInTheDocument();
             expect(screen.getByText(/'HİZMETE ÖZEL \/ GİZLİ' Filigranı Ekle/i)).toBeInTheDocument();
         });
+
+        fireEvent.keyDown(document, { key: 'Escape' });
 
         // Open Shortcuts Guide Modal via header "?" button
         const shortcutsBtn = screen.getByLabelText(/Kısayol Rehberi/i);

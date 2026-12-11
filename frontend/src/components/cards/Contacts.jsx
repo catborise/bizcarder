@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { FaFileExcel, FaFilePdf, FaDownload, FaAddressCard } from 'react-icons/fa';
 import api from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
 import { resolveApiError } from '../../utils/apiError';
 import { useNotification } from '../../context/NotificationContext';
 import { saveCardsToOffline, getOfflineCards } from '../../utils/offlineStore';
@@ -255,7 +256,7 @@ const Contacts = () => {
             targetOwnerId: '',
         });
         try {
-            const res = await api.get('/api/agenda/delegations');
+            const res = await agendaApi.getDelegations();
             const activeIncoming = (res.data?.incoming || []).filter(
                 (d) => d.isCurrentlyActive && d.permission === 'write',
             );
@@ -270,9 +271,7 @@ const Contacts = () => {
         if (!agendaModalCard || !agendaForm.content.trim() || submittingAgenda) return;
         setSubmittingAgenda(true);
         try {
-            const headers = agendaForm.targetOwnerId ? { 'X-Agenda-Owner-Id': String(agendaForm.targetOwnerId) } : {};
-            await api.post(
-                '/api/agenda/entries',
+            await agendaApi.createEntry(
                 {
                     date: agendaForm.date,
                     timeSlot: agendaForm.timeSlot || undefined,
@@ -280,7 +279,7 @@ const Contacts = () => {
                     content: agendaForm.content.trim(),
                     contactIds: [agendaModalCard.id],
                 },
-                { headers },
+                { ownerId: agendaForm.targetOwnerId },
             );
             showNotification(
                 t('cards:contacts.notify.addedToAgenda', 'Kişiye bağlı ajanda kaydı oluşturuldu.'),

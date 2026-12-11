@@ -1,21 +1,8 @@
+import { getTodayLocal, shiftAgendaDate } from '../../utils/agendaDates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import api from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
 import Modal from '../shared/Modal';
-
-function getTodayLocal() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
-function addDaysLocal(dateStr, days) {
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-}
 
 /**
  * Decision-oriented Morning Briefing & Weekly Summary Report modal.
@@ -43,8 +30,7 @@ export default function BriefingModal({
     const contextKeyRef = useRef(contextKey);
     contextKeyRef.current = contextKey;
 
-    const headers = activeOwnerId ? { 'X-Agenda-Owner-Id': String(activeOwnerId) } : {};
-    const tomorrowLocalStr = addDaysLocal(getTodayLocal(), 1);
+    const tomorrowLocalStr = shiftAgendaDate(getTodayLocal(), 1);
 
     const fetchBriefing = useCallback(async () => {
         if (!isOpen || !selectedDate) return;
@@ -52,10 +38,7 @@ export default function BriefingModal({
         const seq = ++seqRef.current;
         setLoading(true);
         try {
-            const res = await api.get('/api/agenda/briefing', {
-                params: { date: selectedDate },
-                headers: activeOwnerId ? { 'X-Agenda-Owner-Id': String(activeOwnerId) } : {},
-            });
+            const res = await agendaApi.getBriefing({ params: { date: selectedDate }, ownerId: activeOwnerId });
             if (seq !== seqRef.current || capturedContext !== contextKeyRef.current) return;
             setBriefing(res.data || null);
         } catch {
@@ -80,7 +63,7 @@ export default function BriefingModal({
         const capturedContext = contextKeyRef.current;
         setActingId(entryId);
         try {
-            await api.patch(`/api/agenda/entries/${entryId}`, { status: 'done' }, { headers });
+            await agendaApi.updateEntry(entryId, { status: 'done' }, { ownerId: activeOwnerId });
             if (capturedContext === contextKeyRef.current) {
                 await fetchBriefing();
                 onMutated?.();
@@ -98,14 +81,13 @@ export default function BriefingModal({
         const targetDate = tomorrowLocalStr;
         setActingId(entry.id);
         try {
-            await api.post(
-                '/api/agenda/entries/migrate-unfinished',
+            await agendaApi.rollover(
                 {
                     fromDate: entry.date,
                     toDate: targetDate,
                     entryIds: [entry.id],
                 },
-                { headers },
+                { ownerId: activeOwnerId },
             );
             if (capturedContext === contextKeyRef.current) {
                 await fetchBriefing();
@@ -123,10 +105,10 @@ export default function BriefingModal({
         const capturedContext = contextKeyRef.current;
         setActingId(entry.id);
         try {
-            await api.post(
-                `/api/agenda/entries/${entry.id}/decision`,
+            await agendaApi.decideEntry(
+                entry.id,
                 { action: 'approve', expectedUpdatedAt: entry.updatedAt },
-                { headers },
+                { ownerId: activeOwnerId },
             );
             if (capturedContext === contextKeyRef.current) {
                 await fetchBriefing();

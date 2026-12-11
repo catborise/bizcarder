@@ -2645,6 +2645,7 @@
             ],
             "external": ["framer-motion", "react", "react-i18next", "react-icons/fa", "react-router"]
         },
+        { "file": "frontend/src/api/agenda.js", "local": ["frontend/src/api/axios.js"], "external": [] },
         { "file": "frontend/src/api/axios.js", "local": [], "external": ["axios"] },
         {
             "file": "frontend/src/components/admin/ActivityLogs.jsx",
@@ -2680,13 +2681,41 @@
         },
         {
             "file": "frontend/src/components/agenda/AgendaAuditLogModal.jsx",
-            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "local": ["frontend/src/api/agenda.js", "frontend/src/components/shared/Modal.jsx"],
+            "external": ["react", "react-i18next", "react-icons/fa"]
+        },
+        { "file": "frontend/src/components/agenda/AgendaEntryEditor.jsx", "local": [], "external": [] },
+        {
+            "file": "frontend/src/components/agenda/AgendaEntryRow.jsx",
+            "local": ["frontend/src/components/agenda/AgendaEntryEditor.jsx"],
+            "external": ["react", "react-icons/fa"]
+        },
+        { "file": "frontend/src/components/agenda/AgendaNotepad.jsx", "local": [], "external": ["react-icons/fa"] },
+        {
+            "file": "frontend/src/components/agenda/AgendaPrintModal.jsx",
+            "local": [
+                "frontend/src/api/agenda.js",
+                "frontend/src/components/agenda/AgendaPrintPreview.jsx",
+                "frontend/src/components/agenda/agendaPrintSheet.css?inline",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/utils/agendaDates.js"
+            ],
             "external": ["react", "react-i18next", "react-icons/fa"]
         },
         {
-            "file": "frontend/src/components/agenda/AgendaPrintModal.jsx",
-            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
-            "external": ["react", "react-i18next", "react-icons/fa"]
+            "file": "frontend/src/components/agenda/AgendaPrintPreview.jsx",
+            "local": ["frontend/src/components/agenda/agendaPrintSheet.css"],
+            "external": []
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaRolloverSelector.jsx",
+            "local": ["frontend/src/utils/agendaDates.js"],
+            "external": ["react-icons/fa"]
+        },
+        {
+            "file": "frontend/src/components/agenda/AgendaSearchResults.jsx",
+            "local": [],
+            "external": ["react-icons/fa"]
         },
         {
             "file": "frontend/src/components/agenda/AgendaShareModal.jsx",
@@ -2701,9 +2730,11 @@
         {
             "file": "frontend/src/components/agenda/AgendaWorkspace.jsx",
             "local": [
+                "frontend/src/api/agenda.js",
                 "frontend/src/api/axios.js",
                 "frontend/src/components/agenda/AgendaAuditLogModal.jsx",
                 "frontend/src/components/agenda/AgendaPrintModal.jsx",
+                "frontend/src/components/agenda/AgendaSearchResults.jsx",
                 "frontend/src/components/agenda/AgendaShareModal.jsx",
                 "frontend/src/components/agenda/AgendaShortcutsModal.jsx",
                 "frontend/src/components/agenda/BriefingModal.jsx",
@@ -2715,33 +2746,56 @@
                 "frontend/src/components/agenda/QuickEntryBar.jsx",
                 "frontend/src/components/agenda/agenda.css",
                 "frontend/src/context/AuthContext.jsx",
-                "frontend/src/context/NotificationContext.jsx"
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/hooks/agenda/useAgendaDelegations.js",
+                "frontend/src/hooks/agenda/useAgendaPages.js",
+                "frontend/src/hooks/agenda/useAgendaPendingDecisions.js",
+                "frontend/src/hooks/agenda/useAgendaSearch.js",
+                "frontend/src/utils/agendaDates.js"
             ],
             "external": ["react", "react-i18next", "react-icons/fa"]
         },
         {
             "file": "frontend/src/components/agenda/BriefingModal.jsx",
-            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "local": [
+                "frontend/src/api/agenda.js",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/utils/agendaDates.js"
+            ],
             "external": ["react", "react-i18next"]
         },
         {
             "file": "frontend/src/components/agenda/CalendarIntegrationModal.jsx",
-            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "local": [
+                "frontend/src/api/agenda.js",
+                "frontend/src/api/axios.js",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/utils/agendaDates.js"
+            ],
             "external": ["react", "react-i18next"]
         },
         {
             "file": "frontend/src/components/agenda/DailyPageSpread.jsx",
-            "local": [],
+            "local": [
+                "frontend/src/components/agenda/AgendaEntryRow.jsx",
+                "frontend/src/components/agenda/AgendaNotepad.jsx",
+                "frontend/src/components/agenda/AgendaRolloverSelector.jsx",
+                "frontend/src/utils/agendaDates.js"
+            ],
             "external": ["react", "react-i18next", "react-icons/fa"]
         },
         {
             "file": "frontend/src/components/agenda/DecisionInboxModal.jsx",
-            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "local": [
+                "frontend/src/api/agenda.js",
+                "frontend/src/components/shared/Modal.jsx",
+                "frontend/src/hooks/agenda/useAgendaDecisions.js"
+            ],
             "external": ["react", "react-i18next"]
         },
         {
             "file": "frontend/src/components/agenda/DelegationModal.jsx",
-            "local": ["frontend/src/api/axios.js", "frontend/src/components/shared/Modal.jsx"],
+            "local": ["frontend/src/api/agenda.js", "frontend/src/components/shared/Modal.jsx"],
             "external": ["react", "react-i18next", "react-icons/fa"]
         },
         {
@@ -2751,12 +2805,23 @@
         },
         {
             "file": "frontend/src/components/agenda/QuickEntryBar.jsx",
-            "local": ["frontend/src/api/axios.js"],
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/components/agenda/QuickEntryContactPicker.jsx",
+                "frontend/src/components/agenda/QuickEntryTagPicker.jsx",
+                "frontend/src/utils/agendaDates.js"
+            ],
             "external": ["react", "react-i18next", "react-icons/fa"]
         },
         {
+            "file": "frontend/src/components/agenda/QuickEntryContactPicker.jsx",
+            "local": [],
+            "external": ["react-icons/fa"]
+        },
+        { "file": "frontend/src/components/agenda/QuickEntryTagPicker.jsx", "local": [], "external": [] },
+        {
             "file": "frontend/src/components/agenda/SharedAgendaView.jsx",
-            "local": ["frontend/src/api/axios.js"],
+            "local": ["frontend/src/api/agenda.js"],
             "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
         },
         {
@@ -2824,6 +2889,7 @@
         {
             "file": "frontend/src/components/cards/Contacts.jsx",
             "local": [
+                "frontend/src/api/agenda.js",
                 "frontend/src/api/axios.js",
                 "frontend/src/components/agenda/AddToAgendaModal.jsx",
                 "frontend/src/components/cards/AddCard.jsx",
@@ -3064,6 +3130,31 @@
         { "file": "frontend/src/context/NotificationContext.jsx", "local": [], "external": ["react"] },
         { "file": "frontend/src/context/ThemeContext.jsx", "local": [], "external": ["react"] },
         {
+            "file": "frontend/src/hooks/agenda/useAgendaDecisions.js",
+            "local": ["frontend/src/api/agenda.js"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/agenda/useAgendaDelegations.js",
+            "local": ["frontend/src/api/agenda.js"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/agenda/useAgendaPages.js",
+            "local": ["frontend/src/api/agenda.js"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/agenda/useAgendaPendingDecisions.js",
+            "local": ["frontend/src/api/agenda.js"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/agenda/useAgendaSearch.js",
+            "local": ["frontend/src/api/agenda.js"],
+            "external": ["react"]
+        },
+        {
             "file": "frontend/src/hooks/useCardCamera.js",
             "local": ["frontend/src/context/NotificationContext.jsx"],
             "external": ["react", "react-i18next"]
@@ -3105,6 +3196,7 @@
             "local": ["frontend/src/App.jsx", "frontend/src/i18n/index.js", "frontend/src/index.css"],
             "external": ["react", "react-dom/client"]
         },
+        { "file": "frontend/src/utils/agendaDates.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/apiError.js", "local": [], "external": ["i18next"] },
         { "file": "frontend/src/utils/downloadHelper.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/helpers.js", "local": [], "external": [] },

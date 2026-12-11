@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../shared/Modal';
-import api from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
 import { FaUserShield, FaTrash, FaPlus, FaClipboardList, FaTimes } from 'react-icons/fa';
 
 function toLocalDatetimeInput(dateObj) {
@@ -65,7 +65,7 @@ const DelegationModal = ({
         const seq = ++handoverRequestSeqRef.current;
         setLoadingHandoverId(delegationId);
         try {
-            const res = await api.get(`/api/agenda/delegations/${delegationId}/handover`);
+            const res = await agendaApi.getHandover(delegationId);
             if (seq !== handoverRequestSeqRef.current) return;
             setHandoverReport(res.data);
         } catch {

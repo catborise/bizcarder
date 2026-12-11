@@ -1,0 +1,12 @@
+.agenda-print-sheet .lined-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px 12px;
+    white-space: pre-wrap;
+}
+
+.agenda-print-sheet .blank-line {
+    border-bottom: 1px solid #cbd5e1;
+    height: 24px;
+    width: 100%;
+}

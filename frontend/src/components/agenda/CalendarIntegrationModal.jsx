@@ -1,13 +1,9 @@
+import { shiftAgendaDate } from '../../utils/agendaDates';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import api, { API_URL } from '../../api/axios';
+import { API_URL } from '../../api/axios';
+import { agendaApi } from '../../api/agenda';
 import Modal from '../shared/Modal';
-
-function addDaysLocal(dateStr, days) {
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-}
 
 /**
  * Corporate Calendar Integration modal:
@@ -38,18 +34,16 @@ export default function CalendarIntegrationModal({
     const feedSeqRef = useRef(0);
     const feedMutationEpochRef = useRef(0);
 
-    const headers = activeOwnerId ? { 'X-Agenda-Owner-Id': String(activeOwnerId) } : {};
-
     const fetchFreeBusy = useCallback(async () => {
         if (!isOpen || !selectedDate) return;
         const seq = ++fbSeqRef.current;
         setLoadingFb(true);
         setFreeBusyDays([]);
         try {
-            const endDate = addDaysLocal(selectedDate, rangeDays - 1);
-            const res = await api.get('/api/agenda/free-busy', {
+            const endDate = shiftAgendaDate(selectedDate, rangeDays - 1);
+            const res = await agendaApi.getFreeBusy({
                 params: { startDate: selectedDate, endDate },
-                headers: activeOwnerId ? { 'X-Agenda-Owner-Id': String(activeOwnerId) } : {},
+                ownerId: activeOwnerId,
             });
             if (seq !== fbSeqRef.current) return;
             setFreeBusyDays(res.data?.days || []);
@@ -75,7 +69,7 @@ export default function CalendarIntegrationModal({
         setFeedStatusKnown(false);
         setFeedStatusError(false);
         try {
-            const res = await api.get('/api/agenda/calendar-feed');
+            const res = await agendaApi.getCalendarFeed();
             if (seq !== feedSeqRef.current || mutationEpochAtStart !== feedMutationEpochRef.current) return;
             setFeedEnabled(Boolean(res.data?.enabled));
             setFeedStatusKnown(true);
@@ -99,7 +93,7 @@ export default function CalendarIntegrationModal({
         setLoadingFeed(true);
         feedMutationEpochRef.current += 1;
         try {
-            const res = await api.post('/api/agenda/calendar-feed', {}, { headers });
+            const res = await agendaApi.generateCalendarFeed({ ownerId: activeOwnerId });
             const baseOrigin =
                 API_URL && /^https?:\/\//i.test(API_URL)
                     ? API_URL.replace(/\/$/, '')
@@ -125,7 +119,7 @@ export default function CalendarIntegrationModal({
         setLoadingFeed(true);
         feedMutationEpochRef.current += 1;
         try {
-            await api.delete('/api/agenda/calendar-feed', { headers });
+            await agendaApi.revokeCalendarFeed({ ownerId: activeOwnerId });
             setFeedEnabled(false);
             setGeneratedUrl('');
             showNotification?.(
