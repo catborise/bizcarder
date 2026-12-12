@@ -1,6 +1,6 @@
 const { CardError } = require('../cards/services/shared');
 const { cleanupUploadedFiles } = require('../utils/fileSecurity');
-const { logAction, logger } = require('../utils/logger');
+const { logAction, logDatabaseError } = require('../utils/logger');
 
 function cardHandler(operation, { failureCode, status = 200, cleanupUploads = false, failureAudit } = {}) {
     return async (req, res) => {
@@ -17,7 +17,7 @@ function cardHandler(operation, { failureCode, status = 200, cleanupUploads = fa
         } catch (error) {
             if (cleanupUploads) cleanupUploadedFiles(req);
             if (error instanceof CardError) return res.status(error.status).json({ errorCode: error.code });
-            logger.error(failureCode, error);
+            logDatabaseError(failureCode, error);
             if (failureAudit) await audit(failureAudit);
             return res.status(500).json({ errorCode: failureCode });
         }

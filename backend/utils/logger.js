@@ -41,6 +41,15 @@ if (!isProduction()) {
     );
 }
 
+function logDatabaseError(message, error) {
+    const code = error?.original?.code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
+        logger.error(message, { databaseCode: code });
+    } else {
+        logger.error(message);
+    }
+}
+
 /**
  * İş Kritik Denetim Kaydı (Audit Log) - Veritabanına yazar.
  * KVKK/GDPR uyumu ve önemli kullanıcı hareketleri için.
@@ -64,7 +73,7 @@ const logAction = async ({ action, userId, details, req, transaction }) => {
         // Aynı zamanda winston log'una da ekle
         logger.info(`Audit: ${action}`, { userId, ipAddress, details });
     } catch (error) {
-        logger.error('Loglama hatası (DB):', error);
+        logDatabaseError('Audit log write failed', error);
         if (transaction) {
             throw error;
         }
@@ -74,4 +83,5 @@ const logAction = async ({ action, userId, details, req, transaction }) => {
 module.exports = {
     logger,
     logAction,
+    logDatabaseError,
 };

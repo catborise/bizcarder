@@ -1,5 +1,10 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const supertest = require('supertest');
 const app = require('../../server');
+const sequelize = require('../../config/database');
+const { AuditLog, BusinessCard } = require('../../models');
+const { logger } = require('../../utils/logger');
 const { createTestUser, createTestCard, setupSuite, getAuthAgent } = require('../helpers');
 
 const P = 'cards'; // unique prefix for this suite
@@ -57,6 +62,25 @@ describe('Cards Routes', () => {
             expect(res.status).toBe(201);
             // toTitleCase turns "cards_New" into "Cards_new"
             expect(res.body.firstName).toBe('Cards_new');
+        });
+
+        test('logs a database code without logging the card data on a database error', async () => {
+            const log = jest.spyOn(logger, 'error').mockImplementation(() => {});
+            try {
+                const response = await agent.post('/api/cards').send({
+                    firstName: 'Log',
+                    lastName: 'Test',
+                    email: `${P}_log_test@example.com`,
+                    notes: 'synthetic private note',
+                    company: 'A'.repeat(256),
+                });
+
+                expect(response.status).toBe(500);
+                expect(response.body).toEqual({ errorCode: 'CARD_CREATE_FAILED' });
+                expect(log.mock.calls).toEqual([['CARD_CREATE_FAILED', { databaseCode: '22001' }]]);
+            } finally {
+                log.mockRestore();
+            }
         });
 
         test('rejects card without firstName', async () => {
@@ -211,6 +235,48 @@ describe('Cards Routes', () => {
             const res = await agent.delete('/api/cards/trash/empty');
             expect(res.status).toBe(200);
         });
+
+        test('removes images only for cards still in the trash when the delete runs', async () => {
+            const directory = fs.mkdtempSync(path.join(__dirname, '../../uploads/r19-trash-test-'));
+            const restoredImage = path.join(directory, 'restored.png');
+            const deletedImage = path.join(directory, 'deleted.png');
+            fs.writeFileSync(restoredImage, 'test');
+            fs.writeFileSync(deletedImage, 'test');
+
+            let query;
+            try {
+                const trashed = { deletedAt: new Date(), deletedBy: user.id };
+                const restored = await createTestCard(user.id, {
+                    ...trashed,
+                    frontImageUrl: `/uploads/${path.basename(directory)}/restored.png`,
+                });
+                const deleted = await createTestCard(user.id, {
+                    ...trashed,
+                    frontImageUrl: `/uploads/${path.basename(directory)}/deleted.png`,
+                });
+                const runQuery = sequelize.query.bind(sequelize);
+                let restoreStatus;
+                query = jest.spyOn(sequelize, 'query').mockImplementation(async (sql, options) => {
+                    if (typeof sql === 'string' && /^DELETE FROM "BusinessCards"/.test(sql)) {
+                        const response = await agent.post(`/api/cards/${restored.id}/restore`);
+                        restoreStatus = response.status;
+                    }
+                    return runQuery(sql, options);
+                });
+
+                const response = await agent.delete('/api/cards/trash/empty');
+
+                expect(restoreStatus).toBe(200);
+                expect(response.status).toBe(200);
+                expect((await restored.reload()).deletedAt).toBeNull();
+                expect(await BusinessCard.findByPk(deleted.id)).toBeNull();
+                expect(fs.existsSync(restoredImage)).toBe(true);
+                expect(fs.existsSync(deletedImage)).toBe(false);
+            } finally {
+                query?.mockRestore();
+                fs.rmSync(directory, { recursive: true, force: true });
+            }
+        });
     });
 
     // ─── Bulk Operations ───────────────────────────────────────────────────────
@@ -232,6 +298,33 @@ describe('Cards Routes', () => {
             const card = await createTestCard(user.id, { firstName: `${P}_BulkVis`, email: `${P}_bulkvis@test.com` });
             const res = await agent.post('/api/cards/bulk-visibility').send({ ids: [card.id], visibility: 'public' });
             expect(res.status).toBe(200);
+        });
+
+        test('rolls back a bulk change when its transactional audit cannot be written', async () => {
+            const card = await createTestCard(user.id, { visibility: 'private' });
+            const originalCreate = AuditLog.create.bind(AuditLog);
+            const createAudit = jest.spyOn(AuditLog, 'create').mockImplementation((entry, options) => {
+                if (entry.action === 'CARD_BULK_VISIBILITY') {
+                    return Promise.reject(new Error('synthetic audit failure'));
+                }
+                return originalCreate(entry, options);
+            });
+
+            try {
+                const response = await agent
+                    .post('/api/cards/bulk-visibility')
+                    .send({ ids: [card.id], visibility: 'public' });
+
+                expect(response.status).toBe(500);
+                expect(response.body).toEqual({ errorCode: 'BULK_UPDATE_FAILED' });
+                expect(createAudit).toHaveBeenCalledWith(
+                    expect.objectContaining({ action: 'CARD_BULK_VISIBILITY' }),
+                    expect.objectContaining({ transaction: expect.any(Object) }),
+                );
+                expect((await card.reload()).visibility).toBe('private');
+            } finally {
+                createAudit.mockRestore();
+            }
         });
 
         test('POST /api/cards/bulk-visibility rejects invalid visibility value', async () => {

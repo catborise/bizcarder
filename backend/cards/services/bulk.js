@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+const { Op, QueryTypes } = require('sequelize');
 const sequelize = require('../../config/database');
 const { BusinessCard, User, BusinessCardTag } = require('../../models');
 const { removeCardImages } = require('../../utils/fileSecurity');
@@ -28,6 +28,7 @@ async function bulkDelete({ body, user, audit }) {
         await audit({
             action: 'CARD_BULK_DELETE',
             details: `${updatedCount} adet kart çöp kutusuna taşındı.`,
+            transaction,
         });
 
         return { messageCode: 'BULK_DELETE_SUCCESS', count: updatedCount };
@@ -51,6 +52,7 @@ async function bulkVisibility({ body, user, audit }) {
         await audit({
             action: 'CARD_BULK_VISIBILITY',
             details: `${updatedCount} adet kartın görünürlüğü ${visibility} yapıldı.`,
+            transaction,
         });
 
         return { messageCode: 'BULK_UPDATE_SUCCESS', count: updatedCount };
@@ -64,7 +66,7 @@ async function bulkTags({ body, user, audit }) {
         throw new CardError(400, 'INVALID_PARAMS');
     }
 
-    const count = await sequelize.transaction(async (transaction) => {
+    return sequelize.transaction(async (transaction) => {
         const whereClause = { id: { [Op.in]: ids }, deletedAt: null };
         if (user.role !== 'admin') {
             whereClause.ownerId = user.id;
@@ -100,15 +102,14 @@ async function bulkTags({ body, user, audit }) {
             }
         }
 
-        return cards.length;
-    });
+        await audit({
+            action: 'CARD_BULK_TAGS',
+            details: `${cardIds.length} adet karta toplu etiket işlemi yapıldı.`,
+            transaction,
+        });
 
-    await audit({
-        action: 'CARD_BULK_TAGS',
-        details: `${count} adet karta toplu etiket işlemi yapıldı.`,
+        return { messageCode: 'BULK_TAG_SUCCESS', count: cardIds.length };
     });
-
-    return { messageCode: 'BULK_TAG_SUCCESS', count };
 }
 
 async function getTrash({ user }) {
@@ -190,6 +191,7 @@ async function permanentDeleteCard({ id, user, audit }) {
         await audit({
             action: 'CARD_PERMANENT_DELETE',
             details: `Kart kalıcı olarak silindi: ${cardInfo}`,
+            transaction,
         });
 
         return imagesToRemove;
@@ -199,31 +201,28 @@ async function permanentDeleteCard({ id, user, audit }) {
 }
 
 async function emptyTrash({ user, audit }) {
-    const whereClause = {
-        deletedAt: { [Op.not]: null },
-    };
+    const deletedCards = await sequelize.transaction(async (transaction) => {
+        const cards = await sequelize.query(
+            `DELETE FROM "BusinessCards"
+              WHERE "deletedAt" IS NOT NULL AND ($isAdmin OR "deletedBy" = $userId)
+              RETURNING "frontImageUrl", "backImageUrl", "logoUrl"`,
+            {
+                bind: { isAdmin: user.role === 'admin', userId: user.id },
+                type: QueryTypes.SELECT,
+                transaction,
+            },
+        );
 
-    if (user.role !== 'admin') {
-        whereClause.deletedBy = user.id;
-    }
-
-    const cardsToDelete = await BusinessCard.findAll({
-        where: whereClause,
-        attributes: ['frontImageUrl', 'backImageUrl', 'logoUrl'],
+        await audit({
+            action: 'TRASH_EMPTY',
+            details: `Çöp kutusu boşaltıldı. ${cards.length} kart kalıcı olarak silindi.`,
+            transaction,
+        });
+        return cards;
     });
 
-    const deletedCount = await BusinessCard.destroy({
-        where: whereClause,
-    });
-
-    removeCardImages(cardsToDelete);
-
-    await audit({
-        action: 'TRASH_EMPTY',
-        details: `Çöp kutusu boşaltıldı. ${deletedCount} kart kalıcı olarak silindi.`,
-    });
-
-    return { messageCode: 'TRASH_EMPTIED', count: deletedCount };
+    removeCardImages(deletedCards);
+    return { messageCode: 'TRASH_EMPTIED', count: deletedCards.length };
 }
 
 module.exports = { bulkDelete, bulkVisibility, bulkTags, getTrash, restoreCard, permanentDeleteCard, emptyTrash };
