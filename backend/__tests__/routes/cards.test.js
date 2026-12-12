@@ -109,6 +109,38 @@ describe('Cards Routes', () => {
         });
     });
 
+    describe('GET /api/cards/:id/history', () => {
+        test('returns newest snapshots first with the editing user', async () => {
+            const created = await agent.post('/api/cards').send({
+                firstName: 'History',
+                lastName: 'Card',
+                email: `${P}_history@test.com`,
+            });
+            expect(created.status).toBe(201);
+
+            const updated = await agent.put(`/api/cards/${created.body.id}`).send({
+                firstName: 'History',
+                lastName: 'Card',
+                email: `${P}_history@test.com`,
+                company: 'Updated Company',
+            });
+            expect(updated.status).toBe(200);
+
+            const history = await agent.get(`/api/cards/${created.body.id}/history`);
+            expect(history.status).toBe(200);
+            expect(history.body).toMatchObject([
+                {
+                    version: updated.body.version,
+                    changeType: 'UPDATE',
+                    changedBy: user.id,
+                    editor: { id: user.id },
+                    snapshot: { company: 'Updated Company' },
+                },
+                { version: created.body.version, changeType: 'CREATE', changedBy: user.id },
+            ]);
+        });
+    });
+
     // ─── DELETE /api/cards/:id (soft delete) ───────────────────────────────────
 
     describe('DELETE /api/cards/:id', () => {

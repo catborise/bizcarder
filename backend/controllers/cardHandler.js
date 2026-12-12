@@ -1,0 +1,28 @@
+const { CardError } = require('../cards/services/shared');
+const { cleanupUploadedFiles } = require('../utils/fileSecurity');
+const { logAction, logger } = require('../utils/logger');
+
+function cardHandler(operation, { failureCode, status = 200, cleanupUploads = false, failureAudit } = {}) {
+    return async (req, res) => {
+        const audit = (entry) => logAction({ ...entry, req });
+        let result;
+        try {
+            result = await operation({
+                id: req.params.id,
+                body: req.body || {},
+                user: req.user,
+                images: req.files,
+                audit,
+            });
+        } catch (error) {
+            if (cleanupUploads) cleanupUploadedFiles(req);
+            if (error instanceof CardError) return res.status(error.status).json({ errorCode: error.code });
+            logger.error(failureCode, error);
+            if (failureAudit) await audit(failureAudit);
+            return res.status(500).json({ errorCode: failureCode });
+        }
+        return res.status(status).json(result);
+    };
+}
+
+module.exports = { cardHandler };

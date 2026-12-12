@@ -52,6 +52,10 @@ flowchart LR
 - PDF, ICS, WebCal ve brifing ayrı servislerdir. ICS indirme ve WebCal aynı takvim biçimlendiricisini kullanır. [PDF](../../backend/agenda/services/pdf.js) · [ICS](../../backend/agenda/services/ics.js) · [WebCal](../../backend/agenda/services/calendarFeed.js) · [Brifing](../../backend/agenda/services/briefing.js)
 - Ortak sorgular ajanda sahibi ve kayıt gizliliği filtrelerini uygular. Yanıt dönüştürücüleri, özel not alanlarını ve kart ayrıntılarını erişim bağlamına göre seçer. WebCal ve serbest/meşgul görünümü, özel kayıtların yalnızca meşgul zaman dilimini gösterebilmek için kendi maskeleme akışlarını kullanır. [Sorgular](../../backend/agenda/entryQueries.js) · [Alan filtreleri](../../backend/agenda/entryAccess.js)
 
+## Kart servisleri
+
+Kart rotaları doğrulama ve yükleme adımlarını kurar. Controller, servis hatalarını mevcut HTTP durumları ve hata kodlarına dönüştürür. Kart servisleri kayıt oluşturma, düzenleme, birleştirme, toplu işlemler ve çöp kutusu için veritabanı işlemlerini yönetir. Geçmiş servisi kart sürümlerini Sequelize model kancaları üzerinden kaydeder ve yetkili kullanıcılara sunar. [Kart rotaları](../../backend/routes/cards.js) · [Kart servisleri](../../backend/cards/services) · [Geçmiş servisi](../../backend/cards/services/history.js)
+
 ## Veri sahipliği
 
 | Veri                    | Saklandığı yer ve sınırı                                                                                                                                                                                                                                                                                                                                                                |

@@ -1,6 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const User = require('./User');
+const { recordCardHistory } = require('../cards/services/history');
 
 const BusinessCard = sequelize.define(
     'BusinessCard',
@@ -150,42 +151,9 @@ const BusinessCard = sequelize.define(
     },
 );
 
-// Hooks Helper
-const createHistory = async (card, options, type, snapshotData = null) => {
-    try {
-        const BusinessCardHistory = require('./BusinessCardHistory');
-
-        let changedBy = null;
-        if (options && options.req && options.req.user) {
-            changedBy = options.req.user.id;
-        }
-
-        // Snapshot verisi: options üzerinden geliyorsa onu kullan, yoksa kartın kendi verisini kullan
-        const data = snapshotData || card.toJSON();
-
-        const historyOptions = {};
-        if (options && options.transaction) {
-            historyOptions.transaction = options.transaction;
-        }
-
-        await BusinessCardHistory.create(
-            {
-                cardId: card.id,
-                changedBy: changedBy,
-                changeType: type,
-                version: card.version,
-                snapshot: data,
-            },
-            historyOptions,
-        );
-    } catch (error) {
-        console.error('History creation failed:', error);
-    }
-};
-
 // Hook Definitions
 BusinessCard.afterCreate(async (card, options) => {
-    await createHistory(card, options, 'CREATE');
+    await recordCardHistory(card, options, 'CREATE');
 });
 
 BusinessCard.beforeUpdate(async (card) => {
@@ -202,7 +170,7 @@ BusinessCard.afterUpdate(async (card, options) => {
         type = 'RESTORE';
     }
 
-    await createHistory(card, options, type);
+    await recordCardHistory(card, options, type);
 });
 
 // İlişkiler

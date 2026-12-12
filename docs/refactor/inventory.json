@@ -251,77 +251,89 @@
             "method": "GET",
             "path": "/api/cards",
             "file": "backend/routes/cards.js",
-            "line": 201,
+            "line": 199,
             "handlers": ["inline handler"]
         },
         {
             "method": "POST",
             "path": "/api/cards",
             "file": "backend/routes/cards.js",
-            "line": 259,
-            "handlers": ["uploadFields", "validateUploadedImages", "cardValidationRules", "validate", "inline handler"]
+            "line": 257,
+            "handlers": [
+                "uploadFields",
+                "validateUploadedImages",
+                "cardValidationRules",
+                "validate",
+                "cardsController.createCard"
+            ]
         },
         {
             "method": "DELETE",
             "path": "/api/cards/:id",
             "file": "backend/routes/cards.js",
-            "line": 548,
-            "handlers": ["inline handler"]
+            "line": 273,
+            "handlers": ["cardsController.softDeleteCard"]
         },
         {
             "method": "PUT",
             "path": "/api/cards/:id",
             "file": "backend/routes/cards.js",
-            "line": 396,
-            "handlers": ["uploadFields", "validateUploadedImages", "cardValidationRules", "validate", "inline handler"]
+            "line": 263,
+            "handlers": [
+                "uploadFields",
+                "validateUploadedImages",
+                "cardValidationRules",
+                "validate",
+                "cardsController.updateCard"
+            ]
         },
         {
             "method": "GET",
             "path": "/api/cards/:id/history",
             "file": "backend/routes/cards.js",
-            "line": 512,
-            "handlers": ["inline handler"]
+            "line": 266,
+            "handlers": ["cardsController.getCardHistory"]
         },
         {
             "method": "POST",
             "path": "/api/cards/:id/merge",
             "file": "backend/routes/cards.js",
-            "line": 618,
-            "handlers": ["uploadFields", "validateUploadedImages", "inline handler"]
+            "line": 295,
+            "handlers": ["uploadFields", "validateUploadedImages", "cardsController.mergeCard"]
         },
         {
             "method": "DELETE",
             "path": "/api/cards/:id/permanent",
             "file": "backend/routes/cards.js",
-            "line": 604,
+            "line": 281,
             "handlers": ["cardsBulkController.permanentDeleteCard"]
         },
         {
             "method": "PATCH",
             "path": "/api/cards/:id/reminder",
             "file": "backend/routes/cards.js",
-            "line": 361,
-            "handlers": ["inline handler"]
+            "line": 260,
+            "handlers": ["cardsController.updateReminder"]
         },
         {
             "method": "POST",
             "path": "/api/cards/:id/restore",
             "file": "backend/routes/cards.js",
-            "line": 603,
+            "line": 280,
             "handlers": ["cardsBulkController.restoreCard"]
         },
         {
             "method": "GET",
             "path": "/api/cards/:id/vcf",
             "file": "backend/routes/cards.js",
-            "line": 545,
+            "line": 270,
             "handlers": ["cardsExportController.exportSingleVcf"]
         },
         {
             "method": "POST",
             "path": "/api/cards/analyze-ai",
             "file": "backend/routes/cards.js",
-            "line": 69,
+            "line": 67,
             "handlers": [
                 "ocrLimiter",
                 "upload.single('image')",
@@ -333,70 +345,70 @@
             "method": "POST",
             "path": "/api/cards/bulk-delete",
             "file": "backend/routes/cards.js",
-            "line": 599,
+            "line": 276,
             "handlers": ["cardsBulkController.bulkDelete"]
         },
         {
             "method": "POST",
             "path": "/api/cards/bulk-tags",
             "file": "backend/routes/cards.js",
-            "line": 601,
+            "line": 278,
             "handlers": ["cardsBulkController.bulkTags"]
         },
         {
             "method": "POST",
             "path": "/api/cards/bulk-visibility",
             "file": "backend/routes/cards.js",
-            "line": 600,
+            "line": 277,
             "handlers": ["cardsBulkController.bulkVisibility"]
         },
         {
             "method": "GET",
             "path": "/api/cards/check-duplicate",
             "file": "backend/routes/cards.js",
-            "line": 89,
+            "line": 87,
             "handlers": ["inline handler"]
         },
         {
             "method": "GET",
             "path": "/api/cards/cities",
             "file": "backend/routes/cards.js",
-            "line": 174,
+            "line": 172,
             "handlers": ["inline handler"]
         },
         {
             "method": "GET",
             "path": "/api/cards/due-reminders",
             "file": "backend/routes/cards.js",
-            "line": 36,
+            "line": 34,
             "handlers": ["inline handler"]
         },
         {
             "method": "GET",
             "path": "/api/cards/export/excel",
             "file": "backend/routes/cards.js",
-            "line": 255,
+            "line": 253,
             "handlers": ["cardsExportController.exportExcel"]
         },
         {
             "method": "GET",
             "path": "/api/cards/export/pdf",
             "file": "backend/routes/cards.js",
-            "line": 256,
+            "line": 254,
             "handlers": ["cardsExportController.exportPdf"]
         },
         {
             "method": "GET",
             "path": "/api/cards/export/vcf",
             "file": "backend/routes/cards.js",
-            "line": 544,
+            "line": 269,
             "handlers": ["cardsExportController.exportAllVcf"]
         },
         {
             "method": "POST",
             "path": "/api/cards/import/bulk",
             "file": "backend/routes/cards.js",
-            "line": 609,
+            "line": 286,
             "handlers": [
                 "importLimiter",
                 "limitConcurrentImports",
@@ -408,14 +420,14 @@
             "method": "GET",
             "path": "/api/cards/import/template",
             "file": "backend/routes/cards.js",
-            "line": 608,
+            "line": 285,
             "handlers": ["importController.downloadTemplate"]
         },
         {
             "method": "GET",
             "path": "/api/cards/personal",
             "file": "backend/routes/cards.js",
-            "line": 72,
+            "line": 70,
             "handlers": ["inline handler"]
         },
         {
@@ -443,14 +455,14 @@
             "method": "GET",
             "path": "/api/cards/trash",
             "file": "backend/routes/cards.js",
-            "line": 602,
+            "line": 279,
             "handlers": ["cardsBulkController.getTrash"]
         },
         {
             "method": "DELETE",
             "path": "/api/cards/trash/empty",
             "file": "backend/routes/cards.js",
-            "line": 605,
+            "line": 282,
             "handlers": ["cardsBulkController.emptyTrash"]
         },
         {
@@ -1227,7 +1239,7 @@
         {
             "name": "BusinessCard",
             "file": "backend/models/BusinessCard.js",
-            "line": 5,
+            "line": 6,
             "fields": [
                 {
                     "name": "id",
@@ -1836,7 +1848,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/BusinessCard.js",
-            "line": 209
+            "line": 177
         },
         {
             "from": "BusinessCard",
@@ -1844,7 +1856,7 @@
             "to": "User",
             "options": "{ as: 'deleter', foreignKey: 'deletedBy' }",
             "file": "backend/models/BusinessCard.js",
-            "line": 210
+            "line": 178
         },
         {
             "from": "User",
@@ -1852,7 +1864,7 @@
             "to": "BusinessCard",
             "options": "{ foreignKey: 'ownerId' }",
             "file": "backend/models/BusinessCard.js",
-            "line": 211
+            "line": 179
         },
         {
             "from": "BusinessCardHistory",
@@ -2231,6 +2243,49 @@
             ],
             "external": ["connect-flash", "cookie-parser", "cors", "express", "helmet", "morgan", "path"]
         },
+        {
+            "file": "backend/cards/services/bulk.js",
+            "local": [
+                "backend/cards/services/shared.js",
+                "backend/config/database.js",
+                "backend/models/index.js",
+                "backend/utils/cardHelpers.js",
+                "backend/utils/fileSecurity.js"
+            ],
+            "external": ["sequelize"]
+        },
+        {
+            "file": "backend/cards/services/cards.js",
+            "local": [
+                "backend/cards/services/shared.js",
+                "backend/config/database.js",
+                "backend/models/index.js",
+                "backend/utils/cardHelpers.js",
+                "backend/utils/helpers.js"
+            ],
+            "external": []
+        },
+        {
+            "file": "backend/cards/services/history.js",
+            "local": [
+                "backend/cards/services/shared.js",
+                "backend/models/BusinessCardHistory.js",
+                "backend/models/index.js"
+            ],
+            "external": []
+        },
+        {
+            "file": "backend/cards/services/merge.js",
+            "local": [
+                "backend/cards/services/shared.js",
+                "backend/config/database.js",
+                "backend/models/index.js",
+                "backend/utils/cardHelpers.js",
+                "backend/utils/helpers.js"
+            ],
+            "external": []
+        },
+        { "file": "backend/cards/services/shared.js", "local": [], "external": [] },
         { "file": "backend/config/config.js", "local": ["backend/config/environment.js"], "external": [] },
         { "file": "backend/config/database.js", "local": ["backend/config/environment.js"], "external": ["sequelize"] },
         {
@@ -2287,15 +2342,24 @@
             "external": ["crypto", "sequelize"]
         },
         {
+            "file": "backend/controllers/cardHandler.js",
+            "local": ["backend/cards/services/shared.js", "backend/utils/fileSecurity.js", "backend/utils/logger.js"],
+            "external": []
+        },
+        {
             "file": "backend/controllers/cardsBulkController.js",
+            "local": ["backend/cards/services/bulk.js", "backend/controllers/cardHandler.js"],
+            "external": []
+        },
+        {
+            "file": "backend/controllers/cardsController.js",
             "local": [
-                "backend/config/database.js",
-                "backend/models/index.js",
-                "backend/utils/cardHelpers.js",
-                "backend/utils/fileSecurity.js",
-                "backend/utils/logger.js"
+                "backend/cards/services/cards.js",
+                "backend/cards/services/history.js",
+                "backend/cards/services/merge.js",
+                "backend/controllers/cardHandler.js"
             ],
-            "external": ["sequelize"]
+            "external": []
         },
         {
             "file": "backend/controllers/cardsExportController.js",
@@ -2390,7 +2454,7 @@
         },
         {
             "file": "backend/models/BusinessCard.js",
-            "local": ["backend/config/database.js", "backend/models/BusinessCardHistory.js", "backend/models/User.js"],
+            "local": ["backend/cards/services/history.js", "backend/config/database.js", "backend/models/User.js"],
             "external": ["sequelize"]
         },
         {
@@ -2478,8 +2542,8 @@
         {
             "file": "backend/routes/cards.js",
             "local": [
-                "backend/config/database.js",
                 "backend/controllers/cardsBulkController.js",
+                "backend/controllers/cardsController.js",
                 "backend/controllers/cardsExportController.js",
                 "backend/controllers/importController.js",
                 "backend/controllers/ocrController.js",
@@ -2489,7 +2553,6 @@
                 "backend/utils/cardHelpers.js",
                 "backend/utils/duplicateMatcher.js",
                 "backend/utils/fileSecurity.js",
-                "backend/utils/helpers.js",
                 "backend/utils/importLimits.js",
                 "backend/utils/logger.js"
             ],
