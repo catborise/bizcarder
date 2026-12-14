@@ -1,91 +1,49 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router';
-import React, { Suspense } from 'react';
+import { MemoryRouter } from 'react-router';
+import AppRoutes from '../../app/AppRoutes';
 
-// Mock i18next
 vi.mock('react-i18next', () => ({
-    useTranslation: () => ({
-        t: (key) => key,
-        i18n: { language: 'en', changeLanguage: vi.fn() },
-    }),
+    useTranslation: () => ({ t: (key) => key }),
 }));
 
-// Mock framer-motion
 vi.mock('framer-motion', () => ({
-    motion: {
-        div: ({ children, ...props }) => <div {...props}>{children}</div>,
-        button: ({ children, ...props }) => <button {...props}>{children}</button>,
-    },
+    motion: { div: ({ children }) => <div>{children}</div> },
     AnimatePresence: ({ children }) => <>{children}</>,
 }));
 
-// Mock API
-vi.mock('../../api/axios', () => ({
-    default: {
-        get: vi.fn(() => Promise.resolve({ data: {} })),
-        post: vi.fn(() => Promise.resolve({ data: {} })),
-    },
-    API_URL: 'http://localhost:5000',
-}));
-
-// Mock offlineStore
-vi.mock('../../utils/offlineStore', () => ({
-    saveCardsToOffline: vi.fn(() => Promise.resolve()),
-    getOfflineCards: vi.fn(() => Promise.resolve([])),
-    getPendingSync: vi.fn(() => Promise.resolve([])),
-    clearSyncItem: vi.fn(() => Promise.resolve()),
-}));
-
-// Controllable auth state
 let mockIsAuthenticated = false;
 let mockUser = null;
 let mockLoading = false;
 
 vi.mock('../../context/AuthContext', () => ({
-    useAuth: () => ({
-        user: mockUser,
-        isAuthenticated: mockIsAuthenticated,
-        loading: mockLoading,
-        loginLocal: vi.fn(),
-        logout: vi.fn(),
-        checkAuth: vi.fn(),
-    }),
+    useAuth: () => ({ user: mockUser, isAuthenticated: mockIsAuthenticated, loading: mockLoading }),
 }));
 
-// Mock page components to make them identifiable
-const MockDashboard = () => <div data-testid="dashboard-page">Dashboard</div>;
-const MockContacts = () => <div data-testid="contacts-page">Contacts</div>;
-const MockLogin = () => <div data-testid="login-page">Login</div>;
-const MockSettings = () => <div data-testid="settings-page">Settings</div>;
+vi.mock('../../components/dashboard/Dashboard', () => ({
+    default: () => <div data-testid="dashboard-page">Dashboard</div>,
+}));
+vi.mock('../../components/auth/Login', () => ({
+    default: () => <div data-testid="login-page">Login</div>,
+}));
+vi.mock('../../components/cards/Contacts', () => ({
+    default: () => <div data-testid="contacts-page">Contacts</div>,
+}));
+vi.mock('../../components/settings/Settings', () => ({
+    default: () => <div data-testid="settings-page">Settings</div>,
+}));
+vi.mock('../../components/admin/UserManagement', () => ({
+    default: () => <div data-testid="users-page">Users</div>,
+}));
+vi.mock('../../components/auth/AccessDenied', () => ({
+    default: () => <div data-testid="access-denied-page">Access denied</div>,
+}));
+vi.mock('../../components/agenda/SharedAgendaView', () => ({
+    default: () => <div data-testid="shared-agenda-page">Shared agenda</div>,
+}));
 
-// Import ProtectedRoute (it uses our mocked useAuth)
-import ProtectedRoute from '../../components/auth/ProtectedRoute';
-
-// Build test route structure that mirrors App.jsx
 const TestApp = ({ initialRoute }) => (
     <MemoryRouter initialEntries={[initialRoute]}>
-        <Suspense fallback={<div>Loading...</div>}>
-            <Routes>
-                <Route path="/" element={<MockDashboard />} />
-                <Route path="/login" element={<MockLogin />} />
-                <Route
-                    path="/contacts"
-                    element={
-                        <ProtectedRoute>
-                            <MockContacts />
-                        </ProtectedRoute>
-                    }
-                />
-                <Route
-                    path="/settings"
-                    element={
-                        <ProtectedRoute>
-                            <MockSettings />
-                        </ProtectedRoute>
-                    }
-                />
-            </Routes>
-        </Suspense>
+        <AppRoutes accountId={mockUser?.id} />
     </MemoryRouter>
 );
 
@@ -141,6 +99,22 @@ describe('App routing', () => {
         await waitFor(() => {
             expect(screen.getByTestId('settings-page')).toBeInTheDocument();
         });
+    });
+
+    it('redirects a signed-in non-admin away from user management', async () => {
+        mockIsAuthenticated = true;
+        mockUser = { id: 2, role: 'user' };
+        render(<TestApp initialRoute="/users" />);
+
+        expect(await screen.findByTestId('access-denied-page')).toBeInTheDocument();
+        expect(screen.queryByTestId('users-page')).not.toBeInTheDocument();
+    });
+
+    it('renders a shared agenda for a signed-out visitor', async () => {
+        render(<TestApp initialRoute="/agenda/share/test-token" />);
+
+        expect(await screen.findByTestId('shared-agenda-page')).toBeInTheDocument();
+        expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
     });
 
     it('shows loading state while auth is being checked', () => {

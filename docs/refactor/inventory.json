@@ -2677,8 +2677,38 @@
         { "file": "backend/utils/vcard.js", "local": [], "external": [] },
         {
             "file": "frontend/src/App.jsx",
+            "local": ["frontend/src/app/AppLayout.jsx", "frontend/src/app/AppProviders.jsx"],
+            "external": []
+        },
+        { "file": "frontend/src/api/agenda.js", "local": ["frontend/src/api/axios.js"], "external": [] },
+        { "file": "frontend/src/api/axios.js", "local": [], "external": ["axios"] },
+        {
+            "file": "frontend/src/app/AppLayout.jsx",
             "local": [
                 "frontend/src/api/axios.js",
+                "frontend/src/app/AppRoutes.jsx",
+                "frontend/src/components/layout/BottomNav.jsx",
+                "frontend/src/components/layout/FAB.jsx",
+                "frontend/src/components/layout/NotificationBanner.jsx",
+                "frontend/src/components/layout/UserMenu.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/hooks/useOfflineCardSync.js"
+            ],
+            "external": ["react", "react-i18next", "react-icons/fa", "react-router"]
+        },
+        {
+            "file": "frontend/src/app/AppProviders.jsx",
+            "local": [
+                "frontend/src/components/shared/ErrorBoundary.jsx",
+                "frontend/src/context/AuthContext.jsx",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/context/ThemeContext.jsx"
+            ],
+            "external": ["react-router"]
+        },
+        {
+            "file": "frontend/src/app/AppRoutes.jsx",
+            "local": [
                 "frontend/src/components/admin/ActivityLogs.jsx",
                 "frontend/src/components/admin/TrashBin.jsx",
                 "frontend/src/components/admin/UserManagement.jsx",
@@ -2691,25 +2721,14 @@
                 "frontend/src/components/cards/Contacts.jsx",
                 "frontend/src/components/cards/ImportCards.jsx",
                 "frontend/src/components/dashboard/Dashboard.jsx",
-                "frontend/src/components/layout/BottomNav.jsx",
-                "frontend/src/components/layout/FAB.jsx",
-                "frontend/src/components/layout/NotificationBanner.jsx",
                 "frontend/src/components/layout/PageTransition.jsx",
-                "frontend/src/components/layout/UserMenu.jsx",
                 "frontend/src/components/mycard/MyCard.jsx",
                 "frontend/src/components/pages/About.jsx",
                 "frontend/src/components/pages/Help.jsx",
-                "frontend/src/components/settings/Settings.jsx",
-                "frontend/src/components/shared/ErrorBoundary.jsx",
-                "frontend/src/context/AuthContext.jsx",
-                "frontend/src/context/NotificationContext.jsx",
-                "frontend/src/context/ThemeContext.jsx",
-                "frontend/src/utils/offlineStore.js"
+                "frontend/src/components/settings/Settings.jsx"
             ],
-            "external": ["framer-motion", "react", "react-i18next", "react-icons/fa", "react-router"]
+            "external": ["framer-motion", "react", "react-router"]
         },
-        { "file": "frontend/src/api/agenda.js", "local": ["frontend/src/api/axios.js"], "external": [] },
-        { "file": "frontend/src/api/axios.js", "local": [], "external": ["axios"] },
         {
             "file": "frontend/src/components/admin/ActivityLogs.jsx",
             "local": ["frontend/src/api/axios.js"],
@@ -3261,6 +3280,15 @@
             "external": ["react", "tesseract.js"]
         },
         { "file": "frontend/src/hooks/useDashboardPrefs.js", "local": [], "external": ["react"] },
+        {
+            "file": "frontend/src/hooks/useOfflineCardSync.js",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/offlineStore.js"
+            ],
+            "external": ["react", "react-i18next"]
+        },
         {
             "file": "frontend/src/hooks/useTiles.js",
             "local": [
