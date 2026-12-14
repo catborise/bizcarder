@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
 import { resolveApiError } from '../utils/apiError';
 
@@ -10,9 +10,34 @@ export default function useCardOcr({ user, showNotification, t }) {
     const [isDetecting, setIsDetecting] = useState(false);
     const [preFetchedAiData, setPreFetchedAiData] = useState(null);
 
+    const boundaryRequest = useRef(0);
+    const ocrRequest = useRef(0);
+    useEffect(
+        () => () => {
+            boundaryRequest.current += 1;
+            ocrRequest.current += 1;
+        },
+        [],
+    );
+
+    const resetBoundary = useCallback(() => {
+        boundaryRequest.current += 1;
+        setAiDetectedPoints(null);
+        setIsDetecting(false);
+        setPreFetchedAiData(null);
+    }, []);
+
+    const resetOcr = useCallback(() => {
+        ocrRequest.current += 1;
+        setOcrLoading(false);
+        setOcrResults(null);
+        setShowOcrConfirm(false);
+    }, []);
+
     const detectAiBoundary = async (file) => {
         if (!user?.aiOcrEnabled) return;
 
+        const session = boundaryRequest.current;
         setIsDetecting(true);
         try {
             const formDataAi = new FormData();
@@ -22,6 +47,7 @@ export default function useCardOcr({ user, showNotification, t }) {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
 
+            if (session !== boundaryRequest.current) return;
             if (response.data && response.data.corners) {
                 const c = response.data.corners;
                 // Convert {topLeft: {x,y}, ...} to array [tl, tr, br, bl] for PerspectiveCropper
@@ -32,15 +58,17 @@ export default function useCardOcr({ user, showNotification, t }) {
                 showNotification(t('addCard.ai.boundaryDetected'), 'success');
             }
         } catch (err) {
+            if (session !== boundaryRequest.current) return;
             console.error('AI Detection Error:', err);
             const errorMsg = resolveApiError(err, '');
             showNotification(`${errorMsg} ${t('addCard.ai.manualBoundaryHint')}`.trim(), 'warning');
         } finally {
-            setIsDetecting(false);
+            if (session === boundaryRequest.current) setIsDetecting(false);
         }
     };
 
     const performOCR = async (fileBlob) => {
+        const session = ocrRequest.current;
         setOcrLoading(true);
         try {
             // Use AI OCR if enabled
@@ -51,7 +79,6 @@ export default function useCardOcr({ user, showNotification, t }) {
                         setOcrResults(preFetchedAiData);
                         setShowOcrConfirm(true);
                         showNotification(t('addCard.ai.resultsPrefetched'), 'success');
-                        setOcrLoading(false);
                         return;
                     }
 
@@ -63,12 +90,13 @@ export default function useCardOcr({ user, showNotification, t }) {
                         headers: { 'Content-Type': 'multipart/form-data' },
                     });
 
+                    if (session !== ocrRequest.current) return;
                     setOcrResults(response.data);
                     setShowOcrConfirm(true);
                     showNotification(t('addCard.ai.scanComplete'), 'success');
-                    setOcrLoading(false);
                     return;
                 } catch (aiErr) {
+                    if (session !== ocrRequest.current) return;
                     console.error("AI OCR Hatası, Tesseract'a dönülüyor:", aiErr);
                     const msg = resolveApiError(aiErr, '');
                     showNotification(t('addCard.ai.fallbackToTesseract', { message: msg }), 'warning');
@@ -86,6 +114,8 @@ export default function useCardOcr({ user, showNotification, t }) {
             } finally {
                 URL.revokeObjectURL(blobUrl);
             }
+
+            if (session !== ocrRequest.current) return;
 
             // Regex and keyword-based extraction
             let emailMatch = text.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/gi);
@@ -200,11 +230,12 @@ export default function useCardOcr({ user, showNotification, t }) {
             });
             setShowOcrConfirm(true);
         } catch (err) {
+            if (session !== ocrRequest.current) return;
             console.error('OCR Hatası:', err);
             const errorMsg = resolveApiError(err, '') || t('addCard.ocr.error');
             showNotification(errorMsg, 'error');
         } finally {
-            setOcrLoading(false);
+            if (session === ocrRequest.current) setOcrLoading(false);
         }
     };
 
@@ -215,11 +246,9 @@ export default function useCardOcr({ user, showNotification, t }) {
         setShowOcrConfirm,
         aiDetectedPoints,
         isDetecting,
-        preFetchedAiData,
-        setPreFetchedAiData,
+        resetBoundary,
+        resetOcr,
         detectAiBoundary,
         performOCR,
-        setOcrResults,
-        setAiDetectedPoints,
     };
 }

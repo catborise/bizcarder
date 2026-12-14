@@ -8,7 +8,8 @@ import api from '../../api/axios';
 import { agendaApi } from '../../api/agenda';
 import { resolveApiError } from '../../utils/apiError';
 import { useNotification } from '../../context/NotificationContext';
-import { saveCardsToOffline, getOfflineCards } from '../../utils/offlineStore';
+import { useContactsList } from '../../hooks/cards/useContactsList';
+import { useContactsBulk } from '../../hooks/cards/useContactsBulk';
 import { downloadFile } from '../../utils/downloadHelper';
 import { generateVCardString } from '../../utils/vcardHelper';
 import EmptyState from '../shared/EmptyState';
@@ -33,61 +34,8 @@ function getTodayLocal() {
 const Contacts = () => {
     const { user, checkAuth } = useAuth();
     const { t, i18n } = useTranslation(['cards', 'common']);
-    const [cards, setCards] = useState([]);
-    const [expandedCardId, setExpandedCardId] = useState(() => {
-        const cid = new URLSearchParams(window.location.search).get('cardId');
-        return cid ? Number(cid) : null;
-    });
-
     const location = useLocation();
     const navigate = useNavigate();
-
-    const [searchTerm, setSearchTerm] = useState(() => new URLSearchParams(location.search).get('search') || '');
-    const [sortOption, setSortOption] = useState(() => new URLSearchParams(location.search).get('sort') || 'newest');
-    const [advancedFilters, setAdvancedFilters] = useState(() => {
-        const params = new URLSearchParams(location.search);
-        return {
-            cardId: params.get('cardId') || '',
-            tagId: params.get('tagId') || '',
-            city: '',
-            hasReminder: params.get('filter') === 'reminders',
-            leadStatus: '',
-            source: '',
-            dateStart: '',
-            dateEnd: '',
-        };
-    });
-
-    useEffect(() => {
-        const params = new URLSearchParams(location.search);
-        const urlSearch = params.get('search');
-        const urlSort = params.get('sort');
-        const urlTagId = params.get('tagId');
-        const urlCardId = params.get('cardId');
-        const urlReminders = params.get('filter') === 'reminders';
-
-        if (urlSearch !== null) setSearchTerm(urlSearch);
-        if (urlSort) setSortOption(urlSort);
-        if (urlCardId) setExpandedCardId(Number(urlCardId));
-        if (urlTagId !== null || urlCardId !== null || params.has('filter')) {
-            setAdvancedFilters((prev) => ({
-                ...prev,
-                ...(urlCardId !== null ? { cardId: urlCardId } : {}),
-                ...(urlTagId !== null ? { tagId: urlTagId } : {}),
-                ...(params.has('filter') ? { hasReminder: urlReminders } : {}),
-            }));
-        }
-    }, [location.search]);
-
-    const [pagination, setPagination] = useState({
-        totalItems: 0,
-        totalPages: 1,
-        currentPage: 1,
-        limit: 20,
-    });
-
-    const [availableTags, setAvailableTags] = useState([]);
-    const [availableCities, setAvailableCities] = useState([]);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingCard, setEditingCard] = useState(null);
@@ -95,12 +43,6 @@ const Contacts = () => {
     const [selectedImageCard, setSelectedImageCard] = useState(null);
     const [qrModalCard, setQrModalCard] = useState(null);
     const [deleteConfirmCard, setDeleteConfirmCard] = useState(null);
-    const [selectedIds, setSelectedIds] = useState([]);
-    const [isBulkTagModalOpen, setIsBulkTagModalOpen] = useState(false);
-    const [bulkTagAction, setBulkTagAction] = useState('add');
-    const [selectedBulkTags, setSelectedBulkTags] = useState([]);
-    const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false);
-    const [isVcfExportConfirmOpen, setIsVcfExportConfirmOpen] = useState(false);
     const [agendaModalCard, setAgendaModalCard] = useState(null);
     const [agendaModalSubtitle, setAgendaModalSubtitle] = useState('');
     const [agendaDelegations, setAgendaDelegations] = useState([]);
@@ -113,6 +55,58 @@ const Contacts = () => {
     });
     const [submittingAgenda, setSubmittingAgenda] = useState(false);
     const { showNotification } = useNotification();
+    const {
+        cards,
+        expandedCardId,
+        setExpandedCardId,
+        searchTerm,
+        setSearchTerm,
+        sortOption,
+        setSortOption,
+        advancedFilters,
+        setAdvancedFilters,
+        pagination,
+        availableTags,
+        availableCities,
+        loading,
+        error,
+        fetchCards,
+        reloadCards,
+        hasActiveFilters,
+        clearFilters,
+    } = useContactsList({
+        search: location.search,
+        userId: user?.id,
+        checkAuth,
+        showNotification,
+        t,
+    });
+    const {
+        selectedIds,
+        setSelectedIds,
+        isBulkTagModalOpen,
+        setIsBulkTagModalOpen,
+        bulkTagAction,
+        setBulkTagAction,
+        selectedBulkTags,
+        setSelectedBulkTags,
+        isBulkDeleteConfirmOpen,
+        setIsBulkDeleteConfirmOpen,
+        isVcfExportConfirmOpen,
+        setIsVcfExportConfirmOpen,
+        handleSelectAll,
+        handleSelectCard,
+        handleBulkVcfExport,
+        handleBulkDelete,
+        handleBulkVisibility,
+        handleBulkTags,
+        handleBulkExport,
+    } = useContactsBulk({
+        cards,
+        reload: reloadCards,
+        showNotification,
+        t,
+    });
 
     useEffect(() => {
         if (location.state?.openAddCard) {
@@ -121,95 +115,6 @@ const Contacts = () => {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [location.state]);
-
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    const fetchAvailableFilters = async () => {
-        try {
-            const [tagsRes, citiesRes] = await Promise.all([api.get('/api/tags'), api.get('/api/cards/cities')]);
-            setAvailableTags(tagsRes.data);
-            setAvailableCities(citiesRes.data);
-        } catch (err) {
-            console.error('Filtreler yüklenemedi:', err);
-        }
-    };
-
-    const fetchCards = async (page = 1) => {
-        setLoading(true);
-        setError(null);
-        try {
-            const params = {
-                page,
-                limit: pagination.limit,
-                search: searchTerm,
-                sort: sortOption,
-                cardId: advancedFilters.cardId || undefined,
-                tagId: advancedFilters.tagId,
-                city: advancedFilters.city,
-                hasReminder: advancedFilters.hasReminder,
-                leadStatus: advancedFilters.leadStatus,
-                source: advancedFilters.source,
-                dateStart: advancedFilters.dateStart,
-                dateEnd: advancedFilters.dateEnd,
-            };
-
-            const res = await api.get('/api/cards', { params });
-
-            if (res.data && Array.isArray(res.data.cards)) {
-                setCards(res.data.cards);
-                setPagination(res.data.pagination);
-                const hasActiveFilters = Boolean(
-                    searchTerm ||
-                    advancedFilters.tagId ||
-                    advancedFilters.city ||
-                    advancedFilters.hasReminder ||
-                    advancedFilters.leadStatus ||
-                    advancedFilters.source ||
-                    advancedFilters.dateStart ||
-                    advancedFilters.dateEnd,
-                );
-                if (page === 1 && !hasActiveFilters) {
-                    await saveCardsToOffline(res.data.cards, user?.id);
-                }
-            } else {
-                setCards([]);
-                setError(t('cards:contacts.error.unexpectedFormat'));
-            }
-        } catch (err) {
-            if (err.response) {
-                setCards([]);
-                setError(t('cards:contacts.error.loadFailedNoCache'));
-                if ([401, 403].includes(err.response.status)) await checkAuth?.();
-                return;
-            }
-            const cachedCards = await getOfflineCards(user?.id);
-            if (cachedCards.length > 0) {
-                setCards(cachedCards);
-                showNotification(t('cards:contacts.notify.offlineMode'), 'info');
-            } else {
-                setError(t('cards:contacts.error.loadFailedNoCache'));
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchAvailableFilters();
-    }, []);
-
-    useEffect(() => {
-        const delayDebounceFn = setTimeout(
-            () => {
-                fetchCards(1);
-            },
-            searchTerm ? 500 : 0,
-        );
-
-        return () => clearTimeout(delayDebounceFn);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchTerm, sortOption, advancedFilters]);
 
     const toggleDetails = (id) => {
         setExpandedCardId(expandedCardId === id ? null : id);
@@ -225,7 +130,7 @@ const Contacts = () => {
         try {
             await api.delete(`/api/cards/${deleteConfirmCard.id}`);
             showNotification(t('cards:contacts.notify.deleted'), 'success');
-            fetchCards(pagination.currentPage);
+            reloadCards();
             setDeleteConfirmCard(null);
         } catch (err) {
             showNotification(
@@ -339,7 +244,7 @@ const Contacts = () => {
             setIsModalOpen(true);
             return;
         }
-        fetchCards(1);
+        reloadCards(1);
         setIsModalOpen(false);
         setEditingCard(null);
         setSelectedIds([]);
@@ -351,97 +256,6 @@ const Contacts = () => {
                     'Kart kaydedildi. İsterseniz hemen bu kişi için ajandanıza bir takip / geri arama planlayabilirsiniz.',
                 ),
             );
-        }
-    };
-
-    const handleSelectAll = (e) => {
-        if (e.target.checked) {
-            setSelectedIds(cards.map((c) => c.id));
-        } else {
-            setSelectedIds([]);
-        }
-    };
-
-    const handleSelectCard = (id) => {
-        setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
-    };
-
-    const handleBulkVcfExport = async () => {
-        setIsVcfExportConfirmOpen(false);
-        try {
-            showNotification(t('cards:contacts.notify.vcardPreparing'), 'info');
-            const response = await api.get('/api/cards/export/vcf', { responseType: 'blob' });
-            downloadFile(response.data, `contacts_${new Date().toISOString().slice(0, 10)}.vcf`, 'text/vcard');
-            showNotification(t('cards:contacts.notify.vcardDownloaded'), 'success');
-        } catch {
-            showNotification(t('cards:contacts.notify.downloadFailed'), 'error');
-        }
-    };
-
-    const handleBulkDelete = async () => {
-        try {
-            await api.post('/api/cards/bulk-delete', { ids: selectedIds });
-            showNotification(t('cards:contacts.notify.bulkDeleted', { count: selectedIds.length }), 'success');
-            setSelectedIds([]);
-            setIsBulkDeleteConfirmOpen(false);
-            fetchCards(pagination.currentPage);
-        } catch {
-            showNotification(t('cards:contacts.notify.bulkDeleteFailed'), 'error');
-        }
-    };
-
-    const handleBulkVisibility = async (visibility) => {
-        try {
-            await api.post('/api/cards/bulk-visibility', { ids: selectedIds, visibility });
-            showNotification(
-                t('cards:contacts.notify.visibilityUpdated', {
-                    visibility:
-                        visibility === 'public' ? t('common:visibility.public') : t('common:visibility.private'),
-                }),
-                'success',
-            );
-            setSelectedIds([]);
-            fetchCards(pagination.currentPage);
-        } catch {
-            showNotification(t('cards:contacts.notify.visibilityFailed'), 'error');
-        }
-    };
-
-    const handleBulkTags = async () => {
-        try {
-            await api.post('/api/cards/bulk-tags', {
-                ids: selectedIds,
-                tagIds: selectedBulkTags,
-                mode: bulkTagAction,
-            });
-            showNotification(t('cards:contacts.notify.tagsUpdated'), 'success');
-            setSelectedIds([]);
-            setIsBulkTagModalOpen(false);
-            setSelectedBulkTags([]);
-            fetchCards(pagination.currentPage);
-        } catch {
-            showNotification(t('cards:contacts.notify.tagsFailed'), 'error');
-        }
-    };
-
-    const handleBulkExport = async (type) => {
-        try {
-            const endpoint = type === 'excel' ? '/api/cards/export/excel' : '/api/cards/export/pdf';
-            const fileName = `secilen_kartvizitler.${type === 'excel' ? 'xlsx' : 'pdf'}`;
-            const mimeType =
-                type === 'excel'
-                    ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                    : 'application/pdf';
-
-            showNotification(t('cards:contacts.notify.exportPreparing', { type: type.toUpperCase() }), 'info');
-            const response = await api.get(endpoint, {
-                params: { ids: selectedIds.join(',') },
-                responseType: 'blob',
-            });
-            downloadFile(response.data, fileName, mimeType);
-            showNotification(t('cards:contacts.notify.fileDownloaded'), 'success');
-        } catch {
-            showNotification(t('cards:contacts.notify.downloadFailed'), 'error');
         }
     };
 
@@ -561,17 +375,6 @@ const Contacts = () => {
             </div>
         );
     }
-
-    const hasActiveFilters = Boolean(
-        searchTerm ||
-        advancedFilters.tagId ||
-        advancedFilters.city ||
-        advancedFilters.hasReminder ||
-        advancedFilters.leadStatus ||
-        advancedFilters.source ||
-        advancedFilters.dateStart ||
-        advancedFilters.dateEnd,
-    );
 
     return (
         <div className="fade-in">
@@ -737,18 +540,7 @@ const Contacts = () => {
                             'Filtrelere uygun kartvizit bulunamadı. Filtreleri temizleyip tekrar deneyin.',
                         )}
                         actionLabel={t('common:clearFilters', 'Filtreleri Temizle')}
-                        onAction={() => {
-                            setSearchTerm('');
-                            setAdvancedFilters({
-                                tagId: '',
-                                city: '',
-                                hasReminder: false,
-                                leadStatus: '',
-                                source: '',
-                                dateStart: '',
-                                dateEnd: '',
-                            });
-                        }}
+                        onAction={clearFilters}
                     />
                 ) : (
                     <EmptyState

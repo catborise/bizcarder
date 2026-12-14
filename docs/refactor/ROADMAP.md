@@ -43,7 +43,7 @@ Ajanda istekleri ortak istemciden geçer. Gün ve sahip değiştiğinde eski yan
 ## P1 · CRM ve uygulama kabuğu
 
 - [x] **R19** Kart oluşturma, güncelleme, birleştirme, toplu işlem ve geçmiş yönetimini servis katmanına taşı.
-- [ ] **R20** `Contacts` ve `AddCard` içindeki filtreleme, form, medya, OCR ve toplu işlem durumlarını ayır.
+- [x] **R20** `Contacts` ve `AddCard` içindeki filtreleme, form, medya, OCR ve toplu işlem durumlarını ayır.
 - [ ] **R21** Rota tanımlarını, provider bileşimini, uygulama yerleşimini ve çevrimdışı eşitlemeyi `App.jsx` içinden çıkar.
 - [ ] **R22** Önbellek, taslak ve eşitleme boyunca hesap kimliğinin taşınmasını tek sözleşmeyle yönet.
 

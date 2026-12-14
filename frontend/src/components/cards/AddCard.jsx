@@ -1,15 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCardMedia } from '../../hooks/cards/useCardMedia';
+import { useCardForm } from '../../hooks/cards/useCardForm';
 import { useTranslation } from 'react-i18next';
 import PerspectiveCropper from './PerspectiveCropper';
-import { warpPerspective } from '../../utils/perspectiveHelper';
-import api, { API_URL } from '../../api/axios';
-import { resolveApiError } from '../../utils/apiError';
 import { useNotification } from '../../context/NotificationContext';
-import { queueForSync } from '../../utils/offlineStore';
 import { useAuth } from '../../context/AuthContext';
-import useCardCamera from '../../hooks/useCardCamera';
-import useCardOcr from '../../hooks/useCardOcr';
-import { loadDraft, clearDraft, useCardDraft } from '../../hooks/useCardDraft';
 import CameraModal from './CameraModal';
 import OcrConfirmModal from './OcrConfirmModal';
 import DuplicateAlertModal from './DuplicateAlertModal';
@@ -34,352 +28,53 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
     const { user } = useAuth();
     const { t } = useTranslation(['cards', 'common']);
 
-    const [src, setSrc] = useState(null);
-    const [activeSide, setActiveSide] = useState(null);
-    const [frontBlob, setFrontBlob] = useState(null);
-    const [backBlob, setBackBlob] = useState(null);
-    const [frontPreview, setFrontPreview] = useState(null);
-    const [backPreview, setBackPreview] = useState(null);
-    const [logoPreview, setLogoPreview] = useState(null);
-
-    const revokePreview = (url) => {
-        if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
-    };
-
-    const blobUrlsRef = useRef({ src: null, frontPreview: null, backPreview: null, logoPreview: null });
-    blobUrlsRef.current = { src, frontPreview, backPreview, logoPreview };
-
-    useEffect(() => {
-        return () => {
-            Object.values(blobUrlsRef.current).forEach((url) => {
-                if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
-            });
-        };
-    }, []);
-
-    const [logoBlob, setLogoBlob] = useState(null);
-    const [logoTempSrc, setLogoTempSrc] = useState(null);
-    const [showLogoCrop, setShowLogoCrop] = useState(false);
-    const [mergingDuplicate, setMergingDuplicate] = useState(false);
-
-    const [formData, setFormData] = useState({
-        firstName: '',
-        lastName: '',
-        company: '',
-        title: '',
-        email: '',
-        phone: '',
-        address: '',
-        city: '',
-        country: '',
-        website: '',
-        ocrText: '',
-        notes: '',
-        visibility: 'private',
-        reminderDate: '',
-        tags: [],
-        newTagName: '',
-        showNewTagInput: false,
-        leadStatus: 'Cold',
-        priority: 1,
-        source: '',
+    const media = useCardMedia({ activeCard, user, showNotification, t });
+    const {
+        src,
+        activeSide,
+        frontPreview,
+        backPreview,
+        logoPreview,
+        logoTempSrc,
+        showLogoCrop,
+        setShowLogoCrop,
+        onSelectFile,
+        handleCropComplete,
+        handleLogoCrop,
+        camera,
+        ocr,
+    } = media;
+    const {
+        formData,
+        setFormData,
+        availableTags,
+        setAvailableTags,
+        tagsLoading,
+        currentStep,
+        showMoreFields,
+        setShowMoreFields,
+        duplicateCard,
+        showDuplicateAlert,
+        setShowDuplicateAlert,
+        mergingDuplicate,
+        handleInputChange,
+        handleNextStep,
+        handlePrevStep,
+        handleQuickSave,
+        handleSubmit,
+        handleMergeDuplicate,
+        handleUpdateExisting,
+        handleCreateAnyway,
+        handleApplyOcr,
+    } = useCardForm({
+        activeCard,
+        userId: user?.id,
+        isPersonal,
+        onCardAdded,
+        media,
+        t,
+        showNotification,
     });
-
-    const [availableTags, setAvailableTags] = useState([]);
-    const [tagsLoading, setTagsLoading] = useState(true);
-    const [currentStep, setCurrentStep] = useState(1);
-    const [showMoreFields, setShowMoreFields] = useState(false);
-
-    const [duplicateCard, setDuplicateCard] = useState(null);
-    const [showDuplicateAlert, setShowDuplicateAlert] = useState(false);
-    const [ignoreDuplicate, setIgnoreDuplicate] = useState(false);
-
-    const ocr = useCardOcr({ user, showNotification, t });
-
-    const camera = useCardCamera({
-        onCapture: async (file, side) => {
-            const url = URL.createObjectURL(file);
-            setSrc(url);
-            setActiveSide(side);
-            ocr.setAiDetectedPoints(null);
-            ocr.setPreFetchedAiData(null);
-
-            if (user?.aiOcrEnabled) {
-                await ocr.detectAiBoundary(file);
-            }
-        },
-    });
-
-    useEffect(() => {
-        if (activeCard) {
-            setFormData({
-                firstName: activeCard.firstName || '',
-                lastName: activeCard.lastName || '',
-                company: activeCard.company || '',
-                title: activeCard.title || '',
-                email: activeCard.email || '',
-                phone: activeCard.phone || '',
-                address: activeCard.address || '',
-                city: activeCard.city || '',
-                country: activeCard.country || '',
-                website: activeCard.website || '',
-                ocrText: activeCard.ocrText || '',
-                notes: activeCard?.notes || '',
-                visibility: activeCard.visibility || 'private',
-                reminderDate: activeCard.reminderDate ? activeCard.reminderDate.split('T')[0] : '',
-                tags: activeCard.tags ? activeCard.tags.map((tag) => tag.id) : [],
-                leadStatus: activeCard.leadStatus || 'Cold',
-                priority: activeCard.priority || 1,
-                source: activeCard.source || '',
-            });
-            if (activeCard.frontImageUrl) {
-                const fullFrontUrl = `${API_URL}${activeCard.frontImageUrl}`;
-                setFrontPreview(fullFrontUrl);
-                setLogoTempSrc(fullFrontUrl);
-            }
-            if (activeCard.backImageUrl) setBackPreview(`${API_URL}${activeCard.backImageUrl}`);
-            if (activeCard.logoUrl) setLogoPreview(`${API_URL}${activeCard.logoUrl}`);
-        } else {
-            const draftData = loadDraft(user?.id);
-            if (draftData) {
-                setFormData((prev) => ({ ...prev, ...draftData }));
-            }
-        }
-
-        fetchTags();
-    }, [activeCard, user?.id]);
-
-    useCardDraft(formData, activeCard, user?.id);
-
-    useEffect(() => {
-        if (activeCard) {
-            setShowMoreFields(true);
-        }
-    }, [activeCard, user?.id]);
-
-    const fetchTags = async () => {
-        setTagsLoading(true);
-        try {
-            const res = await api.get('/api/tags');
-            setAvailableTags(res.data || []);
-        } catch (err) {
-            console.error('Error fetching tags:', err);
-        } finally {
-            setTagsLoading(false);
-        }
-    };
-
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: value }));
-    };
-
-    const validateStep1 = () => {
-        if (!formData.firstName.trim() || !formData.lastName.trim()) {
-            showNotification(t('addCard.validation.nameRequired'), 'error');
-            return false;
-        }
-        if (!formData.email.trim() && !formData.phone.trim()) {
-            showNotification(t('addCard.validation.contactRequired'), 'error');
-            return false;
-        }
-        return true;
-    };
-
-    const handleNextStep = (e) => {
-        if (e) e.preventDefault();
-        if (currentStep === 1) {
-            if (validateStep1()) {
-                setCurrentStep(2);
-            }
-        } else if (currentStep === 2) {
-            setCurrentStep(3);
-        }
-    };
-
-    const handlePrevStep = (e) => {
-        if (e) e.preventDefault();
-        setCurrentStep((prev) => Math.max(prev - 1, 1));
-    };
-
-    const handleQuickSave = async (e) => {
-        if (e) e.preventDefault();
-        if (validateStep1()) {
-            await handleSubmit(e, false, true);
-        }
-    };
-
-    const onSelectFile = async (e, side) => {
-        const file = e.target.files[0];
-        if (file) {
-            const url = URL.createObjectURL(file);
-            setSrc(url);
-            setActiveSide(side);
-            ocr.setAiDetectedPoints(null);
-            ocr.setPreFetchedAiData(null);
-
-            if (user?.aiOcrEnabled) {
-                await ocr.detectAiBoundary(file);
-            }
-            e.target.value = null;
-        }
-    };
-
-    const handleCropComplete = async (naturalPoints, image) => {
-        const topWidth = Math.hypot(naturalPoints[1].x - naturalPoints[0].x, naturalPoints[1].y - naturalPoints[0].y);
-        const bottomWidth = Math.hypot(
-            naturalPoints[2].x - naturalPoints[3].x,
-            naturalPoints[2].y - naturalPoints[3].y,
-        );
-        const leftHeight = Math.hypot(naturalPoints[3].x - naturalPoints[0].x, naturalPoints[3].y - naturalPoints[0].y);
-        const rightHeight = Math.hypot(
-            naturalPoints[2].x - naturalPoints[1].x,
-            naturalPoints[2].y - naturalPoints[1].y,
-        );
-
-        const avgWidth = (topWidth + bottomWidth) / 2;
-        const avgHeight = (leftHeight + rightHeight) / 2;
-        const ratio = avgWidth / avgHeight;
-
-        let width = 1000;
-        let height = Math.round(1000 / ratio);
-        let cardType = t('addCard.cardType.custom');
-
-        if (Math.abs(ratio - 1.58) < 0.05) {
-            height = 633;
-            cardType = t('addCard.cardType.euCredit');
-        } else if (Math.abs(ratio - 1.75) < 0.05) {
-            height = 571;
-            cardType = t('addCard.cardType.us');
-        } else if (Math.abs(ratio - 1.0) < 0.1) {
-            height = 1000;
-            cardType = t('addCard.cardType.square');
-        }
-
-        const canvas = warpPerspective(image, naturalPoints, width, height);
-
-        canvas.toBlob(
-            (blob) => {
-                if (!blob) return;
-
-                const previewUrl = URL.createObjectURL(blob);
-
-                if (activeSide === 'front') {
-                    setFrontBlob(blob);
-                    revokePreview(frontPreview);
-                    setFrontPreview(previewUrl);
-                    setLogoTempSrc(previewUrl);
-                    ocr.performOCR(blob);
-                    showNotification(t('addCard.notify.cardDetected', { cardType }), 'info');
-                } else {
-                    setBackBlob(blob);
-                    revokePreview(backPreview);
-                    setBackPreview(previewUrl);
-                }
-
-                setSrc(null);
-                setActiveSide(null);
-            },
-            'image/jpeg',
-            0.7,
-        );
-    };
-
-    const handleSubmit = async (e, forceAdd = false, isQuickSave = false) => {
-        if (e) e.preventDefault();
-
-        if (currentStep === 1 && !isQuickSave) {
-            handleNextStep(e);
-            return;
-        }
-
-        if (!formData.firstName.trim() || !formData.lastName.trim()) {
-            showNotification(t('addCard.validation.fillNameFields'), 'error');
-            return;
-        }
-
-        if (!activeCard && !forceAdd && !ignoreDuplicate) {
-            try {
-                const dupCheck = await api.get('/api/cards/check-duplicate', {
-                    params: {
-                        firstName: formData.firstName,
-                        lastName: formData.lastName,
-                        email: formData.email,
-                        phone: formData.phone,
-                    },
-                });
-
-                if (dupCheck.data) {
-                    setDuplicateCard(dupCheck.data);
-                    setShowDuplicateAlert(true);
-                    return;
-                }
-            } catch (err) {
-                console.error('Duplicate check failed:', err);
-            }
-        }
-
-        const data = new FormData();
-        const uiOnlyKeys = new Set(['newTagName', 'showNewTagInput']);
-        Object.keys(formData).forEach((key) => {
-            if (uiOnlyKeys.has(key)) return;
-            if (key === 'tags') {
-                data.append(key, JSON.stringify(formData[key]));
-            } else {
-                data.append(key, formData[key]);
-            }
-        });
-
-        if (frontBlob) data.append('frontImage', frontBlob, 'front.jpg');
-        if (backBlob) data.append('backImage', backBlob, 'back.jpg');
-        if (logoBlob) data.append('logoImage', logoBlob, 'logo.jpg');
-
-        if (isPersonal) {
-            data.append('isPersonal', 'true');
-            data.set('visibility', 'public');
-        }
-
-        try {
-            if (!navigator.onLine) {
-                const offlineData = {
-                    ...formData,
-                    frontBlob,
-                    backBlob,
-                    logoBlob,
-                    isPersonal,
-                    tags: formData.tags,
-                    reminderDate: formData.reminderDate,
-                };
-                await queueForSync('CREATE_CARD', offlineData, user?.id);
-                showNotification(t('addCard.notify.offlineQueued'), 'info');
-                if (onCardAdded) onCardAdded();
-                return;
-            }
-
-            let savedCard = null;
-            if (activeCard) {
-                await api.put(`/api/cards/${activeCard.id}`, data, {
-                    headers: { 'Content-Type': 'multipart/form-data' },
-                });
-                showNotification(t('addCard.notify.updated'), 'success');
-            } else {
-                const res = await api.post('/api/cards', data, {
-                    headers: { 'Content-Type': 'multipart/form-data' },
-                });
-                savedCard = res?.data || null;
-                showNotification(t('addCard.notify.created'), 'success');
-            }
-
-            clearDraft(user?.id);
-            if (onCardAdded) onCardAdded(null, !isPersonal ? savedCard : null);
-        } catch (error) {
-            console.error('Kaydetme hatası:', error);
-            showNotification(
-                t('addCard.notify.saveFailed', { error: resolveApiError(error, '') || error.message }),
-                'error',
-            );
-        }
-    };
 
     const primaryBtnStyle = {
         padding: '14px 24px',
@@ -405,41 +100,6 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
         fontWeight: '600',
         transition: 'all 0.2s ease',
         boxShadow: 'var(--glass-shadow)',
-    };
-
-    const handleMergeDuplicate = async (mergedFields) => {
-        if (!duplicateCard?.id || mergingDuplicate) return;
-        setMergingDuplicate(true);
-        try {
-            const data = new FormData();
-            Object.entries(mergedFields || {}).forEach(([key, val]) => {
-                data.append(key, val ?? '');
-            });
-            if (Array.isArray(formData.tags) && formData.tags.length > 0) {
-                data.append('tags', JSON.stringify(formData.tags));
-            }
-            if (formData.ocrText) data.append('ocrText', formData.ocrText);
-            if (formData.reminderDate) data.append('reminderDate', formData.reminderDate);
-            if (frontBlob) data.append('frontImage', frontBlob, 'front.jpg');
-            if (backBlob) data.append('backImage', backBlob, 'back.jpg');
-            if (logoBlob) data.append('logoImage', logoBlob, 'logo.jpg');
-
-            const res = await api.post(`/api/cards/${duplicateCard.id}/merge`, data, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
-            showNotification(t('addCard.notify.merged', 'Kartvizitler başarıyla birleştirildi.'), 'success');
-            clearDraft(user?.id);
-            setShowDuplicateAlert(false);
-            if (onCardAdded) onCardAdded(null, !isPersonal ? res?.data || duplicateCard : null);
-        } catch (error) {
-            console.error('Birleştirme hatası:', error);
-            showNotification(
-                t('addCard.notify.saveFailed', { error: resolveApiError(error, '') || error.message }),
-                'error',
-            );
-        } finally {
-            setMergingDuplicate(false);
-        }
     };
 
     return (
@@ -588,9 +248,8 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                 onClose={() => ocr.setShowOcrConfirm(false)}
                 ocrResults={ocr.ocrResults}
                 onConfirm={(fields) => {
-                    setFormData((prev) => ({ ...prev, ...fields }));
+                    handleApplyOcr(fields);
                     ocr.setShowOcrConfirm(false);
-                    showNotification(t('addCard.notify.ocrApplied'), 'success');
                 }}
                 t={t}
             />
@@ -629,18 +288,7 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '15px' }}>
                             {t('addCard.logoCrop.hint')}
                         </p>
-                        <PerspectiveCropper
-                            src={logoTempSrc}
-                            onCropComplete={async (points, image) => {
-                                const canvas = warpPerspective(image, points, 400, 400);
-                                canvas.toBlob((blob) => {
-                                    setLogoBlob(blob);
-                                    revokePreview(logoPreview);
-                                    setLogoPreview(URL.createObjectURL(blob));
-                                    setShowLogoCrop(false);
-                                }, 'image/png');
-                            }}
-                        />
+                        <PerspectiveCropper src={logoTempSrc} onCropComplete={handleLogoCrop} />
                         <button
                             type="button"
                             onClick={() => setShowLogoCrop(false)}
@@ -672,16 +320,8 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
                 }
                 merging={mergingDuplicate}
                 onMerge={handleMergeDuplicate}
-                onUpdateExisting={() => {
-                    if (onCardAdded) onCardAdded(duplicateCard);
-                    setShowDuplicateAlert(false);
-                    showNotification(t('addCard.notify.editMode'), 'info');
-                }}
-                onCreateAnyway={() => {
-                    setIgnoreDuplicate(true);
-                    setShowDuplicateAlert(false);
-                    handleSubmit(null, true, currentStep === 1);
-                }}
+                onUpdateExisting={handleUpdateExisting}
+                onCreateAnyway={handleCreateAnyway}
                 t={t}
             />
 

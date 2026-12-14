@@ -2911,7 +2911,6 @@
         {
             "file": "frontend/src/components/cards/AddCard.jsx",
             "local": [
-                "frontend/src/api/axios.js",
                 "frontend/src/components/cards/AddCardStep1.jsx",
                 "frontend/src/components/cards/AddCardStep2And3.jsx",
                 "frontend/src/components/cards/CameraModal.jsx",
@@ -2921,14 +2920,10 @@
                 "frontend/src/components/cards/PerspectiveCropper.jsx",
                 "frontend/src/context/AuthContext.jsx",
                 "frontend/src/context/NotificationContext.jsx",
-                "frontend/src/hooks/useCardCamera.js",
-                "frontend/src/hooks/useCardDraft.js",
-                "frontend/src/hooks/useCardOcr.js",
-                "frontend/src/utils/apiError.js",
-                "frontend/src/utils/offlineStore.js",
-                "frontend/src/utils/perspectiveHelper.js"
+                "frontend/src/hooks/cards/useCardForm.js",
+                "frontend/src/hooks/cards/useCardMedia.js"
             ],
-            "external": ["react", "react-i18next"]
+            "external": ["react-i18next"]
         },
         { "file": "frontend/src/components/cards/AddCardStep1.jsx", "local": [], "external": [] },
         {
@@ -2972,9 +2967,10 @@
                 "frontend/src/components/shared/QRCodeOverlay.jsx",
                 "frontend/src/context/AuthContext.jsx",
                 "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/hooks/cards/useContactsBulk.js",
+                "frontend/src/hooks/cards/useContactsList.js",
                 "frontend/src/utils/apiError.js",
                 "frontend/src/utils/downloadHelper.js",
-                "frontend/src/utils/offlineStore.js",
                 "frontend/src/utils/vcardHelper.js"
             ],
             "external": ["framer-motion", "react", "react-i18next", "react-icons/fa", "react-router"]
@@ -3221,6 +3217,36 @@
         {
             "file": "frontend/src/hooks/agenda/useAgendaSearch.js",
             "local": ["frontend/src/api/agenda.js"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/cards/useCardForm.js",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/hooks/useCardDraft.js",
+                "frontend/src/utils/apiError.js",
+                "frontend/src/utils/offlineStore.js"
+            ],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/cards/useCardMedia.js",
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/hooks/useCardCamera.js",
+                "frontend/src/hooks/useCardOcr.js",
+                "frontend/src/utils/perspectiveHelper.js"
+            ],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/cards/useContactsBulk.js",
+            "local": ["frontend/src/api/axios.js", "frontend/src/utils/downloadHelper.js"],
+            "external": ["react"]
+        },
+        {
+            "file": "frontend/src/hooks/cards/useContactsList.js",
+            "local": ["frontend/src/api/axios.js", "frontend/src/utils/offlineStore.js"],
             "external": ["react"]
         },
         {
