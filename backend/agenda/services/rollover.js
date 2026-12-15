@@ -1,5 +1,5 @@
 const { entryScope } = require('../entryQueries');
-const crypto = require('crypto');
+const { saveUndoBatch, claimUndoBatch } = require('../rolloverUndoStore');
 
 const { Op } = require('sequelize');
 
@@ -8,18 +8,6 @@ const { addDays, dateDistanceMs, isValidDateString } = require('../dateTime');
 const { getReusedCloneChanges, getRolloverApprovalChanges, getRolloverSourceChanges } = require('../entryState');
 const { sequelize, AgendaEntry, AgendaEntryContact, AgendaEntryTag } = require('../../models');
 const { AgendaError } = require('./errors');
-
-const ROLLOVER_UNDO_TTL_MS = 30 * 1000;
-const rolloverUndoBatches = new Map();
-
-function pruneExpiredRolloverBatches() {
-    const now = Date.now();
-    for (const [token, batch] of rolloverUndoBatches.entries()) {
-        if (!batch || now > batch.expiresAt) {
-            rolloverUndoBatches.delete(token);
-        }
-    }
-}
 
 async function migrateUnfinishedEntries({ access, body, audit }) {
     const t = await sequelize.transaction();
@@ -202,23 +190,18 @@ async function migrateUnfinishedEntries({ access, body, audit }) {
             transaction: t,
         });
 
-        await t.commit();
+        const undoToken = sourceSnapshots.length
+            ? await saveUndoBatch(
+                  {
+                      ownerId,
+                      actorUserId,
+                      payload: { fromDate, toDate, sourceSnapshots, createdClones, reusedClones },
+                  },
+                  t,
+              )
+            : null;
 
-        pruneExpiredRolloverBatches();
-        let undoToken = null;
-        if (sourceSnapshots.length > 0) {
-            undoToken = crypto.randomBytes(24).toString('hex');
-            rolloverUndoBatches.set(undoToken, {
-                ownerId: Number(ownerId),
-                actorUserId: Number(actorUserId),
-                fromDate,
-                toDate,
-                expiresAt: Date.now() + ROLLOVER_UNDO_TTL_MS,
-                sourceSnapshots,
-                createdClones,
-                reusedClones,
-            });
-        }
+        await t.commit();
 
         return {
             messageCode: 'AGENDA_ENTRIES_MIGRATED',
@@ -243,9 +226,8 @@ async function undoMigrateEntries({ access, body, audit }) {
         const { ownerId, actorUserId } = access;
         const { undoToken } = body;
 
-        pruneExpiredRolloverBatches();
-        const batch = typeof undoToken === 'string' && undoToken ? rolloverUndoBatches.get(undoToken) : null;
-        if (!batch || Date.now() > batch.expiresAt) {
+        const batch = await claimUndoBatch(undoToken, t);
+        if (!batch) {
             throw new AgendaError('notFound', 'AGENDA_MIGRATE_UNDO_EXPIRED_OR_INVALID');
         }
 
@@ -253,7 +235,7 @@ async function undoMigrateEntries({ access, body, audit }) {
             throw new AgendaError('forbidden', 'AGENDA_MIGRATE_UNDO_FORBIDDEN');
         }
 
-        const { fromDate, toDate, sourceSnapshots, createdClones, reusedClones } = batch;
+        const { fromDate, toDate, sourceSnapshots, createdClones, reusedClones } = batch.payload;
         const expectedSourceMap = new Map(sourceSnapshots.map((s) => [Number(s.id), s]));
         const expectedCreatedMap = new Map(createdClones.map((c) => [Number(c.id), c]));
         const expectedReusedMap = new Map(reusedClones.map((c) => [Number(c.id), c]));
@@ -375,7 +357,6 @@ async function undoMigrateEntries({ access, body, audit }) {
         });
 
         await t.commit();
-        rolloverUndoBatches.delete(undoToken);
 
         return {
             messageCode: 'AGENDA_ENTRIES_MIGRATE_UNDONE',

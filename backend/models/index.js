@@ -15,6 +15,7 @@ const AgendaEntryContact = require('./AgendaEntryContact');
 const AgendaEntryTag = require('./AgendaEntryTag');
 const AgendaDelegation = require('./AgendaDelegation');
 const AgendaShare = require('./AgendaShare');
+const AgendaRolloverUndo = require('./AgendaRolloverUndo');
 
 // İlişkiler (Relationships)
 BusinessCard.belongsToMany(Tag, { through: BusinessCardTag, foreignKey: 'cardId', as: 'tags' });
@@ -85,4 +86,5 @@ module.exports = {
     AgendaEntryTag,
     AgendaDelegation,
     AgendaShare,
+    AgendaRolloverUndo,
 };

@@ -9,6 +9,7 @@ const {
     AgendaEntryContact,
     AgendaDelegation,
     AgendaShare,
+    AgendaRolloverUndo,
     AuditLog,
 } = require('../../models');
 
@@ -260,17 +261,15 @@ describe('P0 refactor behavior contracts', () => {
 
     test('B11 expired undo tokens cannot revert committed entries', async () => {
         const { entry, body } = await migrate('2030-02-05', '2030-02-06');
-        const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31000);
-        try {
-            const res = await ownerAgent
-                .post('/api/agenda/entries/undo-migrate')
-                .send({ undoToken: body.undoToken })
-                .expect(404);
-            expect(res.body.errorCode).toBe('AGENDA_MIGRATE_UNDO_EXPIRED_OR_INVALID');
-            expect((await AgendaEntry.findByPk(entry.id)).status).toBe('migrated');
-        } finally {
-            now.mockRestore();
-        }
+        const tokenHash = crypto.createHash('sha256').update(body.undoToken).digest('hex');
+        await AgendaRolloverUndo.update({ expiresAt: new Date('2000-01-01') }, { where: { tokenHash } });
+
+        const res = await ownerAgent
+            .post('/api/agenda/entries/undo-migrate')
+            .send({ undoToken: body.undoToken })
+            .expect(404);
+        expect(res.body.errorCode).toBe('AGENDA_MIGRATE_UNDO_EXPIRED_OR_INVALID');
+        expect((await AgendaEntry.findByPk(entry.id)).status).toBe('migrated');
     });
 
     test('B12 a valid but expired public share has the same response as an unknown share', async () => {

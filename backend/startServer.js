@@ -6,6 +6,7 @@ async function startServer() {
     const { logger } = require('./utils/logger');
     const { startAutoCleanup, stopAutoCleanup } = require('./utils/trashCleanup');
     const { startReminderNotifier, stopReminderNotifier } = require('./utils/reminderNotifier');
+    const { startRolloverUndoCleanup } = require('./agenda/rolloverUndoCleanup');
     const { stopRateLimitRedis } = require('./middleware/rateLimiter');
 
     const http = readHttpConfig();
@@ -14,6 +15,7 @@ async function startServer() {
     const sessionStore = createSessionStore({ cleanup: true });
     await sessionStore.sync();
     const app = createApp(sessionStore, http);
+    let stopRolloverUndoCleanup;
     const server = app.listen(port, (error) => {
         if (error) {
             logger.error('Server startup failed:', error.message);
@@ -22,6 +24,7 @@ async function startServer() {
         logger.info(`Server running on port ${port}`);
         startAutoCleanup();
         startReminderNotifier();
+        stopRolloverUndoCleanup = startRolloverUndoCleanup();
     });
 
     let shuttingDown = false;
@@ -31,6 +34,7 @@ async function startServer() {
         logger.info(`${signal} received. Shutting down gracefully...`);
         stopAutoCleanup();
         stopReminderNotifier();
+        stopRolloverUndoCleanup?.();
         sessionStore.stopExpiringSessions();
         server.close(async () => {
             try {
