@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { useNotification } from '../context/NotificationContext';
+import { accountHeaders, normalizeAccountId } from '../utils/accountScope';
 import { clearSyncItem, getPendingSync } from '../utils/offlineStore';
 
 const formattedFields = new Set([
@@ -36,11 +37,11 @@ async function syncQueuedCards(accountId, isCurrent, notify) {
     let syncedCount = 0;
     for (const item of pending) {
         if (!isCurrent() || !navigator.onLine) break;
-        if (item.type !== 'CREATE_CARD') continue;
+        if (item.accountId !== accountId || item.type !== 'CREATE_CARD') continue;
 
         try {
             await api.post('/api/cards', createCardPayload(item.data), {
-                headers: { 'Content-Type': 'multipart/form-data', 'X-Offline-Owner-Id': String(accountId) },
+                headers: { 'Content-Type': 'multipart/form-data', ...accountHeaders(accountId) },
             });
             await clearSyncItem(item.id, accountId);
             syncedCount += 1;
@@ -53,7 +54,8 @@ async function syncQueuedCards(accountId, isCurrent, notify) {
     if (isCurrent() && syncedCount > 0) notify('app.sync.complete', 'success');
 }
 
-export function useOfflineCardSync(accountId) {
+export function useOfflineCardSync(userId) {
+    const accountId = normalizeAccountId(userId);
     const { t } = useTranslation('pages');
     const { showNotification } = useNotification();
     const [isOnline, setIsOnline] = useState(() => navigator.onLine);

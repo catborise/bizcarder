@@ -3,6 +3,7 @@ import AddCard from '../../components/cards/AddCard';
 import api from '../../api/axios';
 
 const mockShowNotification = vi.fn();
+let mockAccountId = 1;
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -13,7 +14,8 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('../../context/AuthContext', () => ({
     useAuth: () => ({
-        user: { id: 1, role: 'admin', aiOcrEnabled: false },
+        user: { id: mockAccountId, role: 'admin', aiOcrEnabled: false },
+        accountId: mockAccountId,
     }),
 }));
 
@@ -37,12 +39,29 @@ vi.mock('../../utils/offlineStore', () => ({
 describe('AddCard component', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockAccountId = 1;
         localStorage.clear();
         api.get.mockImplementation((url) => {
             if (url === '/api/tags') return Promise.resolve({ data: [] });
             if (url === '/api/cards/check-duplicate') return Promise.resolve({ data: null });
             return Promise.resolve({ data: null });
         });
+    });
+
+    it('loads and writes only the draft for the current account when the account changes', async () => {
+        localStorage.setItem('bizcard_draft:1', JSON.stringify({ firstName: 'Alice' }));
+        localStorage.setItem('bizcard_draft:2', JSON.stringify({ firstName: 'Bob' }));
+        const { rerender } = render(<AddCard />);
+        const firstName = () => screen.getByPlaceholderText('addCard.placeholder.firstName');
+        expect(firstName()).toHaveValue('Alice');
+
+        fireEvent.change(firstName(), { target: { value: 'Alice updated' } });
+        mockAccountId = 2;
+        rerender(<AddCard />);
+
+        expect(firstName()).toHaveValue('Bob');
+        await waitFor(() => expect(JSON.parse(localStorage.getItem('bizcard_draft:2')).firstName).toBe('Bob'));
+        expect(JSON.parse(localStorage.getItem('bizcard_draft:1')).firstName).toBe('Alice updated');
     });
 
     it('validates required name and contact fields before quick save', async () => {
@@ -101,7 +120,9 @@ describe('AddCard component', () => {
             expect(api.post).toHaveBeenCalledWith(
                 '/api/cards',
                 expect.any(FormData),
-                expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } }),
+                expect.objectContaining({
+                    headers: { 'Content-Type': 'multipart/form-data', 'X-Offline-Owner-Id': '1' },
+                }),
             );
             expect(onCardAdded).toHaveBeenCalled();
         });
@@ -136,7 +157,9 @@ describe('AddCard component', () => {
             expect(api.put).toHaveBeenCalledWith(
                 '/api/cards/55',
                 expect.any(FormData),
-                expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } }),
+                expect.objectContaining({
+                    headers: { 'Content-Type': 'multipart/form-data', 'X-Offline-Owner-Id': '1' },
+                }),
             );
             expect(mockShowNotification).toHaveBeenCalledWith('addCard.notify.updated', 'success');
             expect(onCardAdded).toHaveBeenCalled();
@@ -185,7 +208,9 @@ describe('AddCard component', () => {
             expect(api.post).toHaveBeenCalledWith(
                 '/api/cards/99/merge',
                 expect.any(FormData),
-                expect.objectContaining({ headers: { 'Content-Type': 'multipart/form-data' } }),
+                expect.objectContaining({
+                    headers: { 'Content-Type': 'multipart/form-data', 'X-Offline-Owner-Id': '1' },
+                }),
             );
             expect(onCardAdded).toHaveBeenCalledWith(null, expect.objectContaining({ id: 99, company: 'New Co' }));
         });

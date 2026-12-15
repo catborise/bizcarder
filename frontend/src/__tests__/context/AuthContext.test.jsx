@@ -175,6 +175,22 @@ describe('AuthContext', () => {
 
         expect(() => render(<BadComponent />)).toThrow('useAuth must be used within an AuthProvider');
     });
+    it('does not let a pending auth check or another account reset the current session', async () => {
+        const previous = Promise.withResolvers();
+        mockGet.mockReturnValueOnce(previous.promise);
+        mockPost.mockResolvedValueOnce({ data: { success: true, user: { id: '2' } } });
+        const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+        await act(async () => result.current.loginLocal('bob', 'password'));
+        expect(result.current.accountId).toBe(2);
+        await act(async () => previous.resolve({ data: { isAuthenticated: true, user: { id: 1 } } }));
+        act(() => window.dispatchEvent(new CustomEvent('auth-expired', { detail: { accountId: '1' } })));
+
+        expect(result.current.accountId).toBe(2);
+        act(() => window.dispatchEvent(new CustomEvent('auth-expired', { detail: { accountId: '2' } })));
+        expect(result.current.accountId).toBeNull();
+    });
+
     it('clears account state and drafts even when logout cannot reach the server', async () => {
         mockGet.mockResolvedValueOnce({ data: { isAuthenticated: true, user: { id: 1 } } });
         mockPost.mockRejectedValueOnce(new Error('Network unavailable'));

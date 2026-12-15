@@ -1,8 +1,9 @@
-import { createContext, useState, useContext, useEffect } from 'react';
+import { createContext, useState, useContext, useEffect, useRef } from 'react';
 import api from '../api/axios';
 import { resolveApiError } from '../utils/apiError';
 import { clearOfflineStore } from '../utils/offlineStore';
-import { clearDraft } from '../hooks/useCardDraft';
+import { clearDraft } from '../utils/cardDraftStore';
+import { normalizeAccountId } from '../utils/accountScope';
 
 const AuthContext = createContext(null);
 
@@ -12,10 +13,19 @@ export const AuthProvider = ({ children }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [loading, setLoading] = useState(true);
 
+    const accountId = isAuthenticated ? normalizeAccountId(user?.id) : null;
+    const currentAccount = useRef(accountId);
+    currentAccount.current = accountId;
+    const authCheck = useRef(0);
+    const loggingOut = useRef(false);
+
     // Oturum kontrolü
     const checkAuth = async () => {
+        if (loggingOut.current) return false;
+        const request = ++authCheck.current;
         try {
             const response = await api.get('/auth/me');
+            if (request !== authCheck.current) return false;
             if (response.data.isAuthenticated) {
                 setUser(response.data.user);
                 setIsAuthenticated(true);
@@ -25,12 +35,13 @@ export const AuthProvider = ({ children }) => {
                 setIsAuthenticated(false);
                 return false;
             }
-        } catch (error) {
+        } catch {
+            if (request !== authCheck.current) return false;
             setUser(null);
             setIsAuthenticated(false);
             return false;
         } finally {
-            setLoading(false);
+            if (request === authCheck.current) setLoading(false);
         }
     };
 
@@ -54,8 +65,10 @@ export const AuthProvider = ({ children }) => {
             }
 
             if (response.data?.success) {
+                authCheck.current += 1;
                 setUser(response.data.user);
                 setIsAuthenticated(true);
+                setLoading(false);
                 return { success: true };
             }
 
@@ -93,8 +106,10 @@ export const AuthProvider = ({ children }) => {
 
                 // Normal akış (otomatik giriş varsa)
                 if (response.data.user) {
+                    authCheck.current += 1;
                     setUser(response.data.user);
                     setIsAuthenticated(true);
+                    setLoading(false);
                 }
                 return { success: true };
             }
@@ -123,7 +138,12 @@ export const AuthProvider = ({ children }) => {
 
     // Clear local state even when the server cannot be reached during logout.
     const logout = async () => {
-        const accountId = user?.id;
+        if (loggingOut.current) return;
+        loggingOut.current = true;
+        authCheck.current += 1;
+        setUser(null);
+        setIsAuthenticated(false);
+        setLoading(false);
         let logoutUrl;
         try {
             const response = await api.post('/auth/logout');
@@ -131,16 +151,20 @@ export const AuthProvider = ({ children }) => {
         } catch (error) {
             console.error('Logout error:', error);
         } finally {
-            setUser(null);
-            setIsAuthenticated(false);
             clearDraft(accountId);
             await clearOfflineStore(accountId).catch((error) => console.error('Offline cleanup failed:', error));
+            loggingOut.current = false;
         }
         if (logoutUrl) window.location.href = logoutUrl;
     };
 
     useEffect(() => {
-        const expired = () => {
+        const expired = (event) => {
+            if (loggingOut.current) return;
+            const requestedAccount = normalizeAccountId(event.detail?.accountId);
+            if (requestedAccount !== null && requestedAccount !== currentAccount.current) return;
+            authCheck.current += 1;
+            setLoading(false);
             setUser(null);
             setIsAuthenticated(false);
         };
@@ -149,6 +173,7 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     const value = {
+        accountId,
         user,
         isAuthenticated,
         loading,

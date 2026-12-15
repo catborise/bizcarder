@@ -28,8 +28,11 @@ it('coalesces online events while reading the queue and sends each field once', 
     expect(getPendingSync).toHaveBeenCalledExactlyOnceWith(1);
     await act(async () =>
         pending.resolve([
+            { id: 3, type: 'CREATE_CARD', data: { firstName: 'unknown owner' } },
+            { id: 5, accountId: 2, type: 'CREATE_CARD', data: { firstName: 'different owner' } },
             {
                 id: 4,
+                accountId: 1,
                 type: 'CREATE_CARD',
                 data: {
                     firstName: 'Test',
@@ -56,7 +59,12 @@ it('coalesces online events while reading the queue and sends each field once', 
 it('finishes the in-flight upload for its owner and starts the new account without sending remaining old items', async () => {
     const upload = Promise.withResolvers();
     getPendingSync.mockImplementation(async (accountId) =>
-        (accountId === 1 ? [11, 12] : [21]).map((id) => ({ id, type: 'CREATE_CARD', data: { firstName: String(id) } })),
+        (accountId === 1 ? [11, 12] : [21]).map((id) => ({
+            id,
+            accountId,
+            type: 'CREATE_CARD',
+            data: { firstName: String(id) },
+        })),
     );
     api.post.mockReturnValueOnce(upload.promise);
     const { rerender } = renderHook(({ accountId }) => useOfflineCardSync(accountId), {

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { ACCOUNT_HEADER } from '../utils/accountScope';
 
 // Vite environment variable'dan API URL'ini al, yoksa localhost varsay
 export const API_URL = import.meta.env.VITE_API_URL || window.location.origin;
@@ -26,7 +27,9 @@ api.interceptors.response.use(
     (response) => response,
     (error) => {
         if (error.response?.status === 401 && !String(error.config?.url).startsWith('/auth/')) {
-            window.dispatchEvent(new Event('auth-expired'));
+            const headers = error.config?.headers;
+            const accountId = headers?.get?.(ACCOUNT_HEADER) ?? headers?.[ACCOUNT_HEADER];
+            window.dispatchEvent(new CustomEvent('auth-expired', { detail: { accountId } }));
         }
         return Promise.reject(error);
     },

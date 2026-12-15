@@ -12,11 +12,11 @@ import {
 
 describe('offlineStore (Dexie / IndexedDB)', () => {
     beforeEach(async () => {
-        await clearOfflineStore();
+        await Promise.all([db.cards.clear(), db.pendingSync.clear()]);
     });
 
     afterAll(async () => {
-        await clearOfflineStore();
+        await Promise.all([db.cards.clear(), db.pendingSync.clear()]);
         await db.close();
     });
 
@@ -61,7 +61,7 @@ describe('offlineStore (Dexie / IndexedDB)', () => {
         await saveCardsToOffline([{ id: 10, firstName: 'Secret', lastName: 'Contact' }], 1);
         await queueForSync('CREATE_CARD', { firstName: 'Queued', lastName: 'PII' }, 1);
 
-        await clearOfflineStore();
+        await clearOfflineStore(1);
 
         expect(await getOfflineCards(1)).toEqual([]);
         expect(await getPendingSync(1)).toEqual([]);
@@ -89,6 +89,10 @@ describe('offlineStore (Dexie / IndexedDB)', () => {
         expect(await getOfflineCards()).toEqual([]);
         expect(await getPendingSync()).toEqual([]);
         await expect(queueForSync('CREATE_CARD', {})).rejects.toThrow();
+        await expect(queueForSync('CREATE_CARD', {}, true)).rejects.toThrow();
+        await clearOfflineStore();
+        await clearOfflineStore(true);
+        expect(await getOfflineCards('001')).toHaveLength(1);
     });
 
     it('discards legacy read caches and quarantines unscoped pending edits on upgrade', async () => {

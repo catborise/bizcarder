@@ -2681,7 +2681,7 @@
             "external": []
         },
         { "file": "frontend/src/api/agenda.js", "local": ["frontend/src/api/axios.js"], "external": [] },
-        { "file": "frontend/src/api/axios.js", "local": [], "external": ["axios"] },
+        { "file": "frontend/src/api/axios.js", "local": ["frontend/src/utils/accountScope.js"], "external": ["axios"] },
         {
             "file": "frontend/src/app/AppLayout.jsx",
             "local": [
@@ -3205,8 +3205,9 @@
             "file": "frontend/src/context/AuthContext.jsx",
             "local": [
                 "frontend/src/api/axios.js",
-                "frontend/src/hooks/useCardDraft.js",
+                "frontend/src/utils/accountScope.js",
                 "frontend/src/utils/apiError.js",
+                "frontend/src/utils/cardDraftStore.js",
                 "frontend/src/utils/offlineStore.js"
             ],
             "external": ["react"]
@@ -3243,7 +3244,9 @@
             "local": [
                 "frontend/src/api/axios.js",
                 "frontend/src/hooks/useCardDraft.js",
+                "frontend/src/utils/accountScope.js",
                 "frontend/src/utils/apiError.js",
+                "frontend/src/utils/cardDraftStore.js",
                 "frontend/src/utils/offlineStore.js"
             ],
             "external": ["react"]
@@ -3265,7 +3268,11 @@
         },
         {
             "file": "frontend/src/hooks/cards/useContactsList.js",
-            "local": ["frontend/src/api/axios.js", "frontend/src/utils/offlineStore.js"],
+            "local": [
+                "frontend/src/api/axios.js",
+                "frontend/src/utils/accountScope.js",
+                "frontend/src/utils/offlineStore.js"
+            ],
             "external": ["react"]
         },
         {
@@ -3273,7 +3280,11 @@
             "local": ["frontend/src/context/NotificationContext.jsx"],
             "external": ["react", "react-i18next"]
         },
-        { "file": "frontend/src/hooks/useCardDraft.js", "local": [], "external": ["react"] },
+        {
+            "file": "frontend/src/hooks/useCardDraft.js",
+            "local": ["frontend/src/utils/cardDraftStore.js"],
+            "external": ["react"]
+        },
         {
             "file": "frontend/src/hooks/useCardOcr.js",
             "local": ["frontend/src/api/axios.js", "frontend/src/utils/apiError.js"],
@@ -3285,6 +3296,7 @@
             "local": [
                 "frontend/src/api/axios.js",
                 "frontend/src/context/NotificationContext.jsx",
+                "frontend/src/utils/accountScope.js",
                 "frontend/src/utils/offlineStore.js"
             ],
             "external": ["react", "react-i18next"]
@@ -3319,12 +3331,22 @@
             "local": ["frontend/src/App.jsx", "frontend/src/i18n/index.js", "frontend/src/index.css"],
             "external": ["react", "react-dom/client"]
         },
+        { "file": "frontend/src/utils/accountScope.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/agendaDates.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/apiError.js", "local": [], "external": ["i18next"] },
+        {
+            "file": "frontend/src/utils/cardDraftStore.js",
+            "local": ["frontend/src/utils/accountScope.js"],
+            "external": []
+        },
         { "file": "frontend/src/utils/downloadHelper.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/helpers.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/iconMap.js", "local": [], "external": ["react-icons/fa"] },
-        { "file": "frontend/src/utils/offlineStore.js", "local": [], "external": ["dexie"] },
+        {
+            "file": "frontend/src/utils/offlineStore.js",
+            "local": ["frontend/src/utils/accountScope.js"],
+            "external": ["dexie"]
+        },
         { "file": "frontend/src/utils/perspectiveHelper.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/rectDetector.js", "local": [], "external": [] },
         { "file": "frontend/src/utils/vcardHelper.js", "local": [], "external": [] }

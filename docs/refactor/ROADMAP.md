@@ -45,7 +45,7 @@ Ajanda istekleri ortak istemciden geçer. Gün ve sahip değiştiğinde eski yan
 - [x] **R19** Kart oluşturma, güncelleme, birleştirme, toplu işlem ve geçmiş yönetimini servis katmanına taşı.
 - [x] **R20** `Contacts` ve `AddCard` içindeki filtreleme, form, medya, OCR ve toplu işlem durumlarını ayır.
 - [x] **R21** Rota tanımlarını, provider bileşimini, uygulama yerleşimini ve çevrimdışı eşitlemeyi `App.jsx` içinden çıkar.
-- [ ] **R22** Önbellek, taslak ve eşitleme boyunca hesap kimliğinin taşınmasını tek sözleşmeyle yönet.
+- [x] **R22** Önbellek, taslak ve eşitleme boyunca hesap kimliğinin taşınmasını tek sözleşmeyle yönet.
 
 Kart ve ajanda modülleri bağımsız çalışabilmeli ve hesap değişimi testleri geçmeli.
 

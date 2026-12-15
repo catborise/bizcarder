@@ -23,9 +23,20 @@ const inputStyle = {
     transition: 'all 0.2s ease',
 };
 
-const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
+function AddCard(props) {
+    const { user, accountId } = useAuth();
+    return (
+        <CardEditor
+            key={`${accountId ?? 'guest'}:${props.activeCard?.id ?? 'new'}`}
+            {...props}
+            user={user}
+            accountId={accountId}
+        />
+    );
+}
+
+const CardEditor = ({ onCardAdded, activeCard, isPersonal = false, user, accountId }) => {
     const { showNotification } = useNotification();
-    const { user } = useAuth();
     const { t } = useTranslation(['cards', 'common']);
 
     const media = useCardMedia({ activeCard, user, showNotification, t });
@@ -68,7 +79,7 @@ const AddCard = ({ onCardAdded, activeCard, isPersonal = false }) => {
         handleApplyOcr,
     } = useCardForm({
         activeCard,
-        userId: user?.id,
+        accountId,
         isPersonal,
         onCardAdded,
         media,

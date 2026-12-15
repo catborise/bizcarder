@@ -1,4 +1,5 @@
 import Dexie from 'dexie';
+import { normalizeAccountId } from './accountScope';
 
 export const db = new Dexie('BizCardOfflineDB');
 db.version(1).stores({
@@ -13,10 +14,8 @@ db.version(3).stores({
     pendingSync: '++id, accountId, timestamp',
 });
 
-const account = (id) => (Number.isSafeInteger(Number(id)) && Number(id) > 0 ? Number(id) : null);
-
 export const saveCardsToOffline = async (cards, userId) => {
-    const accountId = account(userId);
+    const accountId = normalizeAccountId(userId);
     if (!accountId) return;
     try {
         await db.transaction('rw', db.cards, async () => {
@@ -29,18 +28,16 @@ export const saveCardsToOffline = async (cards, userId) => {
 };
 
 export const clearOfflineStore = async (userId) => {
-    if (typeof indexedDB === 'undefined') return;
-    const accountId = account(userId);
+    const accountId = normalizeAccountId(userId);
+    if (accountId === null || typeof indexedDB === 'undefined') return;
     await db.transaction('rw', db.cards, db.pendingSync, async () => {
-        for (const table of [db.cards, db.pendingSync]) {
-            if (accountId) await table.where('accountId').equals(accountId).delete();
-            else await table.clear();
-        }
+        await db.cards.where('accountId').equals(accountId).delete();
+        await db.pendingSync.where('accountId').equals(accountId).delete();
     });
 };
 
 export const getOfflineCards = async (userId) => {
-    const accountId = account(userId);
+    const accountId = normalizeAccountId(userId);
     if (!accountId) return [];
     try {
         return await db.cards.where('accountId').equals(accountId).toArray();
@@ -50,14 +47,14 @@ export const getOfflineCards = async (userId) => {
 };
 
 export const queueForSync = async (type, data, userId) => {
-    const accountId = account(userId);
+    const accountId = normalizeAccountId(userId);
     if (!accountId) throw new Error('An authenticated account is required for offline changes.');
     // Let callers report storage failures instead of claiming the card was queued.
     await db.pendingSync.add({ accountId, type, data, timestamp: Date.now() });
 };
 
 export const clearSyncItem = async (id, userId) => {
-    const accountId = account(userId);
+    const accountId = normalizeAccountId(userId);
     if (!accountId) return;
     await db.transaction('rw', db.pendingSync, async () => {
         const item = await db.pendingSync.get(id);
@@ -66,7 +63,7 @@ export const clearSyncItem = async (id, userId) => {
 };
 
 export const getPendingSync = async (userId) => {
-    const accountId = account(userId);
+    const accountId = normalizeAccountId(userId);
     if (!accountId) return [];
     try {
         return await db.pendingSync.where('accountId').equals(accountId).toArray();

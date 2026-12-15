@@ -12,11 +12,11 @@ import { useOfflineCardSync } from '../hooks/useOfflineCardSync';
 import AppRoutes from './AppRoutes';
 
 export default function AppLayout() {
-    const { isAuthenticated, user } = useAuth();
+    const { isAuthenticated, accountId } = useAuth();
     const { t } = useTranslation('pages');
     const location = useLocation();
     const navigate = useNavigate();
-    const isOnline = useOfflineCardSync(isAuthenticated ? user?.id : null);
+    const isOnline = useOfflineCardSync(accountId);
     const [deferredPrompt, setDeferredPrompt] = useState(null);
     const [showInstallBanner, setShowInstallBanner] = useState(false);
     const [settings, setSettings] = useState({
@@ -301,7 +301,7 @@ export default function AppLayout() {
 
             {/* Main Content Area */}
             <main id="main-content">
-                <AppRoutes accountId={user?.id} />
+                <AppRoutes accountId={accountId} />
             </main>
 
             {isAuthenticated && <BottomNav />}

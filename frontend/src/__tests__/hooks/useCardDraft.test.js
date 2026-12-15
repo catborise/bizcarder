@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { loadDraft, clearDraft } from '../../hooks/useCardDraft';
+import { loadDraft, clearDraft } from '../../utils/cardDraftStore';
 
 describe('useCardDraft', () => {
     beforeEach(() => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../api/axios';
+import { accountHeaders } from '../../utils/accountScope';
 import { saveCardsToOffline, getOfflineCards } from '../../utils/offlineStore';
 
 const emptyFilters = {
@@ -13,8 +14,15 @@ const emptyFilters = {
     dateEnd: '',
 };
 
-export function useContactsList({ search, userId, checkAuth, t, showNotification }) {
-    const [cards, setCards] = useState([]);
+const initialPagination = { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 };
+
+export function useContactsList({ search, accountId, checkAuth, t, showNotification }) {
+    const [list, setList] = useState(null);
+    const visibleList = list?.accountId === accountId ? list : null;
+    const cards = visibleList?.cards ?? [];
+    const pagination = visibleList?.pagination ?? initialPagination;
+    const setCards = (rows, nextPagination = pagination) =>
+        setList({ accountId, cards: rows, pagination: nextPagination });
     const [expandedCardId, setExpandedCardId] = useState(() => {
         const cid = new URLSearchParams(search).get('cardId');
         return cid ? Number(cid) : null;
@@ -53,15 +61,10 @@ export function useContactsList({ search, userId, checkAuth, t, showNotification
         }
     }, [search]);
 
-    const [pagination, setPagination] = useState({
-        totalItems: 0,
-        totalPages: 1,
-        currentPage: 1,
-        limit: 20,
-    });
-
-    const [availableTags, setAvailableTags] = useState([]);
-    const [availableCities, setAvailableCities] = useState([]);
+    const [filterOptions, setFilterOptions] = useState(null);
+    const scopedOptions = filterOptions?.accountId === accountId ? filterOptions : null;
+    const availableTags = scopedOptions?.tags ?? [];
+    const availableCities = scopedOptions?.cities ?? [];
 
     const hasActiveFilters = Boolean(
         searchTerm ||
@@ -80,11 +83,11 @@ export function useContactsList({ search, userId, checkAuth, t, showNotification
 
     const requestSequence = useRef(0);
     const requestContext = useRef(null);
-    const context = JSON.stringify([userId, searchTerm, sortOption, advancedFilters]);
+    const context = JSON.stringify([accountId, searchTerm, sortOption, advancedFilters]);
     requestContext.current = context;
 
     const fetchCards = async (page = 1) => {
-        if (context !== requestContext.current) return;
+        if (!accountId || context !== requestContext.current) return;
         const sequence = ++requestSequence.current;
         const isCurrent = () => sequence === requestSequence.current && context === requestContext.current;
         setLoading(true);
@@ -105,14 +108,13 @@ export function useContactsList({ search, userId, checkAuth, t, showNotification
                 dateEnd: advancedFilters.dateEnd,
             };
 
-            const res = await api.get('/api/cards', { params });
+            const res = await api.get('/api/cards', { params, headers: accountHeaders(accountId) });
             if (!isCurrent()) return;
 
             if (res.data && Array.isArray(res.data.cards)) {
-                setCards(res.data.cards);
-                if (res.data.pagination) setPagination(res.data.pagination);
+                setCards(res.data.cards, res.data.pagination || pagination);
                 if (page === 1 && !hasActiveFilters) {
-                    await saveCardsToOffline(res.data.cards, userId);
+                    await saveCardsToOffline(res.data.cards, accountId);
                 }
             } else {
                 setCards([]);
@@ -126,7 +128,7 @@ export function useContactsList({ search, userId, checkAuth, t, showNotification
                 if ([401, 403].includes(err.response.status)) await checkAuth?.();
                 return;
             }
-            const cachedCards = await getOfflineCards(userId);
+            const cachedCards = await getOfflineCards(accountId);
             if (!isCurrent()) return;
             if (cachedCards.length > 0) {
                 setCards(cachedCards);
@@ -150,19 +152,21 @@ export function useContactsList({ search, userId, checkAuth, t, showNotification
         let active = true;
         async function fetchAvailableFilters() {
             try {
-                const [tagsRes, citiesRes] = await Promise.all([api.get('/api/tags'), api.get('/api/cards/cities')]);
+                const [tagsRes, citiesRes] = await Promise.all([
+                    api.get('/api/tags'),
+                    api.get('/api/cards/cities', { headers: accountHeaders(accountId) }),
+                ]);
                 if (!active) return;
-                setAvailableTags(tagsRes.data);
-                setAvailableCities(citiesRes.data);
+                setFilterOptions({ accountId, tags: tagsRes.data, cities: citiesRes.data });
             } catch (error) {
                 if (active) console.error('Filtreler yüklenemedi:', error);
             }
         }
-        fetchAvailableFilters();
+        if (accountId) fetchAvailableFilters();
         return () => {
             active = false;
         };
-    }, [userId]);
+    }, [accountId]);
 
     useEffect(() => {
         const delayDebounceFn = setTimeout(

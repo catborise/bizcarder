@@ -64,6 +64,7 @@ vi.mock('../../context/AuthContext', () => ({
     useAuth: () => ({
         user: { id: 1, role: 'admin', displayName: 'Test User' },
         isAuthenticated: true,
+        accountId: 1,
     }),
 }));
 vi.mock('../../context/NotificationContext', () => ({

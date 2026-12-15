@@ -32,7 +32,7 @@ function getTodayLocal() {
 }
 
 const Contacts = () => {
-    const { user, checkAuth } = useAuth();
+    const { user, accountId, checkAuth } = useAuth();
     const { t, i18n } = useTranslation(['cards', 'common']);
     const location = useLocation();
     const navigate = useNavigate();
@@ -76,7 +76,7 @@ const Contacts = () => {
         clearFilters,
     } = useContactsList({
         search: location.search,
-        userId: user?.id,
+        accountId,
         checkAuth,
         showNotification,
         t,
