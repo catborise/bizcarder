@@ -4,11 +4,11 @@ const { sendError } = require('../middleware/httpErrors');
 const express = require('express');
 const passport = require('passport');
 const speakeasy = require('speakeasy');
-const { User, SystemSetting } = require('../models');
+const { sequelize, User, SystemSetting } = require('../models');
 const { authLimiter } = require('../middleware/rateLimiter');
 const { body } = require('express-validator');
 const { validate } = require('../middleware/validator');
-const { sendWelcomeEmail } = require('../utils/mailer');
+const { queueAccountEmail } = require('../utils/sideEffectQueue');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { logAction } = require('../utils/logger');
 const { securityStamp, establishSession } = require('../utils/authSession');
@@ -273,17 +273,21 @@ router.post(
             }
 
             // Yeni kullanıcı oluştur (isApproved varsayılan olarak false)
-            const user = await User.create({
-                username,
-                email,
-                password,
-                displayName: displayName || username,
-                role: 'user',
-                isApproved: false,
+            const user = await sequelize.transaction(async (transaction) => {
+                const user = await User.create(
+                    {
+                        username,
+                        email,
+                        password,
+                        displayName: displayName || username,
+                        role: 'user',
+                        isApproved: false,
+                    },
+                    { transaction },
+                );
+                await queueAccountEmail('account_welcome', user.id, transaction);
+                return user;
             });
-
-            // Send welcome email (non-blocking)
-            sendWelcomeEmail(user).catch(() => {});
 
             await logAction({
                 action: 'USER_REGISTER',

@@ -1,11 +1,11 @@
 const { Op } = require('sequelize');
 const { BusinessCard, SystemSetting, User } = require('../models');
-const { removeCardImages } = require('./fileSecurity');
+const { queueCardImageRemoval, processQueuedEffects } = require('./sideEffectQueue');
 
 const { withJobLock, createBackgroundJob } = require('./backgroundJob');
 
 async function cleanupOldTrashItems() {
-    const deletedCards = await withJobLock(294713, async (transaction) => {
+    const jobs = await withJobLock(294713, async (transaction) => {
         const deletedCardsForImageCleanup = [];
         const setting = await SystemSetting.findByPk('trashRetentionDays', { transaction });
         const parsedGlobal = setting ? parseInt(setting.value, 10) : 30;
@@ -57,9 +57,9 @@ async function cleanupOldTrashItems() {
             });
             console.log(`[AUTO-CLEANUP] ${deletedCount} cards permanently deleted.`);
         }
-        return deletedCardsForImageCleanup;
+        return queueCardImageRemoval(deletedCardsForImageCleanup, transaction);
     });
-    if (deletedCards?.length) removeCardImages(deletedCards);
+    if (jobs?.length) await processQueuedEffects(jobs);
 }
 
 const job = createBackgroundJob({

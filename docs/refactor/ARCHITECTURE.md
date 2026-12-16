@@ -42,6 +42,10 @@ Hatırlatıcı ve temizlik görevleri aynı zamanlayıcıyı ve PostgreSQL işle
 
 Hatırlatıcı gönderimi, kayıt türü, kimliği ve planlanan zamanla PostgreSQL’de izlenir. Gönderim hakkı 15 dakika için bir sürece verilir. Başarısız SMTP gönderimi 10 dakika sonra, hatırlatıcının çalışma aralığı içinde tekrar denenebilir. SMTP kabulü ile veritabanına başarı kaydı arasında süreç kapanırsa sonraki denemede aynı e-posta yeniden gidebilir. Sekiz günden eski gönderim kayıtları, süresi dolan geri alma kayıtlarıyla birlikte temizlenir. [Gönderim kayıtları](../../backend/utils/reminderDelivery.js) · [Hatırlatıcı](../../backend/utils/reminderNotifier.js) · [Süreli kayıt temizliği](../../backend/utils/expiredRecordCleanup.js)
 
+Kalıcı kart silme işlemleri, silinecek görselleri aynı PostgreSQL işlemi içinde kuyruğa yazar. Geri alma durumunda iş kaydı da geri alınır. Çalışan görev, dosyayı kaldırmadan önce başka bir kartın kullanıp kullanmadığını kontrol eder. Dosya zaten yoksa iş tamamlanmış sayılır. Kayıt ve hesap onayı e-postaları da hesap değişikliğiyle birlikte kuyruğa yazılır. [Kalıcı iş kuyruğu](../../backend/utils/sideEffectQueue.js) · [Tablo migrasyonu](../../backend/migrations/20261216110000-create-side-effect-jobs.js)
+
+SMTP gönderimleri yeniden denemelerde aynı `Message-ID` değerini taşır. SMTP sunucusu kabul ettikten sonra veritabanına sonuç kaydı yazılamazsa yeniden gönderim çift teslimata yol açabilir. [E-posta gönderimi](../../backend/utils/mailer.js)
+
 ## Backend başlangıcı ve HTTP sözleşmesi
 
 - `node backend/server.js`, PostgreSQL bağlantısını doğrular ve oturum tablosunu hazırlar. HTTP dinlemeye başladığında hatırlatıcı ve çöp kutusu temizliği çalışır. Kapanışta HTTP, oturum temizliği, arka plan işleri, Redis ve PostgreSQL kapatılır. Testler Express uygulamasını içe aktarır ve oturum tablosunu Jest kurulumunda hazırlar. [Giriş noktası](../../backend/server.js) · [Sunucu yaşam döngüsü](../../backend/startServer.js) · [Test kurulumu](../../backend/__tests__/setup.js)

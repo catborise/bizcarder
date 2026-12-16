@@ -37,8 +37,9 @@ async function deliverReminder(job, candidate, filters) {
     let sent = false;
     if (record?.owner?.email) {
         try {
-            sent =
-                (await sendReminderEmail(record.owner, job.kind === 'agenda' ? agendaMail(record) : record)) !== null;
+            const messageId = `<reminder-${job.kind}-${record.id}-${reminderAt.getTime()}@bizcarder.invalid>`;
+            const message = job.kind === 'agenda' ? agendaMail(record) : record;
+            sent = (await sendReminderEmail(record.owner, message, messageId)) !== null;
         } catch (error) {
             console.error('[REMINDERS] Email delivery failed:', error.message);
         }

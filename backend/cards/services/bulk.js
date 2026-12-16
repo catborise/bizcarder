@@ -1,7 +1,7 @@
 const { Op, QueryTypes } = require('sequelize');
 const sequelize = require('../../config/database');
 const { BusinessCard, User, BusinessCardTag } = require('../../models');
-const { removeCardImages } = require('../../utils/fileSecurity');
+const { queueCardImageRemoval, processQueuedEffects } = require('../../utils/sideEffectQueue');
 const { getAuthorizedTagIds } = require('../../utils/cardHelpers');
 const { CardError } = require('./shared');
 
@@ -169,7 +169,7 @@ async function restoreCard({ id, user, audit }) {
 }
 
 async function permanentDeleteCard({ id, user, audit }) {
-    const imagesToRemove = await sequelize.transaction(async (transaction) => {
+    const jobs = await sequelize.transaction(async (transaction) => {
         const card = await BusinessCard.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
 
         if (!card) {
@@ -194,14 +194,14 @@ async function permanentDeleteCard({ id, user, audit }) {
             transaction,
         });
 
-        return imagesToRemove;
+        return queueCardImageRemoval([imagesToRemove], transaction);
     });
-    removeCardImages(imagesToRemove);
+    await processQueuedEffects(jobs);
     return { messageCode: 'CARD_PERMANENT_DELETED' };
 }
 
 async function emptyTrash({ user, audit }) {
-    const deletedCards = await sequelize.transaction(async (transaction) => {
+    const result = await sequelize.transaction(async (transaction) => {
         const cards = await sequelize.query(
             `DELETE FROM "BusinessCards"
               WHERE "deletedAt" IS NOT NULL AND ($isAdmin OR "deletedBy" = $userId)
@@ -218,11 +218,12 @@ async function emptyTrash({ user, audit }) {
             details: `Çöp kutusu boşaltıldı. ${cards.length} kart kalıcı olarak silindi.`,
             transaction,
         });
-        return cards;
+        const jobs = await queueCardImageRemoval(cards, transaction);
+        return { jobs, count: cards.length };
     });
 
-    removeCardImages(deletedCards);
-    return { messageCode: 'TRASH_EMPTIED', count: deletedCards.length };
+    await processQueuedEffects(result.jobs);
+    return { messageCode: 'TRASH_EMPTIED', count: result.count };
 }
 
 module.exports = { bulkDelete, bulkVisibility, bulkTags, getTrash, restoreCard, permanentDeleteCard, emptyTrash };

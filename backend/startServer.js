@@ -7,6 +7,7 @@ async function startServer() {
     const { startAutoCleanup, stopAutoCleanup } = require('./utils/trashCleanup');
     const { startReminderNotifier, stopReminderNotifier } = require('./utils/reminderNotifier');
     const { startExpiredRecordCleanup } = require('./utils/expiredRecordCleanup');
+    const { startSideEffectWorker, stopSideEffectWorker } = require('./utils/sideEffectQueue');
     const { stopRateLimitRedis } = require('./middleware/rateLimiter');
 
     const http = readHttpConfig();
@@ -24,6 +25,7 @@ async function startServer() {
         logger.info(`Server running on port ${port}`);
         startAutoCleanup();
         startReminderNotifier();
+        startSideEffectWorker();
         stopExpiredRecordCleanup = startExpiredRecordCleanup();
     });
 
@@ -34,6 +36,7 @@ async function startServer() {
         logger.info(`${signal} received. Shutting down gracefully...`);
         stopAutoCleanup();
         stopReminderNotifier();
+        stopSideEffectWorker();
         stopExpiredRecordCleanup?.();
         sessionStore.stopExpiringSessions();
         server.close(async () => {

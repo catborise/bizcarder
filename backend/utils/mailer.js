@@ -23,13 +23,13 @@ function getTransporter() {
     return transporter;
 }
 
-async function sendEmail({ to, subject, html, text }) {
+async function sendEmail({ to, subject, html, text, messageId }) {
     const t = getTransporter();
     if (!t) return null;
 
     try {
         const { from } = readMailConfig();
-        const result = await t.sendMail({ from, to, subject, html, text });
+        const result = await t.sendMail({ from, to, subject, html, text, messageId });
         console.log(`[MAILER] Email sent to ${to}: ${subject}`);
         return result;
     } catch (error) {
@@ -48,7 +48,7 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-async function sendReminderEmail(user, card) {
+async function sendReminderEmail(user, card, messageId) {
     const fullName = [card.firstName, card.lastName].filter(Boolean).join(' ');
     const safeName = escapeHtml(fullName);
     const safeCompany = escapeHtml(card.company);
@@ -57,6 +57,7 @@ async function sendReminderEmail(user, card) {
     const safeNotes = escapeHtml(card.notes);
 
     return sendEmail({
+        messageId,
         to: user.email,
         subject: `Reminder: Follow up with ${fullName}`,
         html: `
@@ -73,10 +74,11 @@ async function sendReminderEmail(user, card) {
     });
 }
 
-async function sendWelcomeEmail(user) {
+async function sendWelcomeEmail(user, messageId) {
     const name = user.displayName || user.username || '';
     const safeName = escapeHtml(name);
     return sendEmail({
+        messageId,
         to: user.email,
         subject: 'Welcome to Bizcarder CRM',
         html: `
@@ -89,10 +91,11 @@ async function sendWelcomeEmail(user) {
     });
 }
 
-async function sendApprovalEmail(user) {
+async function sendApprovalEmail(user, messageId) {
     const name = user.displayName || user.username || '';
     const safeName = escapeHtml(name);
     return sendEmail({
+        messageId,
         to: user.email,
         subject: 'Your Bizcarder account has been approved',
         html: `

@@ -623,7 +623,7 @@
             "method": "DELETE",
             "path": "/api/users/:id",
             "file": "backend/routes/users.js",
-            "line": 169,
+            "line": 166,
             "handlers": ["inline handler"]
         },
         {
@@ -651,14 +651,14 @@
             "method": "PUT",
             "path": "/auth/change-password",
             "file": "backend/routes/auth.js",
-            "line": 345,
+            "line": 349,
             "handlers": ["authLimiter", "inline handler"]
         },
         {
             "method": "GET",
             "path": "/auth/config",
             "file": "backend/routes/auth.js",
-            "line": 495,
+            "line": 499,
             "handlers": ["inline handler"]
         },
         {
@@ -705,14 +705,14 @@
             "method": "POST",
             "path": "/auth/logout",
             "file": "backend/routes/auth.js",
-            "line": 310,
+            "line": 314,
             "handlers": ["inline handler"]
         },
         {
             "method": "GET",
             "path": "/auth/me",
             "file": "backend/routes/auth.js",
-            "line": 400,
+            "line": 404,
             "handlers": ["inline handler"]
         },
         {
@@ -726,7 +726,7 @@
             "method": "PUT",
             "path": "/auth/profile",
             "file": "backend/routes/auth.js",
-            "line": 425,
+            "line": 429,
             "handlers": ["inline handler"]
         },
         {
@@ -1741,6 +1741,42 @@
             ]
         },
         {
+            "name": "SideEffectJob",
+            "file": "backend/models/SideEffectJob.js",
+            "line": 4,
+            "fields": [
+                { "name": "id", "type": "DataTypes.UUID", "allowNull": true, "primaryKey": true, "references": null },
+                {
+                    "name": "kind",
+                    "type": "DataTypes.STRING(32)",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "payload",
+                    "type": "DataTypes.JSONB",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "availableAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "claimId",
+                    "type": "DataTypes.UUID",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
             "name": "SystemSetting",
             "file": "backend/models/SystemSetting.js",
             "line": 4,
@@ -2019,7 +2055,7 @@
             "to": "Tag",
             "options": "{ through: BusinessCardTag, foreignKey: 'cardId', as: 'tags' }",
             "file": "backend/models/index.js",
-            "line": 22
+            "line": 23
         },
         {
             "from": "Tag",
@@ -2027,7 +2063,7 @@
             "to": "BusinessCard",
             "options": "{ through: BusinessCardTag, foreignKey: 'tagId', as: 'cards' }",
             "file": "backend/models/index.js",
-            "line": 23
+            "line": 24
         },
         {
             "from": "Tag",
@@ -2035,7 +2071,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/index.js",
-            "line": 24
+            "line": 25
         },
         {
             "from": "AgendaPage",
@@ -2043,7 +2079,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/index.js",
-            "line": 27
+            "line": 28
         },
         {
             "from": "AgendaPage",
@@ -2051,21 +2087,13 @@
             "to": "User",
             "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
             "file": "backend/models/index.js",
-            "line": 28
+            "line": 29
         },
         {
             "from": "AgendaEntry",
             "kind": "belongsTo",
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
-            "file": "backend/models/index.js",
-            "line": 30
-        },
-        {
-            "from": "AgendaEntry",
-            "kind": "belongsTo",
-            "to": "User",
-            "options": "{ as: 'createdBy', foreignKey: 'createdByUserId' }",
             "file": "backend/models/index.js",
             "line": 31
         },
@@ -2073,7 +2101,7 @@
             "from": "AgendaEntry",
             "kind": "belongsTo",
             "to": "User",
-            "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
+            "options": "{ as: 'createdBy', foreignKey: 'createdByUserId' }",
             "file": "backend/models/index.js",
             "line": 32
         },
@@ -2081,9 +2109,17 @@
             "from": "AgendaEntry",
             "kind": "belongsTo",
             "to": "User",
-            "options": "{ as: 'approvedBy', foreignKey: 'approvedByUserId' }",
+            "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
             "file": "backend/models/index.js",
             "line": 33
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'approvedBy', foreignKey: 'approvedByUserId' }",
+            "file": "backend/models/index.js",
+            "line": 34
         },
         {
             "from": "AgendaEntry",
@@ -2091,7 +2127,7 @@
             "to": "AgendaEntryContact",
             "options": "{ as: 'contactLinks', foreignKey: 'entryId', onDelete: 'CASCADE' }",
             "file": "backend/models/index.js",
-            "line": 34
+            "line": 35
         },
         {
             "from": "AgendaEntryContact",
@@ -2099,7 +2135,7 @@
             "to": "AgendaEntry",
             "options": "{ as: 'entry', foreignKey: 'entryId' }",
             "file": "backend/models/index.js",
-            "line": 35
+            "line": 36
         },
         {
             "from": "AgendaEntryContact",
@@ -2107,7 +2143,7 @@
             "to": "BusinessCard",
             "options": "{ as: 'card', foreignKey: 'cardId' }",
             "file": "backend/models/index.js",
-            "line": 36
+            "line": 37
         },
         {
             "from": "AgendaEntry",
@@ -2115,7 +2151,7 @@
             "to": "Tag",
             "options": "{ through: AgendaEntryTag, foreignKey: 'entryId', as: 'tags' }",
             "file": "backend/models/index.js",
-            "line": 38
+            "line": 39
         },
         {
             "from": "Tag",
@@ -2123,7 +2159,7 @@
             "to": "AgendaEntry",
             "options": "{ through: AgendaEntryTag, foreignKey: 'tagId', as: 'agendaEntries' }",
             "file": "backend/models/index.js",
-            "line": 39
+            "line": 40
         },
         {
             "from": "AgendaDelegation",
@@ -2131,7 +2167,7 @@
             "to": "User",
             "options": "{ as: 'principal', foreignKey: 'principalUserId' }",
             "file": "backend/models/index.js",
-            "line": 41
+            "line": 42
         },
         {
             "from": "AgendaDelegation",
@@ -2139,7 +2175,7 @@
             "to": "User",
             "options": "{ as: 'delegate', foreignKey: 'delegateUserId' }",
             "file": "backend/models/index.js",
-            "line": 42
+            "line": 43
         },
         {
             "from": "AgendaShare",
@@ -2147,7 +2183,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/index.js",
-            "line": 44
+            "line": 45
         },
         {
             "from": "AgendaShare",
@@ -2155,7 +2191,7 @@
             "to": "User",
             "options": "{ as: 'sharedWith', foreignKey: 'sharedWithUserId' }",
             "file": "backend/models/index.js",
-            "line": 45
+            "line": 46
         }
     ],
     "modules": [
@@ -2347,7 +2383,7 @@
                 "backend/config/database.js",
                 "backend/models/index.js",
                 "backend/utils/cardHelpers.js",
-                "backend/utils/fileSecurity.js"
+                "backend/utils/sideEffectQueue.js"
             ],
             "external": ["sequelize"]
         },
@@ -2440,7 +2476,11 @@
         },
         {
             "file": "backend/controllers/cardHandler.js",
-            "local": ["backend/cards/services/shared.js", "backend/utils/fileSecurity.js", "backend/utils/logger.js"],
+            "local": [
+                "backend/cards/services/shared.js",
+                "backend/utils/logger.js",
+                "backend/utils/sideEffectQueue.js"
+            ],
             "external": []
         },
         {
@@ -2586,6 +2626,11 @@
         },
         { "file": "backend/models/SamlRequest.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
         {
+            "file": "backend/models/SideEffectJob.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        {
             "file": "backend/models/SystemSetting.js",
             "local": ["backend/config/database.js"],
             "external": ["sequelize"]
@@ -2615,6 +2660,7 @@
                 "backend/models/Interaction.js",
                 "backend/models/ReminderDelivery.js",
                 "backend/models/SamlRequest.js",
+                "backend/models/SideEffectJob.js",
                 "backend/models/SystemSetting.js",
                 "backend/models/Tag.js",
                 "backend/models/User.js"
@@ -2644,7 +2690,7 @@
                 "backend/utils/authSession.js",
                 "backend/utils/encryption.js",
                 "backend/utils/logger.js",
-                "backend/utils/mailer.js"
+                "backend/utils/sideEffectQueue.js"
             ],
             "external": ["express", "express-validator", "passport", "sequelize", "speakeasy"]
         },
@@ -2731,7 +2777,7 @@
                 "backend/middleware/auth.js",
                 "backend/models/index.js",
                 "backend/utils/logger.js",
-                "backend/utils/mailer.js"
+                "backend/utils/sideEffectQueue.js"
             ],
             "external": ["express"]
         },
@@ -2747,6 +2793,7 @@
                 "backend/utils/expiredRecordCleanup.js",
                 "backend/utils/logger.js",
                 "backend/utils/reminderNotifier.js",
+                "backend/utils/sideEffectQueue.js",
                 "backend/utils/trashCleanup.js"
             ],
             "external": []
@@ -2804,8 +2851,18 @@
         },
         { "file": "backend/utils/samlOrg.js", "local": [], "external": [] },
         {
+            "file": "backend/utils/sideEffectQueue.js",
+            "local": [
+                "backend/models/index.js",
+                "backend/utils/backgroundJob.js",
+                "backend/utils/fileSecurity.js",
+                "backend/utils/mailer.js"
+            ],
+            "external": ["node:crypto", "sequelize"]
+        },
+        {
             "file": "backend/utils/trashCleanup.js",
-            "local": ["backend/models/index.js", "backend/utils/backgroundJob.js", "backend/utils/fileSecurity.js"],
+            "local": ["backend/models/index.js", "backend/utils/backgroundJob.js", "backend/utils/sideEffectQueue.js"],
             "external": ["sequelize"]
         },
         { "file": "backend/utils/vcard.js", "local": [], "external": [] },

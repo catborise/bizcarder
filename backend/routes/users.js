@@ -4,7 +4,7 @@ const { User, BusinessCard, Tag, Interaction, AuditLog, BusinessCardHistory } = 
 const sequelize = require('../config/database');
 const { logger, logAction } = require('../utils/logger');
 const { requireAdmin } = require('../middleware/auth');
-const { sendApprovalEmail } = require('../utils/mailer');
+const { queueAccountEmail } = require('../utils/sideEffectQueue');
 
 // All user management routes require admin
 router.use(requireAdmin);
@@ -135,7 +135,9 @@ router.put('/:id/approve', async (req, res) => {
         }
 
         // Onay durumunu güncelle
+        const newlyApproved = isApproved && !user.isApproved;
         await user.update({ isApproved }, { transaction: t });
+        if (newlyApproved) await queueAccountEmail('account_approval', user.id, t);
         await t.commit();
 
         // LOG: Kullanıcı onaylama
@@ -144,11 +146,6 @@ router.put('/:id/approve', async (req, res) => {
             details: `Admin ${req.user.username}, ${user.username} kullanıcısının onay durumunu güncelledi: ${isApproved}`,
             req,
         });
-
-        // Send approval email when account is approved (non-blocking)
-        if (isApproved) {
-            sendApprovalEmail(user).catch(() => {});
-        }
 
         res.json({
             message: isApproved ? 'Kullanıcı onaylandı.' : 'Kullanıcı onayı kaldırıldı.',
@@ -159,7 +156,7 @@ router.put('/:id/approve', async (req, res) => {
             },
         });
     } catch (error) {
-        await t.rollback();
+        if (!t.finished) await t.rollback();
         console.error('User approval error:', error);
         res.status(500).json({ errorCode: 'APPROVAL_FAILED' });
     }

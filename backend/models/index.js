@@ -15,6 +15,7 @@ const AgendaEntryContact = require('./AgendaEntryContact');
 const AgendaEntryTag = require('./AgendaEntryTag');
 const AgendaDelegation = require('./AgendaDelegation');
 const AgendaShare = require('./AgendaShare');
+const SideEffectJob = require('./SideEffectJob');
 const ReminderDelivery = require('./ReminderDelivery');
 const AgendaRolloverUndo = require('./AgendaRolloverUndo');
 
@@ -89,4 +90,5 @@ module.exports = {
     AgendaShare,
     AgendaRolloverUndo,
     ReminderDelivery,
+    SideEffectJob,
 };

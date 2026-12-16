@@ -144,6 +144,20 @@ function removeCardImages(cardOrCards) {
     }
 }
 
+async function removeUpload(url) {
+    if (typeof url !== 'string' || !url.startsWith('/uploads/')) return;
+    const target = path.resolve(UPLOADS_ROOT, url.slice('/uploads/'.length));
+    if (!target.startsWith(UPLOADS_ROOT + path.sep)) return;
+    try {
+        const root = await fs.promises.realpath(UPLOADS_ROOT);
+        const directory = await fs.promises.realpath(path.dirname(target));
+        if (directory !== root && !directory.startsWith(root + path.sep)) return;
+        await fs.promises.unlink(path.join(directory, path.basename(target)));
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+    }
+}
+
 module.exports = {
     IMAGE_MIME_TO_EXT,
     BRANDING_MIME_TO_EXT,
@@ -152,4 +166,5 @@ module.exports = {
     cleanupUploadedFiles,
     validateUploadedImages,
     removeCardImages,
+    removeUpload,
 };
