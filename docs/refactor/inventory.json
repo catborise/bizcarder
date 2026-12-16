@@ -1664,6 +1664,55 @@
             ]
         },
         {
+            "name": "ReminderDelivery",
+            "file": "backend/models/ReminderDelivery.js",
+            "line": 4,
+            "fields": [
+                {
+                    "name": "kind",
+                    "type": "DataTypes.STRING(10)",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "recordId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "reminderAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": true,
+                    "primaryKey": true,
+                    "references": null
+                },
+                {
+                    "name": "claimId",
+                    "type": "DataTypes.UUID",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "retryAt",
+                    "type": "DataTypes.DATE",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "sent",
+                    "type": "DataTypes.BOOLEAN",
+                    "allowNull": false,
+                    "primaryKey": false,
+                    "references": null
+                }
+            ]
+        },
+        {
             "name": "SamlRequest",
             "file": "backend/models/SamlRequest.js",
             "line": 4,
@@ -1970,7 +2019,7 @@
             "to": "Tag",
             "options": "{ through: BusinessCardTag, foreignKey: 'cardId', as: 'tags' }",
             "file": "backend/models/index.js",
-            "line": 21
+            "line": 22
         },
         {
             "from": "Tag",
@@ -1978,7 +2027,7 @@
             "to": "BusinessCard",
             "options": "{ through: BusinessCardTag, foreignKey: 'tagId', as: 'cards' }",
             "file": "backend/models/index.js",
-            "line": 22
+            "line": 23
         },
         {
             "from": "Tag",
@@ -1986,7 +2035,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/index.js",
-            "line": 23
+            "line": 24
         },
         {
             "from": "AgendaPage",
@@ -1994,7 +2043,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/index.js",
-            "line": 26
+            "line": 27
         },
         {
             "from": "AgendaPage",
@@ -2002,21 +2051,13 @@
             "to": "User",
             "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
             "file": "backend/models/index.js",
-            "line": 27
+            "line": 28
         },
         {
             "from": "AgendaEntry",
             "kind": "belongsTo",
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
-            "file": "backend/models/index.js",
-            "line": 29
-        },
-        {
-            "from": "AgendaEntry",
-            "kind": "belongsTo",
-            "to": "User",
-            "options": "{ as: 'createdBy', foreignKey: 'createdByUserId' }",
             "file": "backend/models/index.js",
             "line": 30
         },
@@ -2024,7 +2065,7 @@
             "from": "AgendaEntry",
             "kind": "belongsTo",
             "to": "User",
-            "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
+            "options": "{ as: 'createdBy', foreignKey: 'createdByUserId' }",
             "file": "backend/models/index.js",
             "line": 31
         },
@@ -2032,9 +2073,17 @@
             "from": "AgendaEntry",
             "kind": "belongsTo",
             "to": "User",
-            "options": "{ as: 'approvedBy', foreignKey: 'approvedByUserId' }",
+            "options": "{ as: 'updatedBy', foreignKey: 'updatedByUserId' }",
             "file": "backend/models/index.js",
             "line": 32
+        },
+        {
+            "from": "AgendaEntry",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'approvedBy', foreignKey: 'approvedByUserId' }",
+            "file": "backend/models/index.js",
+            "line": 33
         },
         {
             "from": "AgendaEntry",
@@ -2042,7 +2091,7 @@
             "to": "AgendaEntryContact",
             "options": "{ as: 'contactLinks', foreignKey: 'entryId', onDelete: 'CASCADE' }",
             "file": "backend/models/index.js",
-            "line": 33
+            "line": 34
         },
         {
             "from": "AgendaEntryContact",
@@ -2050,7 +2099,7 @@
             "to": "AgendaEntry",
             "options": "{ as: 'entry', foreignKey: 'entryId' }",
             "file": "backend/models/index.js",
-            "line": 34
+            "line": 35
         },
         {
             "from": "AgendaEntryContact",
@@ -2058,7 +2107,7 @@
             "to": "BusinessCard",
             "options": "{ as: 'card', foreignKey: 'cardId' }",
             "file": "backend/models/index.js",
-            "line": 35
+            "line": 36
         },
         {
             "from": "AgendaEntry",
@@ -2066,7 +2115,7 @@
             "to": "Tag",
             "options": "{ through: AgendaEntryTag, foreignKey: 'entryId', as: 'tags' }",
             "file": "backend/models/index.js",
-            "line": 37
+            "line": 38
         },
         {
             "from": "Tag",
@@ -2074,7 +2123,7 @@
             "to": "AgendaEntry",
             "options": "{ through: AgendaEntryTag, foreignKey: 'tagId', as: 'agendaEntries' }",
             "file": "backend/models/index.js",
-            "line": 38
+            "line": 39
         },
         {
             "from": "AgendaDelegation",
@@ -2082,7 +2131,7 @@
             "to": "User",
             "options": "{ as: 'principal', foreignKey: 'principalUserId' }",
             "file": "backend/models/index.js",
-            "line": 40
+            "line": 41
         },
         {
             "from": "AgendaDelegation",
@@ -2090,7 +2139,7 @@
             "to": "User",
             "options": "{ as: 'delegate', foreignKey: 'delegateUserId' }",
             "file": "backend/models/index.js",
-            "line": 41
+            "line": 42
         },
         {
             "from": "AgendaShare",
@@ -2098,7 +2147,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/index.js",
-            "line": 43
+            "line": 44
         },
         {
             "from": "AgendaShare",
@@ -2106,7 +2155,7 @@
             "to": "User",
             "options": "{ as: 'sharedWith', foreignKey: 'sharedWithUserId' }",
             "file": "backend/models/index.js",
-            "line": 44
+            "line": 45
         }
     ],
     "modules": [
@@ -2128,11 +2177,6 @@
             "external": []
         },
         { "file": "backend/agenda/inlineSyntax.js", "local": ["backend/agenda/dateTime.js"], "external": [] },
-        {
-            "file": "backend/agenda/rolloverUndoCleanup.js",
-            "local": ["backend/agenda/rolloverUndoStore.js"],
-            "external": []
-        },
         {
             "file": "backend/agenda/rolloverUndoStore.js",
             "local": ["backend/models/index.js"],
@@ -2535,6 +2579,11 @@
             "local": ["backend/config/database.js", "backend/models/BusinessCard.js", "backend/models/User.js"],
             "external": ["sequelize"]
         },
+        {
+            "file": "backend/models/ReminderDelivery.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
         { "file": "backend/models/SamlRequest.js", "local": ["backend/config/database.js"], "external": ["sequelize"] },
         {
             "file": "backend/models/SystemSetting.js",
@@ -2564,6 +2613,7 @@
                 "backend/models/BusinessCardTag.js",
                 "backend/models/DashboardTile.js",
                 "backend/models/Interaction.js",
+                "backend/models/ReminderDelivery.js",
                 "backend/models/SamlRequest.js",
                 "backend/models/SystemSetting.js",
                 "backend/models/Tag.js",
@@ -2689,12 +2739,12 @@
         {
             "file": "backend/startServer.js",
             "local": [
-                "backend/agenda/rolloverUndoCleanup.js",
                 "backend/app.js",
                 "backend/config/environment.js",
                 "backend/config/session.js",
                 "backend/middleware/rateLimiter.js",
                 "backend/models/index.js",
+                "backend/utils/expiredRecordCleanup.js",
                 "backend/utils/logger.js",
                 "backend/utils/reminderNotifier.js",
                 "backend/utils/trashCleanup.js"
@@ -2703,12 +2753,26 @@
         },
         { "file": "backend/utils/authSession.js", "local": [], "external": ["crypto"] },
         {
+            "file": "backend/utils/backgroundJob.js",
+            "local": ["backend/config/database.js"],
+            "external": ["sequelize"]
+        },
+        {
             "file": "backend/utils/cardHelpers.js",
             "local": ["backend/models/index.js", "backend/utils/fileSecurity.js"],
             "external": ["crypto", "express-validator", "fs", "multer", "path", "sequelize"]
         },
         { "file": "backend/utils/duplicateMatcher.js", "local": [], "external": [] },
         { "file": "backend/utils/encryption.js", "local": ["backend/config/environment.js"], "external": ["crypto"] },
+        {
+            "file": "backend/utils/expiredRecordCleanup.js",
+            "local": [
+                "backend/agenda/rolloverUndoStore.js",
+                "backend/utils/backgroundJob.js",
+                "backend/utils/reminderDelivery.js"
+            ],
+            "external": []
+        },
         { "file": "backend/utils/fileSecurity.js", "local": [], "external": ["fs", "path"] },
         { "file": "backend/utils/helpers.js", "local": [], "external": [] },
         { "file": "backend/utils/importLimits.js", "local": [], "external": ["yauzl"] },
@@ -2719,8 +2783,18 @@
         },
         { "file": "backend/utils/mailer.js", "local": ["backend/config/environment.js"], "external": ["nodemailer"] },
         {
+            "file": "backend/utils/reminderDelivery.js",
+            "local": ["backend/models/index.js"],
+            "external": ["node:crypto", "sequelize"]
+        },
+        {
             "file": "backend/utils/reminderNotifier.js",
-            "local": ["backend/config/database.js", "backend/models/index.js", "backend/utils/mailer.js"],
+            "local": [
+                "backend/models/index.js",
+                "backend/utils/backgroundJob.js",
+                "backend/utils/mailer.js",
+                "backend/utils/reminderDelivery.js"
+            ],
             "external": ["sequelize"]
         },
         {
@@ -2731,7 +2805,7 @@
         { "file": "backend/utils/samlOrg.js", "local": [], "external": [] },
         {
             "file": "backend/utils/trashCleanup.js",
-            "local": ["backend/config/database.js", "backend/models/index.js", "backend/utils/fileSecurity.js"],
+            "local": ["backend/models/index.js", "backend/utils/backgroundJob.js", "backend/utils/fileSecurity.js"],
             "external": ["sequelize"]
         },
         { "file": "backend/utils/vcard.js", "local": [], "external": [] },

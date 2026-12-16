@@ -35,8 +35,11 @@ async function claimUndoBatch(token, transaction) {
     return batch?.valid ? batch : null;
 }
 
-async function deleteExpiredUndoBatches() {
-    return AgendaRolloverUndo.destroy({ where: { expiresAt: { [Op.lte]: fn('clock_timestamp') } } });
+async function deleteExpiredUndoBatches(transaction) {
+    return AgendaRolloverUndo.destroy({
+        where: { expiresAt: { [Op.lte]: fn('statement_timestamp') } },
+        transaction,
+    });
 }
 
 module.exports = { saveUndoBatch, claimUndoBatch, deleteExpiredUndoBatches };

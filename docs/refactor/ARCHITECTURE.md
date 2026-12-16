@@ -36,6 +36,12 @@ flowchart LR
 
 `App.jsx` provider’ları ve uygulama yerleşimini bir araya getirir. Uygulama kabuğu menüleri, bağlantı ve kurulum bildirimlerini ve marka ayarlarını yönetir. Çevrimdışı eşitleme, oturum açıldığında ve bağlantı geri geldiğinde yalnızca etkin hesabın kuyruğunu işler. [Provider bileşimi](../../frontend/src/app/AppProviders.jsx) · [Uygulama yerleşimi](../../frontend/src/app/AppLayout.jsx) · [Çevrimdışı eşitleme](../../frontend/src/hooks/useOfflineCardSync.js)
 
+## Arka plan görevleri
+
+Hatırlatıcı ve temizlik görevleri aynı zamanlayıcıyı ve PostgreSQL işlem kilidini kullanır. Bir süreç aynı görevi üst üste çalıştırmaz. Çöp kutusu temizliği, eşzamanlı değiştirilen kartları atlar ve silinen kartların görsellerini veritabanı işlemi tamamlandıktan sonra kaldırır. [Görev yürütücüsü](../../backend/utils/backgroundJob.js) · [Çöp kutusu temizliği](../../backend/utils/trashCleanup.js)
+
+Hatırlatıcı gönderimi, kayıt türü, kimliği ve planlanan zamanla PostgreSQL’de izlenir. Gönderim hakkı 15 dakika için bir sürece verilir. Başarısız SMTP gönderimi 10 dakika sonra, hatırlatıcının çalışma aralığı içinde tekrar denenebilir. SMTP kabulü ile veritabanına başarı kaydı arasında süreç kapanırsa sonraki denemede aynı e-posta yeniden gidebilir. Sekiz günden eski gönderim kayıtları, süresi dolan geri alma kayıtlarıyla birlikte temizlenir. [Gönderim kayıtları](../../backend/utils/reminderDelivery.js) · [Hatırlatıcı](../../backend/utils/reminderNotifier.js) · [Süreli kayıt temizliği](../../backend/utils/expiredRecordCleanup.js)
+
 ## Backend başlangıcı ve HTTP sözleşmesi
 
 - `node backend/server.js`, PostgreSQL bağlantısını doğrular ve oturum tablosunu hazırlar. HTTP dinlemeye başladığında hatırlatıcı ve çöp kutusu temizliği çalışır. Kapanışta HTTP, oturum temizliği, arka plan işleri, Redis ve PostgreSQL kapatılır. Testler Express uygulamasını içe aktarır ve oturum tablosunu Jest kurulumunda hazırlar. [Giriş noktası](../../backend/server.js) · [Sunucu yaşam döngüsü](../../backend/startServer.js) · [Test kurulumu](../../backend/__tests__/setup.js)

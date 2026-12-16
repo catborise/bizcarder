@@ -15,6 +15,7 @@ const AgendaEntryContact = require('./AgendaEntryContact');
 const AgendaEntryTag = require('./AgendaEntryTag');
 const AgendaDelegation = require('./AgendaDelegation');
 const AgendaShare = require('./AgendaShare');
+const ReminderDelivery = require('./ReminderDelivery');
 const AgendaRolloverUndo = require('./AgendaRolloverUndo');
 
 // İlişkiler (Relationships)
@@ -87,4 +88,5 @@ module.exports = {
     AgendaDelegation,
     AgendaShare,
     AgendaRolloverUndo,
+    ReminderDelivery,
 };

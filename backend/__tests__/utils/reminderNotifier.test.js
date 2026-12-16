@@ -4,7 +4,14 @@ jest.mock('../../utils/mailer', () => ({
 
 const sequelize = require('../../config/database');
 const { sendReminderEmail } = require('../../utils/mailer');
-const { checkAndSendReminders, startReminderNotifier, stopReminderNotifier } = require('../../utils/reminderNotifier');
+const { AgendaEntry, ReminderDelivery } = require('../../models');
+const { claimReminder, finishReminder } = require('../../utils/reminderDelivery');
+const {
+    checkAndSendReminders,
+    checkAndSendAgendaReminders,
+    startReminderNotifier,
+    stopReminderNotifier,
+} = require('../../utils/reminderNotifier');
 const { createTestUser, createTestCard } = require('../helpers');
 
 const P = 'remnot';
@@ -90,9 +97,55 @@ describe('Reminder Notifier Utility', () => {
 
         const countAfterFirstRun = sendReminderEmail.mock.calls.length;
 
-        // Second call on the same day must be skipped by lastSentDate guard
+        // The persisted delivery prevents another email for the same reminder.
         await checkAndSendReminders();
         expect(sendReminderEmail).toHaveBeenCalledTimes(countAfterFirstRun);
+    });
+
+    test('only one concurrent claimant owns a reminder and a stale claimant cannot mark it sent', async () => {
+        const reminderAt = new Date();
+        const results = await Promise.all(Array.from({ length: 2 }, () => claimReminder('card', 900000, reminderAt)));
+        const claims = results.filter(Boolean);
+        expect(claims).toHaveLength(1);
+
+        await ReminderDelivery.update(
+            { retryAt: new Date('2000-01-01') },
+            { where: { recordId: 900000, kind: 'card' } },
+        );
+        const replacement = await claimReminder('card', 900000, reminderAt);
+        expect(replacement.claimId).not.toBe(claims[0].claimId);
+        await finishReminder(claims[0], true);
+        const delivery = await ReminderDelivery.findOne({ where: { claimId: replacement.claimId } });
+        expect(delivery.sent).toBe(false);
+        await finishReminder(replacement, true);
+        expect(await claimReminder('card', 900000, reminderAt)).toBeNull();
+    });
+
+    test('retries a failed agenda delivery after the persisted cooldown without including private content', async () => {
+        const entry = await AgendaEntry.create({
+            ownerId: ownerWithEmail.id,
+            date: '2030-01-01',
+            content: 'private reminder text',
+            isPrivate: true,
+            reminderAt: new Date(Date.now() - 1000),
+        });
+        sendReminderEmail.mockResolvedValueOnce(null);
+        await checkAndSendAgendaReminders();
+        expect((await entry.reload()).reminderSent).toBe(false);
+
+        const relevantCalls = () => sendReminderEmail.mock.calls.filter(([, message]) => message.id === entry.id);
+        expect(relevantCalls()).toHaveLength(1);
+        await checkAndSendAgendaReminders();
+        expect(relevantCalls()).toHaveLength(1);
+
+        await ReminderDelivery.update(
+            { retryAt: new Date('2000-01-01') },
+            { where: { recordId: entry.id, kind: 'agenda' } },
+        );
+        await checkAndSendAgendaReminders();
+        expect((await entry.reload()).reminderSent).toBe(true);
+        expect(relevantCalls()).toHaveLength(2);
+        expect(relevantCalls()[1][1].notes).not.toContain(entry.content);
     });
 
     test('startReminderNotifier and stopReminderNotifier manage interval safely', () => {
