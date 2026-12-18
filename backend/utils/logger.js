@@ -54,24 +54,41 @@ function logDatabaseError(message, error) {
  * İş Kritik Denetim Kaydı (Audit Log) - Veritabanına yazar.
  * KVKK/GDPR uyumu ve önemli kullanıcı hareketleri için.
  */
-const logAction = async ({ action, userId, details, req, transaction }) => {
+const logAction = async ({
+    action,
+    userId,
+    ownerId,
+    actorId,
+    sourceType,
+    sourceId,
+    details,
+    req,
+    transaction,
+    ipAddress,
+}) => {
     try {
-        const ipAddress = req ? req.headers['x-forwarded-for'] || req.connection.remoteAddress : null;
+        const resolvedIpAddress =
+            ipAddress ?? (req ? req.headers['x-forwarded-for'] || req.connection.remoteAddress : null);
+        const resolvedUserId = userId ?? req?.user?.id ?? null;
         const userAgent = req ? req.headers['user-agent'] : null;
 
         await AuditLog.create(
             {
                 action,
-                userId: userId || (req && req.user ? req.user.id : null),
+                userId: resolvedUserId,
+                ownerId,
+                actorId: actorId ?? resolvedUserId,
+                sourceType,
+                sourceId: sourceId == null ? null : String(sourceId),
                 details: typeof details === 'object' ? JSON.stringify(details) : details,
-                ipAddress,
+                ipAddress: resolvedIpAddress,
                 userAgent,
             },
             transaction ? { transaction } : undefined,
         );
 
         // Aynı zamanda winston log'una da ekle
-        logger.info(`Audit: ${action}`, { userId, ipAddress, details });
+        logger.info(`Audit: ${action}`, { userId: resolvedUserId, ipAddress: resolvedIpAddress, details });
     } catch (error) {
         logDatabaseError('Audit log write failed', error);
         if (transaction) {

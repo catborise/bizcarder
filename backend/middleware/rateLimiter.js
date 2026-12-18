@@ -68,6 +68,9 @@ const violationHandler = (req, res, next, options) => {
     const safeUrl = redactShareTokens(req.originalUrl);
     logAction({
         action: 'RATE_LIMIT_EXCEEDED',
+        sourceType: 'http_path',
+        sourceId: safeUrl,
+        ipAddress: req.ip,
         details: `Rate limit exceeded: ${options.message?.error || 'Unknown limiter'}. IP: ${req.ip}, Path: ${safeUrl}`,
         req,
     }).catch(() => {});

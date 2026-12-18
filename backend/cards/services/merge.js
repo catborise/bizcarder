@@ -204,6 +204,9 @@ async function mergeCard({ id, body, user, images, audit }) {
 
     await audit({
         action: 'CARD_MERGE',
+        ownerId: mergedCard.ownerId,
+        sourceType: 'business_card',
+        sourceId: mergedCard.id,
         details: sourceCardId
             ? `Kart #${sourceCardId} -> #${targetId} (${mergedCard.firstName} ${mergedCard.lastName}) ile birleştirildi`
             : `OCR/Form verisi mevcut kart #${targetId} (${mergedCard.firstName} ${mergedCard.lastName}) ile birleştirildi`,

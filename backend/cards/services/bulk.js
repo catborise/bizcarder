@@ -162,6 +162,9 @@ async function restoreCard({ id, user, audit }) {
 
     await audit({
         action: 'CARD_RESTORE',
+        ownerId: card.ownerId,
+        sourceType: 'business_card',
+        sourceId: card.id,
         details: `Kart geri yüklendi: ${card.firstName} ${card.lastName}`,
     });
 
@@ -190,6 +193,9 @@ async function permanentDeleteCard({ id, user, audit }) {
 
         await audit({
             action: 'CARD_PERMANENT_DELETE',
+            ownerId: card.ownerId,
+            sourceType: 'business_card',
+            sourceId: card.id,
             details: `Kart kalıcı olarak silindi: ${cardInfo}`,
             transaction,
         });

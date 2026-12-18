@@ -92,13 +92,23 @@ describe('GET /api/logs/rate-limits', () => {
                 action: 'RATE_LIMIT_EXCEEDED',
                 details: 'IP: 192.168.1.1, Path: /api/auth/login',
                 ipAddress: '192.168.1.1',
+                sourceType: 'http_path',
+                sourceId: '/api/auth/login',
             },
             {
                 action: 'RATE_LIMIT_EXCEEDED',
                 details: 'IP: 192.168.1.1, Path: /api/auth/login',
                 ipAddress: '192.168.1.1',
+                sourceType: 'http_path',
+                sourceId: '/api/auth/login',
             },
-            { action: 'RATE_LIMIT_EXCEEDED', details: 'IP: 10.0.0.5, Path: /api/cards', ipAddress: '10.0.0.5' },
+            {
+                action: 'RATE_LIMIT_EXCEEDED',
+                details: 'IP: 10.0.0.99, Path: /other-path',
+                ipAddress: '10.0.0.5',
+                sourceType: 'http_path',
+                sourceId: '/api/cards',
+            },
         ]);
     });
 
@@ -144,6 +154,9 @@ describe('GET /api/logs/rate-limits', () => {
         const res = await agent.get('/api/logs/rate-limits').expect(200);
 
         expect(typeof res.body.summary.byPath).toBe('object');
+        expect(res.body.summary.byPath['/api/cards']).toBeGreaterThanOrEqual(1);
+        expect(res.body.summary.byPath['/other-path']).toBeUndefined();
+        expect(res.body.summary.byIP['10.0.0.99']).toBeUndefined();
         const pathKeys = Object.keys(res.body.summary.byPath);
         expect(pathKeys.length).toBeGreaterThanOrEqual(1);
         pathKeys.forEach((p) => {

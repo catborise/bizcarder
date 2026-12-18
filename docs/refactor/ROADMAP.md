@@ -54,7 +54,7 @@ Kart ve ajanda modülleri bağımsız çalışabilmeli ve hesap değişimi testl
 - [x] **R23** Bellekteki devir–geri alma kayıtlarını süreli ortak depoya taşı. Farklı backend süreçlerini ve yeniden başlatmayı test et.
 - [x] **R24** Hatırlatıcı ve temizlik görevlerinde kilit, yeniden deneme ve tekrarlı yürütme korumasını standartlaştır.
 - [x] **R25** Veritabanı işlemi ile dosya ve e-posta işlemleri arasındaki hata sınırlarını düzenle. Gerektiğinde kalıcı iş kaydı kullan.
-- [ ] **R26** İşlem geçmişine yapılandırılmış sahip, aktör ve kaynak alanları ekle. Sorguları metin ayrıştırma bağımlılığından çıkar.
+- [x] **R26** İşlem geçmişine yapılandırılmış sahip, aktör ve kaynak alanları ekle. Sorguları metin ayrıştırma bağımlılığından çıkar.
 
 Bu davranış değişiklikleri ayrı paketlerde ele alınır. Yeniden başlatma ve tekrar deneme senaryolarında işlem kaybı ve tekrarlı yan etkiler test edilir.
 

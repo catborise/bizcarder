@@ -56,15 +56,13 @@ router.get('/rate-limits', async (req, res) => {
         // Summary stats
         const summary = {
             total: violations.length,
-            byIP: {},
-            byPath: {},
+            byIP: Object.create(null),
+            byPath: Object.create(null),
         };
 
         violations.forEach((v) => {
-            const ipMatch = v.details?.match(/IP: ([^,]+)/);
-            const pathMatch = v.details?.match(/Path: (.+)/);
-            const ip = ipMatch?.[1] || 'unknown';
-            const path = pathMatch?.[1] || 'unknown';
+            const ip = v.ipAddress || 'unknown';
+            const path = v.sourceType === 'http_path' && v.sourceId ? v.sourceId : 'unknown';
             summary.byIP[ip] = (summary.byIP[ip] || 0) + 1;
             summary.byPath[path] = (summary.byPath[path] || 0) + 1;
         });

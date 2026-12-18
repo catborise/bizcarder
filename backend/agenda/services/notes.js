@@ -72,6 +72,8 @@ async function updateDailyPageNotes({ access, params, body, audit }) {
 
         await audit({
             action: 'AGENDA_PAGE_NOTES_UPDATE',
+            sourceType: 'agenda_page',
+            sourceId: date,
             details: `Ajanda sayfa notu güncellendi (${date}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 

@@ -77,6 +77,9 @@ async function createCard({ body, user, images, audit }) {
 
     await audit({
         action: 'CARD_CREATE',
+        ownerId: newCard.ownerId,
+        sourceType: 'business_card',
+        sourceId: newCard.id,
         details: `Yeni kart eklendi: ${firstName} ${lastName}`,
     });
 
@@ -162,6 +165,9 @@ async function updateCard({ id, body, user, images, audit }) {
 
     await audit({
         action: 'CARD_UPDATE',
+        ownerId: card.ownerId,
+        sourceType: 'business_card',
+        sourceId: card.id,
         details: `Kart güncellendi: ${card.firstName} ${card.lastName}`,
     });
 
@@ -188,6 +194,9 @@ async function updateReminder({ id, body, user, audit }) {
 
     await audit({
         action: 'CARD_UPDATE',
+        ownerId: card.ownerId,
+        sourceType: 'business_card',
+        sourceId: card.id,
         details: `Hatırlatıcı güncellendi: ${card.firstName} ${card.lastName}`,
     });
 
@@ -223,6 +232,9 @@ async function softDeleteCard({ id, user, audit }) {
 
     await audit({
         action: 'CARD_SOFT_DELETE',
+        ownerId: card.ownerId,
+        sourceType: 'business_card',
+        sourceId: card.id,
         details: `Kart çöp kutusuna taşındı: ${card.firstName} ${card.lastName}`,
     });
 

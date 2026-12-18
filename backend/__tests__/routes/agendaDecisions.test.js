@@ -1,5 +1,5 @@
 const { createTestUser, setupSuite, getAuthAgent } = require('../helpers');
-const { AgendaDelegation, AgendaEntry } = require('../../models');
+const { AgendaDelegation, AgendaEntry, AuditLog } = require('../../models');
 
 const P = 'agdec';
 
@@ -177,8 +177,27 @@ describe('Agenda Decision Inbox & Approval Workflow', () => {
         expect(patchRes.status).toBe(200);
         expect(patchRes.body.approvalStatus).toBe('pending_approval');
 
+        const otherLog = await AuditLog.create({
+            action: 'AGENDA_ENTRY_UPDATE',
+            ownerId: substitute.id,
+            actorId: substitute.id,
+            sourceType: 'agenda_entry',
+            sourceId: String(entry.id + 1),
+            details: `Misleading text (ownerId=${owner.id})`,
+        });
         const auditRes = await ownerAgent.get('/api/agenda/audit-logs');
         expect(auditRes.status).toBe(200);
         expect(auditRes.body.logs.some((l) => l.action.startsWith('AGENDA_DECISION_'))).toBe(true);
+        expect(auditRes.body.logs).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    action: 'AGENDA_ENTRY_UPDATE',
+                    sourceType: 'agenda_entry',
+                    sourceId: String(entry.id),
+                    actor: expect.objectContaining({ id: substitute.id, isSubstitute: true }),
+                }),
+            ]),
+        );
+        expect(auditRes.body.logs.some((log) => log.id === otherLog.id)).toBe(false);
     });
 });

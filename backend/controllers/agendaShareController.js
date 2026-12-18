@@ -73,6 +73,9 @@ exports.createShare = async (req, res) => {
 
         await logAction({
             action: 'AGENDA_SHARE_CREATE',
+            ownerId: ownerId,
+            sourceType: 'agenda_share',
+            sourceId: share.id,
             details: `Ajanda sayfa paylaşımı oluşturuldu (id=${share.id}, ${startDate}..${endDate}, ownerId=${ownerId})`,
             req,
         });
@@ -180,6 +183,9 @@ exports.revokeShare = async (req, res) => {
 
         await logAction({
             action: 'AGENDA_SHARE_REVOKE',
+            ownerId: ownerId,
+            sourceType: 'agenda_share',
+            sourceId: share.id,
             details: `Ajanda sayfa paylaşımı iptal edildi (id=${share.id}, ownerId=${ownerId})`,
             req,
         });

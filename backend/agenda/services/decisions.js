@@ -96,6 +96,8 @@ async function proposeEntry({ access, params, body, audit }) {
 
         await audit({
             action: 'AGENDA_PROPOSAL_SUBMITTED',
+            sourceType: 'agenda_entry',
+            sourceId: entry.id,
             details: `Saat önerisi gönderildi (id=${entry.id}, target=${changes.proposedDate || entry.date} ${changes.proposedTimeSlot || ''}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 
@@ -159,6 +161,8 @@ async function decideEntry({ access, params, body, audit }) {
 
         await audit({
             action: `AGENDA_DECISION_${action.toUpperCase()}`,
+            sourceType: 'agenda_entry',
+            sourceId: entry.id,
             details: `Yönetici kararı (${updates.approvalStatus}, id=${entry.id}, ${fullEntry.date} ${fullEntry.timeSlot || ''}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 

@@ -192,6 +192,8 @@ async function createEntry({ access, body, actor, audit }) {
 
         await audit({
             action: 'AGENDA_ENTRY_CREATE',
+            sourceType: 'agenda_entry',
+            sourceId: entry.id,
             details: `Ajanda kaydı eklendi (${date}, id=${entry.id}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 
@@ -327,6 +329,8 @@ async function updateEntry({ access, params, body, audit }) {
 
         await audit({
             action: 'AGENDA_ENTRY_UPDATE',
+            sourceType: 'agenda_entry',
+            sourceId: entry.id,
             details: `Ajanda kaydı güncellendi (id=${entry.id}, status=${entry.status}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 
@@ -380,6 +384,8 @@ async function deleteEntry({ access, params, query, audit }) {
 
         await audit({
             action: 'AGENDA_ENTRY_DELETE',
+            sourceType: 'agenda_entry',
+            sourceId: entryId,
             details: `Ajanda kaydı silindi (id=${entryId}, permanent=${isPermanent}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 
@@ -430,6 +436,8 @@ async function restoreEntry({ access, params, audit }) {
 
         await audit({
             action: 'AGENDA_ENTRY_RESTORE',
+            sourceType: 'agenda_entry',
+            sourceId: entryId,
             details: `Silinen ajanda kaydı geri yüklendi (id=${entryId}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 

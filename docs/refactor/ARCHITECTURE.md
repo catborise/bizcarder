@@ -83,6 +83,8 @@ Kart rotaları doğrulama ve yükleme adımlarını kurar. Controller, servis ha
 
 Tarayıcıda etkin hesabın kimliği `AuthContext.accountId` alanında pozitif bir tam sayı olarak taşınır. Dexie kart önbelleğini ve kuyruğu, localStorage ise kart taslaklarını bu kimlikle ayırır. Önbelleğe alınan kart sorguları ve kuyruktan gönderilen kart yazmaları aynı kimliği HTTP başlığında taşır. Çıkışta yalnızca ayrılan hesabın verileri temizlenir. Hesabı belirlenemeyen eski kuyruk kayıtları gönderilmez. [Hesap sözleşmesi](../../frontend/src/utils/accountScope.js) · [Oturum bağlamı](../../frontend/src/context/AuthContext.jsx) · [Taslak deposu](../../frontend/src/utils/cardDraftStore.js)
 
+İşlem geçmişi, ajanda sahibini `ownerId`, işlemi yapan kullanıcıyı `actorId`, kaynak türü ve kimliğini `sourceType` ve `sourceId` alanlarında tutar. Ajanda geçmişi sahibe göre doğrudan sorgulanır. İstek sınırı özetleri kaydedilen IP ve yolu kullanır. Eski kayıtların tanınan biçimlerinden çıkarılan bilgiler migrasyonda bir kez işlenir. Sahibi belirlenemeyen kayıtlar genel işlem geçmişinde kalır. [Model](../../backend/models/AuditLog.js) · [Migrasyon](../../backend/migrations/20261218100000-add-audit-context.js)
+
 ## Korunacak işlem sınırları
 
 - **Günlük not kaydı.** Sunucu değişiklikleri işlem içinde uygular ve mevcut sayfada `version` denetimi yapar. `409 AGENDA_VERSION_CONFLICT` geldiğinde arayüz aynı sahip ve tarihteki taslağı korur, sunucudaki sürümü yükleme veya taslağı güncel sürümle kaydetme seçeneği sunar. Tarih ya da sahip değiştiğinde önceki bağlama ait yanıt yeni güne uygulanmaz. [Not servisi](../../backend/agenda/services/notes.js) · [Günlük sayfa](../../frontend/src/components/agenda/DailyPageSpread.jsx)

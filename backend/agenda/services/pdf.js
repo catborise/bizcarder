@@ -266,6 +266,8 @@ async function exportAgendaPdf({ access, query, audit }) {
 
         audit({
             action: 'AGENDA_PDF_EXPORT',
+            sourceType: 'agenda_date_range',
+            sourceId: `${startDate}..${endDate}`,
             details: `Ajanda PDF çıktısı alındı (${startDate}..${endDate}, ownerId=${ownerId})`,
         }).catch((error) => console.error('[AGENDA PDF AUDIT ERROR]', error));
         return { content, filename };

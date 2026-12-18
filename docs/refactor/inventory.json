@@ -1263,6 +1263,34 @@
                     "references": null
                 },
                 {
+                    "name": "ownerId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "actorId",
+                    "type": "DataTypes.INTEGER",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "sourceType",
+                    "type": "DataTypes.STRING(40)",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
+                    "name": "sourceId",
+                    "type": "DataTypes.TEXT",
+                    "allowNull": true,
+                    "primaryKey": false,
+                    "references": null
+                },
+                {
                     "name": "ipAddress",
                     "type": "DataTypes.STRING",
                     "allowNull": true,
@@ -1959,7 +1987,15 @@
             "to": "User",
             "options": "{ as: 'user', foreignKey: 'userId' }",
             "file": "backend/models/AuditLog.js",
-            "line": 91
+            "line": 96
+        },
+        {
+            "from": "AuditLog",
+            "kind": "belongsTo",
+            "to": "User",
+            "options": "{ as: 'actor', foreignKey: 'actorId', constraints: false }",
+            "file": "backend/models/AuditLog.js",
+            "line": 97
         },
         {
             "from": "User",
@@ -1967,7 +2003,7 @@
             "to": "AuditLog",
             "options": "{ foreignKey: 'userId' }",
             "file": "backend/models/AuditLog.js",
-            "line": 92
+            "line": 98
         },
         {
             "from": "BusinessCard",

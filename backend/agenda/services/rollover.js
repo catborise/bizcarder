@@ -186,6 +186,8 @@ async function migrateUnfinishedEntries({ access, body, audit }) {
 
         await audit({
             action: 'AGENDA_ENTRIES_MIGRATE',
+            sourceType: 'agenda_date_range',
+            sourceId: `${fromDate}..${toDate}`,
             details: `${sourceIds.length} tamamlanmayan kayıt ${fromDate} -> ${toDate} tarihine devredildi (ownerId=${ownerId}, actorId=${actorUserId})`,
             transaction: t,
         });
@@ -352,6 +354,8 @@ async function undoMigrateEntries({ access, body, audit }) {
 
         await audit({
             action: 'AGENDA_ENTRIES_MIGRATE_UNDO',
+            sourceType: 'agenda_date_range',
+            sourceId: `${fromDate}..${toDate}`,
             details: `${revertedSourceIds.length} kaydın ${fromDate} -> ${toDate} devir işlemi geri alındı (ownerId=${ownerId}, actorId=${actorUserId})`,
             transaction: t,
         });

@@ -34,6 +34,8 @@ async function generateCalendarFeed({ actor, audit }) {
 
         await audit({
             action: 'AGENDA_CALENDAR_FEED_GENERATED',
+            sourceType: 'agenda_calendar_feed',
+            sourceId: actor.userId,
             details: `WebCal takvim abonelik bağlantısı oluşturuldu (ownerId=${actor.userId}, actorId=${actor.userId})`,
         });
 
@@ -55,6 +57,8 @@ async function revokeCalendarFeed({ actor, audit }) {
 
         await audit({
             action: 'AGENDA_CALENDAR_FEED_REVOKED',
+            sourceType: 'agenda_calendar_feed',
+            sourceId: actor.userId,
             details: `WebCal takvim abonelik bağlantısı iptal edildi (ownerId=${actor.userId}, actorId=${actor.userId})`,
         });
 

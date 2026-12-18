@@ -188,6 +188,8 @@ async function recordCallOutcome({ access, params, body, actor, audit }) {
 
         await audit({
             action: 'AGENDA_CALL_OUTCOME',
+            sourceType: 'agenda_entry',
+            sourceId: entryId,
             details: `Ajanda arama sonucu işlendi (id=${entryId}, outcome=${outcome}, crm=${crmLogStatus}, ownerId=${ownerId}, actorId=${actorUserId})`,
         });
 

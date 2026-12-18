@@ -29,28 +29,6 @@ const ALLOWED_AGENDA_AUDIT_ACTIONS = new Set([
     'AGENDA_CALENDAR_FEED_REVOKED',
 ]);
 
-function belongsToAgendaOwner(logItem, ownerId) {
-    const details = String(logItem?.details || '');
-    const target = String(Number(ownerId));
-    // Match the system-generated trailing ownership metadata at the very end of details: "(..., ownerId=123)" or "(..., ownerId=123, actorId=456)"
-    const tailOwnerMatch = details.match(/ownerId=(\d+)(?:,\s*actor(?:Id)?=\d+)?\)$/);
-    if (tailOwnerMatch) {
-        return tailOwnerMatch[1] === target;
-    }
-    // Legacy delegation log formats generated before trailing ownerId standardization
-    const delegationCreatePrefix = details.match(/^Ajanda vekâleti tanımlandı: principal=(\d+) -> /);
-    if (delegationCreatePrefix) {
-        return delegationCreatePrefix[1] === target;
-    }
-    const delegationRevokeMatch = details.match(
-        /^Ajanda vekâleti sonlandırıldı \(id=\d+, principal=(\d+), delegate=\d+, actor=\d+\)$/,
-    );
-    if (delegationRevokeMatch) {
-        return delegationRevokeMatch[1] === target;
-    }
-    return false;
-}
-
 async function searchAgenda({ access, query }) {
     try {
         const { ownerId, isOwner } = access;
@@ -350,24 +328,12 @@ async function getAgendaAuditLogs({ access, query, actor }) {
 
         const allowedActionCond = actionFilter || { [Op.in]: [...ALLOWED_AGENDA_AUDIT_ACTIONS] };
 
-        const candidateLogs = await AuditLog.findAll({
-            where: {
-                action: allowedActionCond,
-                [Op.or]: [
-                    { details: { [Op.like]: `%ownerId=${ownerId},%` } },
-                    { details: { [Op.like]: `%ownerId=${ownerId})` } },
-                    { details: { [Op.like]: `Ajanda vekâleti tanımlandı: principal=${ownerId} -> %` } },
-                    {
-                        details: {
-                            [Op.like]: `Ajanda vekâleti sonlandırıldı (%principal=${ownerId},%`,
-                        },
-                    },
-                ],
-            },
+        const logs = await AuditLog.findAll({
+            where: { ownerId, action: allowedActionCond },
             include: [
                 {
                     model: User,
-                    as: 'user',
+                    as: 'actor',
                     attributes: ['id', 'username', 'displayName'],
                 },
             ],
@@ -375,10 +341,8 @@ async function getAgendaAuditLogs({ access, query, actor }) {
                 ['createdAt', 'DESC'],
                 ['id', 'DESC'],
             ],
-            limit: Math.min(limit * 2, 200),
+            limit,
         });
-
-        const logs = candidateLogs.filter((logItem) => belongsToAgendaOwner(logItem, ownerId)).slice(0, limit);
 
         return {
             logs: logs.map((logItem) => ({
@@ -386,12 +350,14 @@ async function getAgendaAuditLogs({ access, query, actor }) {
                 action: logItem.action,
                 details: logItem.details,
                 createdAt: logItem.createdAt,
-                actor: logItem.user
+                sourceType: logItem.sourceType,
+                sourceId: logItem.sourceId,
+                actor: logItem.actor
                     ? {
-                          id: logItem.user.id,
-                          username: logItem.user.username,
-                          displayName: logItem.user.displayName,
-                          isSubstitute: Number(logItem.user.id) !== Number(ownerId),
+                          id: logItem.actor.id,
+                          username: logItem.actor.username,
+                          displayName: logItem.actor.displayName,
+                          isSubstitute: Number(logItem.actor.id) !== Number(ownerId),
                       }
                     : null,
             })),

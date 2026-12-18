@@ -30,7 +30,13 @@ function agendaHandler(service, { status = 200, noStore, downloadType } = {}) {
                 params: req.params,
                 query: req.query,
                 body: req.body,
-                audit: (event) => logAction({ ...event, req }),
+                audit: (event) =>
+                    logAction({
+                        ownerId: req.agendaAccess?.ownerId ?? req.actor?.userId,
+                        actorId: req.agendaAccess?.actorUserId ?? req.actor?.userId,
+                        ...event,
+                        req,
+                    }),
             });
             if (noStore === 'success' || downloadType) setNoStore(res);
             if (downloadType) {

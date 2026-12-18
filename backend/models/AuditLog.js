@@ -24,6 +24,10 @@ const AuditLog = sequelize.define(
             type: DataTypes.TEXT /* JSON olarak da tutulabilir ama TEXT basit çözüm */,
             allowNull: true,
         },
+        ownerId: { type: DataTypes.INTEGER, allowNull: true },
+        actorId: { type: DataTypes.INTEGER, allowNull: true },
+        sourceType: { type: DataTypes.STRING(40), allowNull: true },
+        sourceId: { type: DataTypes.TEXT, allowNull: true },
         ipAddress: {
             type: DataTypes.STRING,
             allowNull: true,
@@ -34,6 +38,7 @@ const AuditLog = sequelize.define(
         },
     },
     {
+        indexes: [{ name: 'idx_audit_logs_owner_recent', fields: ['ownerId', 'createdAt', 'id'] }],
         hooks: {
             afterCreate: async (_log, _options) => {
                 // Throttle retention checks in non-test environments to avoid 4 extra queries per write
@@ -89,6 +94,7 @@ const AuditLog = sequelize.define(
 
 // İlişki: Bir log bir kullanıcıya aittir. (Anonim ise null olabilir)
 AuditLog.belongsTo(User, { as: 'user', foreignKey: 'userId' });
+AuditLog.belongsTo(User, { as: 'actor', foreignKey: 'actorId', constraints: false });
 User.hasMany(AuditLog, { foreignKey: 'userId' });
 
 module.exports = AuditLog;
