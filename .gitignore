@@ -20,3 +20,7 @@ docs/superpowers/
 
 # Local source snapshots used to anchor architectural refactors
 .refactor-baselines/
+
+# Browser test artifacts
+/test-results/
+/playwright-report/

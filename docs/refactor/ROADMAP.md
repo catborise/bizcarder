@@ -60,7 +60,7 @@ Bu davranış değişiklikleri ayrı paketlerde ele alınır. Yeniden başlatma 
 
 ## P1 · Geçiş doğrulaması
 
-- [ ] **R27** Kritik akışlar için tarayıcı üzerinden uçtan uca testler ekle.
+- [x] **R27** Kritik akışlar için tarayıcı üzerinden uçtan uca testler ekle. [Playwright testleri](../../e2e/README.md)
 - [ ] **R28** Temsilî veriyle sorgu süresini, sorgu sayısını, bellek kullanımını ve başlangıç paketi boyutunu karşılaştır.
 - [ ] **R29** Geçişi tamamlanan eski kodu kaldır ve modül bağımlılıklarını otomatik denetle.
 - [ ] **R30** Migrasyon, geri dönüş ve üretim doğrulama adımlarını tamamla.
