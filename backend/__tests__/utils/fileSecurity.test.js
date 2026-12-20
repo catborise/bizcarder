@@ -5,7 +5,7 @@ const {
     getSafeExtension,
     verifyImageMagicBytes,
     validateUploadedImages,
-    removeCardImages,
+    removeUpload,
 } = require('../../utils/fileSecurity');
 
 describe('fileSecurity utility', () => {
@@ -104,16 +104,13 @@ describe('fileSecurity utility', () => {
         });
     });
 
-    describe('removeCardImages', () => {
-        test('ignores path traversal attempts outside uploads directory', () => {
+    describe('removeUpload', () => {
+        test('ignores paths outside the uploads directory', async () => {
             const outsideFile = path.join(tmpDir, 'keep-me.txt');
             fs.writeFileSync(outsideFile, 'safe');
 
-            removeCardImages({
-                frontImageUrl: `/uploads/../../../../${outsideFile}`,
-                backImageUrl: 'https://evil.example/a.jpg',
-                logoUrl: null,
-            });
+            const uploads = path.resolve(__dirname, '../../uploads');
+            await removeUpload(`/uploads/${path.relative(uploads, outsideFile)}`);
 
             expect(fs.existsSync(outsideFile)).toBe(true);
         });

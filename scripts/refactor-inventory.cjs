@@ -4,10 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { createRequire } = require('node:module');
-const prettier = require('prettier');
+const { checkDependencies } = require('./refactor-dependencies.cjs');
 const requireBackend = createRequire(path.resolve(__dirname, '../backend/package.json'));
 const { parse } = requireBackend('espree');
 const root = path.resolve(__dirname, '..');
+const dependenciesOnly = process.argv.includes('--check-dependencies');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const walk = (node, visit) => {
     if (!node || typeof node !== 'object') return;
@@ -26,8 +27,9 @@ const runtimeFiles = [...new Set(files)]
     .filter(
         (file) =>
             /^(backend\/|frontend\/src\/)/.test(file) &&
-            /\.(?:js|jsx)$/.test(file) &&
+            /\.(?:[cm]?js|jsx)$/.test(file) &&
             !file.includes('/__tests__/') &&
+            !['backend/.eslintrc.cjs', 'backend/jest.config.js'].includes(file) &&
             !file.startsWith('backend/scripts/') &&
             !file.startsWith('backend/migrations/') &&
             !file.startsWith('backend/seeders/') &&
@@ -57,16 +59,21 @@ const snippet = (file, node) =>
               .replace(/\s+/g, ' ')
         : '';
 const resolveLocal = (from, request) => {
-    const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), request));
+    const localRequest = from.startsWith('frontend/src/') ? request.split(/[?#]/, 1)[0] : request;
+    const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), localRequest));
+    const extensions = ['js', 'jsx', 'json', 'mjs', 'cjs'];
     return (
-        [base, `${base}.js`, `${base}.jsx`, `${base}.json`, `${base}/index.js`, `${base}/index.jsx`].find(
-            (candidate) =>
-                fs.existsSync(path.join(root, candidate)) && fs.statSync(path.join(root, candidate)).isFile(),
-        ) || base
+        [
+            base,
+            ...extensions.map((extension) => `${base}.${extension}`),
+            ...extensions.map((extension) => `${base}/index.${extension}`),
+        ].find((candidate) => fs.statSync(path.join(root, candidate), { throwIfNoEntry: false })?.isFile()) || base
     );
 };
+const importSource = (node) =>
+    node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : literal(node);
 const requirePath = (node) =>
-    node?.type === 'CallExpression' && node.callee?.name === 'require' ? literal(node.arguments[0]) : undefined;
+    node?.type === 'CallExpression' && node.callee?.name === 'require' ? importSource(node.arguments[0]) : undefined;
 const describe = (file, node) => {
     if (['ArrowFunctionExpression', 'FunctionExpression'].includes(node.type)) return 'inline handler';
     return snippet(file, node);
@@ -87,15 +94,15 @@ for (const [file, { ast }] of parsed) {
         else external.add(request);
     };
     walk(ast, (node) => {
-        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+        if (!dependenciesOnly && node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
             const request = requirePath(node.init);
             if (request?.startsWith('.')) names.set(node.id.name, resolveLocal(file, request));
         }
-        if (node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration')
+        if (['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type))
             dependency(literal(node.source));
-        if (node.type === 'ImportExpression') dependency(literal(node.source));
+        if (node.type === 'ImportExpression') dependency(importSource(node.source));
         dependency(requirePath(node));
-        if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return;
+        if (dependenciesOnly || node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return;
         const receiver = node.callee.object.name;
         const method = node.callee.property.name;
         if (receiver === 'sequelize' && method === 'define') {
@@ -148,7 +155,7 @@ for (const [file, { ast }] of parsed) {
     modules.push({ file, local: [...local].sort(), external: [...external].sort() });
 }
 const appFile = 'backend/app.js';
-walk(parsed.get(appFile).ast, (node) => {
+walk(dependenciesOnly ? null : parsed.get(appFile).ast, (node) => {
     if (node.type !== 'CallExpression' || node.callee?.object?.name !== 'app' || node.callee?.property?.name !== 'use')
         return;
     const prefix = typeof literal(node.arguments[0]) === 'string' ? literal(node.arguments[0]) : '';
@@ -171,7 +178,7 @@ const api = routes
     .sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
 const inventory = {
     schemaVersion: 1,
-    scope: 'Static runtime JS/JSX imports, literal Express routes and Sequelize model declarations; middleware policies are documented separately.',
+    scope: 'Static runtime JavaScript/JSX imports, literal Express routes and Sequelize model declarations; middleware policies are documented separately.',
     api,
     models,
     associations,
@@ -198,6 +205,7 @@ const markdown =
         .join('\n') +
     '\n';
 async function writeInventory() {
+    const prettier = require('prettier');
     const check = process.argv.includes('--check');
     for (const [name, content] of [
         ['inventory.json', JSON.stringify(inventory)],
@@ -219,7 +227,16 @@ async function writeInventory() {
     );
 }
 
-writeInventory().catch((error) => {
+async function main() {
+    if (dependenciesOnly) {
+        checkDependencies(modules, root);
+        console.log(`Module dependencies verified: ${modules.length} modules.`);
+        return;
+    }
+    await writeInventory();
+}
+
+main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
 });

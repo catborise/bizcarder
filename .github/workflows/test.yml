@@ -63,6 +63,9 @@ jobs:
             - name: Lint backend
               run: cd backend && npm run lint
 
+            - name: Check module dependencies
+              run: npm run check:dependencies
+
             - name: Run database migrations
               run: cd backend && npm run db:migrate
 

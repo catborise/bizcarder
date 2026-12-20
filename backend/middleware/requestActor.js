@@ -8,4 +8,4 @@ function setRequestActor(req, _res, next) {
     next();
 }
 
-module.exports = { getRequestActor, setRequestActor };
+module.exports = { setRequestActor };

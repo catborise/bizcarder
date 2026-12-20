@@ -1,6 +1,7 @@
 const { DataTypes } = require('sequelize');
 const { isTest } = require('../config/environment');
 const sequelize = require('../config/database');
+const SystemSetting = require('./SystemSetting');
 const User = require('./User');
 
 let writesSinceCleanup = 0;
@@ -56,7 +57,6 @@ const AuditLog = sequelize.define(
 
                 // Log sayısı limiti geçerse, en eskileri sil
                 try {
-                    const { SystemSetting } = require('../models');
                     // Ayarı çek, yoksa varsayılan 1000
                     const setting = await SystemSetting.findByPk('logRetentionLimit');
                     const parsedLimit = setting ? parseInt(setting.value, 10) : 1000;

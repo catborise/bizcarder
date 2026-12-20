@@ -7,7 +7,8 @@
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "prepare": "husky",
-        "test:e2e": "playwright test"
+        "test:e2e": "playwright test",
+        "check:dependencies": "node scripts/refactor-inventory.cjs --check-dependencies"
     },
     "lint-staged": {
         "frontend/src/**/*.{js,jsx}": [

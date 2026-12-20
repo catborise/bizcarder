@@ -1,5 +1,5 @@
 const { createTestUser, setupSuite, getAuthAgent } = require('../helpers');
-const { removeCardImages } = require('../../utils/fileSecurity');
+const { removeUpload } = require('../../utils/fileSecurity');
 
 const P = 'upload'; // unique prefix for this suite
 
@@ -146,7 +146,7 @@ const WEBP_BUFFER = Buffer.from([
 
 describe('File Upload Middleware (Multer)', () => {
     let user, agent;
-    const uploadedCards = [];
+    const uploadedImages = [];
 
     beforeAll(async () => {
         await setupSuite(P);
@@ -154,8 +154,8 @@ describe('File Upload Middleware (Multer)', () => {
         agent = await getAuthAgent(user);
     });
 
-    afterAll(() => {
-        removeCardImages(uploadedCards);
+    afterAll(async () => {
+        await Promise.all(uploadedImages.map(removeUpload));
     });
 
     // The POST /api/cards endpoint uses multer with the MIME whitelist and 5MB limit.
@@ -171,7 +171,7 @@ describe('File Upload Middleware (Multer)', () => {
 
         // 201 means multer accepted the file and the card was created
         expect(res.status).toBe(201);
-        uploadedCards.push(res.body);
+        uploadedImages.push(res.body.frontImageUrl);
     });
 
     test('accepts PNG image upload', async () => {
@@ -183,7 +183,7 @@ describe('File Upload Middleware (Multer)', () => {
             .attach('frontImage', PNG_BUFFER, 'test.png');
 
         expect(res.status).toBe(201);
-        uploadedCards.push(res.body);
+        uploadedImages.push(res.body.frontImageUrl);
     });
 
     test('accepts GIF image upload', async () => {
@@ -195,7 +195,7 @@ describe('File Upload Middleware (Multer)', () => {
             .attach('frontImage', GIF_BUFFER, 'test.gif');
 
         expect(res.status).toBe(201);
-        uploadedCards.push(res.body);
+        uploadedImages.push(res.body.frontImageUrl);
     });
 
     test('accepts WebP image upload', async () => {
@@ -207,7 +207,7 @@ describe('File Upload Middleware (Multer)', () => {
             .attach('frontImage', WEBP_BUFFER, 'test.webp');
 
         expect(res.status).toBe(201);
-        uploadedCards.push(res.body);
+        uploadedImages.push(res.body.frontImageUrl);
     });
 
     test('rejects spoofed HTML disguised with image/jpeg MIME type', async () => {

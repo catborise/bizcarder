@@ -1,6 +1,6 @@
 {
     "schemaVersion": 1,
-    "scope": "Static runtime JS/JSX imports, literal Express routes and Sequelize model declarations; middleware policies are documented separately.",
+    "scope": "Static runtime JavaScript/JSX imports, literal Express routes and Sequelize model declarations; middleware policies are documented separately.",
     "api": [
         { "method": "GET", "path": "/", "file": "backend/app.js", "line": 127, "handlers": ["inline handler"] },
         {
@@ -1239,7 +1239,7 @@
         {
             "name": "AuditLog",
             "file": "backend/models/AuditLog.js",
-            "line": 11,
+            "line": 12,
             "fields": [
                 {
                     "name": "id",
@@ -1512,7 +1512,7 @@
         {
             "name": "BusinessCardHistory",
             "file": "backend/models/BusinessCardHistory.js",
-            "line": 6,
+            "line": 5,
             "fields": [
                 {
                     "name": "id",
@@ -2011,7 +2011,7 @@
             "to": "User",
             "options": "{ as: 'owner', foreignKey: 'ownerId' }",
             "file": "backend/models/BusinessCard.js",
-            "line": 177
+            "line": 194
         },
         {
             "from": "BusinessCard",
@@ -2019,7 +2019,7 @@
             "to": "User",
             "options": "{ as: 'deleter', foreignKey: 'deletedBy' }",
             "file": "backend/models/BusinessCard.js",
-            "line": 178
+            "line": 195
         },
         {
             "from": "User",
@@ -2027,15 +2027,23 @@
             "to": "BusinessCard",
             "options": "{ foreignKey: 'ownerId' }",
             "file": "backend/models/BusinessCard.js",
-            "line": 179
+            "line": 196
         },
         {
             "from": "BusinessCardHistory",
             "kind": "belongsTo",
             "to": "BusinessCard",
             "options": "{ foreignKey: 'cardId', onDelete: 'CASCADE' }",
-            "file": "backend/models/BusinessCardHistory.js",
-            "line": 51
+            "file": "backend/models/BusinessCard.js",
+            "line": 197
+        },
+        {
+            "from": "BusinessCard",
+            "kind": "hasMany",
+            "to": "BusinessCardHistory",
+            "options": "{ foreignKey: 'cardId' }",
+            "file": "backend/models/BusinessCard.js",
+            "line": 198
         },
         {
             "from": "BusinessCardHistory",
@@ -2043,15 +2051,7 @@
             "to": "User",
             "options": "{ as: 'editor', foreignKey: 'changedBy' }",
             "file": "backend/models/BusinessCardHistory.js",
-            "line": 52
-        },
-        {
-            "from": "BusinessCard",
-            "kind": "hasMany",
-            "to": "BusinessCardHistory",
-            "options": "{ foreignKey: 'cardId' }",
-            "file": "backend/models/BusinessCardHistory.js",
-            "line": 53
+            "line": 50
         },
         {
             "from": "Interaction",
@@ -2436,11 +2436,7 @@
         },
         {
             "file": "backend/cards/services/history.js",
-            "local": [
-                "backend/cards/services/shared.js",
-                "backend/models/BusinessCardHistory.js",
-                "backend/models/index.js"
-            ],
+            "local": ["backend/cards/services/shared.js", "backend/models/index.js"],
             "external": []
         },
         {
@@ -2569,7 +2565,6 @@
             "local": ["backend/utils/encryption.js"],
             "external": ["axios", "fs"]
         },
-        { "file": "backend/jest.config.js", "local": [], "external": [] },
         {
             "file": "backend/middleware/agendaAccess.js",
             "local": ["backend/middleware/httpErrors.js", "backend/policies/agendaAccess.js"],
@@ -2625,19 +2620,19 @@
             "local": [
                 "backend/config/database.js",
                 "backend/config/environment.js",
-                "backend/models/User.js",
-                "backend/models/index.js"
+                "backend/models/SystemSetting.js",
+                "backend/models/User.js"
             ],
             "external": ["sequelize"]
         },
         {
             "file": "backend/models/BusinessCard.js",
-            "local": ["backend/cards/services/history.js", "backend/config/database.js", "backend/models/User.js"],
+            "local": ["backend/config/database.js", "backend/models/BusinessCardHistory.js", "backend/models/User.js"],
             "external": ["sequelize"]
         },
         {
             "file": "backend/models/BusinessCardHistory.js",
-            "local": ["backend/config/database.js", "backend/models/BusinessCard.js", "backend/models/User.js"],
+            "local": ["backend/config/database.js", "backend/models/User.js"],
             "external": ["sequelize"]
         },
         {
@@ -3005,7 +3000,7 @@
             "local": [
                 "frontend/src/api/agenda.js",
                 "frontend/src/components/agenda/AgendaPrintPreview.jsx",
-                "frontend/src/components/agenda/agendaPrintSheet.css?inline",
+                "frontend/src/components/agenda/agendaPrintSheet.css",
                 "frontend/src/components/shared/Modal.jsx",
                 "frontend/src/utils/agendaDates.js"
             ],

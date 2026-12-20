@@ -1,6 +1,5 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
-const BusinessCard = require('./BusinessCard');
 const User = require('./User');
 
 const BusinessCardHistory = sequelize.define(
@@ -48,8 +47,6 @@ const BusinessCardHistory = sequelize.define(
 );
 
 // İlişkiler
-BusinessCardHistory.belongsTo(BusinessCard, { foreignKey: 'cardId', onDelete: 'CASCADE' });
 BusinessCardHistory.belongsTo(User, { as: 'editor', foreignKey: 'changedBy' });
-BusinessCard.hasMany(BusinessCardHistory, { foreignKey: 'cardId' });
 
 module.exports = BusinessCardHistory;

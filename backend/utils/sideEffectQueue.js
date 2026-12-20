@@ -115,7 +115,6 @@ module.exports = {
     queueCardImageRemoval,
     queueUploadRemoval,
     processQueuedEffects,
-    runDueEffects,
     startSideEffectWorker: worker.start,
     stopSideEffectWorker: worker.stop,
 };

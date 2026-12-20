@@ -121,29 +121,6 @@ function validateUploadedImages(req, res, next) {
     return next();
 }
 
-/**
- * Safely delete uploaded image files referenced by one or more BusinessCard records.
- * Guards against path traversal by verifying resolved paths stay inside UPLOADS_ROOT.
- */
-function removeCardImages(cardOrCards) {
-    const cards = Array.isArray(cardOrCards) ? cardOrCards : [cardOrCards];
-    for (const card of cards) {
-        if (!card) continue;
-        for (const field of ['frontImageUrl', 'backImageUrl', 'logoUrl']) {
-            const relUrl = card[field];
-            if (typeof relUrl !== 'string' || !relUrl.startsWith('/uploads/')) continue;
-            const fileName = relUrl.slice('/uploads/'.length);
-            const resolved = path.resolve(UPLOADS_ROOT, fileName);
-            if (!resolved.startsWith(UPLOADS_ROOT + path.sep)) continue;
-            try {
-                if (fs.existsSync(resolved)) fs.unlinkSync(resolved);
-            } catch {
-                // ignore unlink errors
-            }
-        }
-    }
-}
-
 async function removeUpload(url) {
     if (typeof url !== 'string' || !url.startsWith('/uploads/')) return;
     const target = path.resolve(UPLOADS_ROOT, url.slice('/uploads/'.length));
@@ -165,6 +142,5 @@ module.exports = {
     verifyImageMagicBytes,
     cleanupUploadedFiles,
     validateUploadedImages,
-    removeCardImages,
     removeUpload,
 };

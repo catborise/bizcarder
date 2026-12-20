@@ -32,6 +32,13 @@ flowchart LR
 | Veritabanı               | [Model kayıtları ve ilişkiler](../../backend/models/index.js) Sequelize modellerini bağlar. Şemanın sürümleri [ilk ajanda migrasyonu](../../backend/migrations/20261124140000-create-agenda-tables.js) ve [onay akışı migrasyonu](../../backend/migrations/20261201120000-add-agenda-approval-workflow.js) dahil olmak üzere migrasyon dizisinde tutulur                                                                                                                                                                                                            |
 | Arka plan işleri         | [Sunucu başlangıcı](../../backend/startServer.js) [hatırlatıcıyı](../../backend/utils/reminderNotifier.js) ve [çöp kutusu temizliğini](../../backend/utils/trashCleanup.js) başlatır. Hatırlatıcı vadesi gelen ajanda kayıtlarını dakikada bir tarar ve e-postayı [mailer](../../backend/utils/mailer.js) üzerinden gönderir                                                                                                                                                                                                                                        |
 
+### Otomatik bağımlılık denetimi
+
+`npm run check:dependencies` arka uç bağımlılıkları kurulduktan sonra repo kökünden çalışır. CI her değişiklikte aynı komutu çalıştırır. Denetim, kaynak dosyalardaki göreli `require`, `import`, yeniden dışa aktarma ve yolu sabit olan dinamik `import()` bağlantılarını izler. Eksik hedefler, döngüler ve katman ihlalleri kaynak ve hedef yollarıyla raporlanır.
+
+- Arka uç ve ön yüz çalışma zamanında HTTP üzerinden bağlanır. Alan servisleri, modeller, politikalar ve ortak arka uç araçları HTTP teslim katmanına bağımlı olamaz. Modellerin arka uçtaki bağımlılıkları model ve yapılandırma dosyalarıyla sınırlıdır.
+- Ön yüzde API istemcileri ve yardımcılar React katmanlarından bağımsızdır. Uygulama kabuğu bileşenleri, hook’ları ve bağlam sağlayıcılarını bir araya getirir.
+
 ## Ön yüz uygulama kabuğu
 
 `App.jsx` provider’ları ve uygulama yerleşimini bir araya getirir. Uygulama kabuğu menüleri, bağlantı ve kurulum bildirimlerini ve marka ayarlarını yönetir. Çevrimdışı eşitleme, oturum açıldığında ve bağlantı geri geldiğinde yalnızca etkin hesabın kuyruğunu işler. [Provider bileşimi](../../frontend/src/app/AppProviders.jsx) · [Uygulama yerleşimi](../../frontend/src/app/AppLayout.jsx) · [Çevrimdışı eşitleme](../../frontend/src/hooks/useOfflineCardSync.js)
@@ -68,7 +75,7 @@ SMTP gönderimleri yeniden denemelerde aynı `Message-ID` değerini taşır. SMT
 
 ## Kart servisleri
 
-Kart rotaları doğrulama ve yükleme adımlarını kurar. Controller, servis hatalarını mevcut HTTP durumları ve hata kodlarına dönüştürür. Kart servisleri kayıt oluşturma, düzenleme, birleştirme, toplu işlemler ve çöp kutusu için veritabanı işlemlerini yönetir. Geçmiş servisi kart sürümlerini Sequelize model kancaları üzerinden kaydeder ve yetkili kullanıcılara sunar. [Kart rotaları](../../backend/routes/cards.js) · [Kart servisleri](../../backend/cards/services) · [Geçmiş servisi](../../backend/cards/services/history.js)
+Kart rotaları doğrulama ve yükleme adımlarını kurar. Controller, servis hatalarını mevcut HTTP durumları ve hata kodlarına dönüştürür. Kart servisleri kayıt oluşturma, düzenleme, birleştirme, toplu işlemler ve çöp kutusu için veritabanı işlemlerini yönetir. `BusinessCard` modelinin kancaları geçmiş kayıtlarını yazarken kart değişikliği için açılmış işlemi kullanır. Geçmiş servisi bu kayıtları yetkili kullanıcılara sunar. [Kart rotaları](../../backend/routes/cards.js) · [Kart modeli](../../backend/models/BusinessCard.js) · [Geçmiş servisi](../../backend/cards/services/history.js)
 
 ## Veri sahipliği
 

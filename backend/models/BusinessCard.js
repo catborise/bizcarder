@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const User = require('./User');
-const { recordCardHistory } = require('../cards/services/history');
+const BusinessCardHistory = require('./BusinessCardHistory');
 
 const BusinessCard = sequelize.define(
     'BusinessCard',
@@ -151,6 +151,23 @@ const BusinessCard = sequelize.define(
     },
 );
 
+async function recordCardHistory(card, options, changeType) {
+    try {
+        await BusinessCardHistory.create(
+            {
+                cardId: card.id,
+                changedBy: options?.actorId ?? options?.req?.user?.id ?? null,
+                changeType,
+                version: card.version,
+                snapshot: card.toJSON(),
+            },
+            { transaction: options?.transaction },
+        );
+    } catch (error) {
+        console.error('History creation failed:', error);
+    }
+}
+
 // Hook Definitions
 BusinessCard.afterCreate(async (card, options) => {
     await recordCardHistory(card, options, 'CREATE');
@@ -177,5 +194,7 @@ BusinessCard.afterUpdate(async (card, options) => {
 BusinessCard.belongsTo(User, { as: 'owner', foreignKey: 'ownerId' });
 BusinessCard.belongsTo(User, { as: 'deleter', foreignKey: 'deletedBy' });
 User.hasMany(BusinessCard, { foreignKey: 'ownerId' });
+BusinessCardHistory.belongsTo(BusinessCard, { foreignKey: 'cardId', onDelete: 'CASCADE' });
+BusinessCard.hasMany(BusinessCardHistory, { foreignKey: 'cardId' });
 
 module.exports = BusinessCard;
