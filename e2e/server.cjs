@@ -3,76 +3,24 @@ const { randomBytes } = require('node:crypto');
 const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
-const { setTimeout: delay } = require('node:timers/promises');
 const { promisify } = require('node:util');
 const { seed } = require('./fixtures.cjs');
+const { startLocalPostgres } = require('../scripts/local-postgres.cjs');
 
 const run = promisify(execFile);
 const backend = path.resolve(__dirname, '../backend');
 const frontend = path.resolve(__dirname, '../frontend');
 const baseURL = new URL(process.env.E2E_BASE_URL);
-const container = `crm-e2e-${randomBytes(8).toString('hex')}`;
-const database = { user: 'crm_e2e', name: 'crm_e2e_test', password: randomBytes(24).toString('hex') };
 let dist;
-let databaseStarted = false;
+let database;
 let sequelize;
 let server;
 
-async function startDatabase() {
-    await run(
-        'docker',
-        [
-            'run',
-            '--detach',
-            '--rm',
-            '--name',
-            container,
-            '--publish',
-            '127.0.0.1::5432',
-            '--env',
-            'POSTGRES_USER',
-            '--env',
-            'POSTGRES_DB',
-            '--env',
-            'POSTGRES_PASSWORD',
-            'postgres:18-alpine',
-        ],
-        {
-            env: {
-                ...process.env,
-                POSTGRES_USER: database.user,
-                POSTGRES_DB: database.name,
-                POSTGRES_PASSWORD: database.password,
-            },
-        },
-    );
-    databaseStarted = true;
-
-    const deadline = Date.now() + 30_000;
-    while (Date.now() < deadline) {
-        try {
-            await run('docker', ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', database.user]);
-            const { stdout } = await run('docker', ['port', container, '5432/tcp']);
-            const port = stdout.trim().match(/^127\.0\.0\.1:(\d+)$/)?.[1];
-            if (!port) throw new Error('Docker did not publish PostgreSQL on loopback');
-            return port;
-        } catch (error) {
-            if (error.code !== 1 && error.code !== 2) throw error;
-            await delay(250);
-        }
-    }
-    throw new Error('Test PostgreSQL did not become ready within 30 seconds');
-}
-
 async function start() {
-    const port = await startDatabase();
+    database = await startLocalPostgres('e2e', 'crm_e2e_test');
     Object.assign(process.env, {
         NODE_ENV: 'test',
-        DB_HOST: '127.0.0.1',
-        DB_PORT: port,
-        DB_USER: database.user,
-        DB_NAME: database.name,
-        DB_PASSWORD: database.password,
+        ...database.env,
         FRONTEND_URL: baseURL.origin,
         SESSION_SECRET: randomBytes(32).toString('hex'),
         SESSION_SECURE: 'false',
@@ -130,7 +78,7 @@ async function cleanup() {
     }
     const results = await Promise.allSettled([
         sequelize?.close(),
-        databaseStarted && run('docker', ['stop', '--time', '2', container]),
+        database?.stop(),
         dist && rm(dist, { recursive: true, force: true }),
     ]);
     for (const result of results) {
