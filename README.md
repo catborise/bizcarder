@@ -249,6 +249,8 @@ Key variables in `.env` (see `.env.example` for the full list):
 
 ## Security and production upgrades
 
+For the R01–R30 rollout, use the documented migration order, backup restoration procedure and HTTPS checks. [Release and rollback runbook](docs/refactor/RELEASE.md)
+
 `make prod` uses `docker-compose.yml` and `docker-compose.prod.yml`. Only Caddy exposes production HTTP/HTTPS ports; the API and database remain on the Compose network. Local development ports are bound to `127.0.0.1` by `docker-compose.override.yml`. The standalone Nginx frontend is available with the `dev` profile.
 
 Before production startup, set a real HTTPS `FRONTEND_URL`, unique `SESSION_SECRET` and `CRM_API_ENCRYPTION_KEY` values of at least 32 characters, and a non-default database password. Replace any example administrator password. Production enforces `NODE_ENV=production` and Secure session cookies and rejects example secrets. Keep the encryption key in a separate secure recovery store: database backups cannot restore encrypted 2FA/API secrets without the original key.
