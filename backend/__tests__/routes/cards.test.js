@@ -237,7 +237,9 @@ describe('Cards Routes', () => {
         });
 
         test('removes images only for cards still in the trash when the delete runs', async () => {
-            const directory = fs.mkdtempSync(path.join(__dirname, '../../uploads/r19-trash-test-'));
+            const uploads = path.join(__dirname, '../../uploads');
+            fs.mkdirSync(uploads, { recursive: true });
+            const directory = fs.mkdtempSync(path.join(uploads, 'r19-trash-test-'));
             const restoredImage = path.join(directory, 'restored.png');
             const deletedImage = path.join(directory, 'deleted.png');
             fs.writeFileSync(restoredImage, 'test');
