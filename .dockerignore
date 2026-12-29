@@ -32,3 +32,5 @@ backend/jest.config.js
 *.log
 npm-debug.log*
 .DS_Store
+
+.release

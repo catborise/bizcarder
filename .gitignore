@@ -24,3 +24,6 @@ docs/superpowers/
 # Browser test artifacts
 /test-results/
 /playwright-report/
+
+# Host-specific production release state
+/.release/

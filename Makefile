@@ -46,9 +46,13 @@ upgrade: _COMPOSE_UP = $(COMPOSE)
 upgrade: _upgrade ## Pull latest code, rebuild dev, migrate, seed
 
 prod-upgrade: _COMPOSE_UP = $(COMPOSE_PROD)
+prod-upgrade: _RELEASE_GUARD = $(RELEASE_GUARD)
 prod-upgrade: _upgrade ## Pull latest code, rebuild prod (Caddy), migrate, seed
 
+RELEASE_GUARD = if test -f .release/project; then echo "Use scripts/release/compose.sh and docs/refactor/RELEASE.md for this production project." >&2; exit 1; fi
+
 _upgrade:
+	@$(_RELEASE_GUARD)
 	@set -e; \
 	$(COMPOSE_ALL) down; \
 	git pull; \
@@ -131,6 +135,7 @@ health: ## Check health of all running services
 # ── Production (Caddy) ──────────────────────────────────
 
 prod: ## Build and start production stack (Caddy + backend, no dev bind-mount)
+	@$(RELEASE_GUARD)
 	$(COMPOSE_PROD) up --build -d
 	@echo "Waiting for backend to be ready..."
 	@sleep 5
@@ -140,6 +145,7 @@ prod: ## Build and start production stack (Caddy + backend, no dev bind-mount)
 	@echo "✓ Production stack running."
 
 prod-up: ## Start production containers (no rebuild)
+	@$(RELEASE_GUARD)
 	$(COMPOSE_PROD) up -d
 
 # ── Database & data ──────────────────────────────────────

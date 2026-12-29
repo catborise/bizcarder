@@ -250,6 +250,7 @@ Key variables in `.env` (see `.env.example` for the full list):
 ## Security and production upgrades
 
 For the R01–R30 rollout, use the documented migration order, backup restoration procedure and HTTPS checks. [Release and rollback runbook](docs/refactor/RELEASE.md)
+Once `.release/project` exists, use `bash scripts/release/compose.sh` for production operations. The wrapper applies the saved database, uploads volume, images and maintenance settings. The Makefile blocks `prod`, `prod-up` and `prod-upgrade` in this working tree.
 
 `make prod` uses `docker-compose.yml` and `docker-compose.prod.yml`. Only Caddy exposes production HTTP/HTTPS ports; the API and database remain on the Compose network. Local development ports are bound to `127.0.0.1` by `docker-compose.override.yml`. The standalone Nginx frontend is available with the `dev` profile.
 
