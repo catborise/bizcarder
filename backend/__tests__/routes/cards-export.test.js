@@ -1,16 +1,39 @@
+const { Readable } = require('node:stream');
+const { buffer } = require('node:stream/consumers');
+const ExcelJS = require('exceljs');
 const supertest = require('supertest');
 const app = require('../../server');
 const { createTestUser, createTestCard, setupSuite, getAuthAgent } = require('../helpers');
 
 const P = 'vcfexp'; // unique prefix for this suite
 
-describe('Cards Export — Bulk VCF', () => {
+describe('Cards Export', () => {
     let user, agent;
 
     beforeAll(async () => {
         await setupSuite(P);
         user = await createTestUser({ username: `${P}_user`, email: `${P}_user@test.com` });
         agent = await getAuthAgent(user);
+    });
+
+    test('reads a selected card from the exported XLSX with the ExcelJS streaming reader', async () => {
+        const card = await createTestCard(user.id, { firstName: 'Deniz', lastName: 'Yılmaz' });
+        const res = await agent
+            .get(`/api/cards/export/excel?ids=${card.id}`)
+            .buffer(true)
+            .parse((stream, done) => buffer(stream).then((data) => done(null, data), done))
+            .expect(200);
+
+        // Exercise the unzipper dependency, which the regular in-memory reader does not use.
+        const workbook = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([res.body]));
+        const rows = [];
+        for await (const sheet of workbook) {
+            for await (const row of sheet) rows.push(row.values.slice(1, 3));
+        }
+        expect(rows).toEqual([
+            ['Ad', 'Soyad'],
+            ['Deniz', 'Yılmaz'],
+        ]);
     });
 
     // ─── GET /api/cards/export/vcf ────────────────────────────────────────────

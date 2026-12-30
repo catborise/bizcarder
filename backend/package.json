@@ -15,7 +15,7 @@
     },
     "dependencies": {
         "@node-saml/passport-saml": "^5.1.1",
-        "axios": "^1.21.1",
+        "axios": "^1.23.0",
         "bcryptjs": "^3.0.3",
         "connect-flash": "^0.1.1",
         "connect-session-sequelize": "^8.0.6",
@@ -53,32 +53,34 @@
         "supertest": "^7.3.2"
     },
     "overrides": {
+        "exceljs": {
+            "unzipper": "0.12.5"
+        },
         "uuid": "^11.1.1",
         "js-beautify": {
-            "glob": "^14.0.2",
-            "minimatch": "^11.0.1"
+            "glob": "^14.0.2"
         },
         "editorconfig": {
-            "minimatch": "^11.0.1"
+            "minimatch": "^11.0.25"
         },
         "nodemon": {
-            "minimatch": "^11.0.1"
+            "minimatch": "^11.0.25"
         },
         "@jest/reporters": {
-            "glob": "^14.0.2",
-            "minimatch": "^11.0.1"
+            "glob": "^14.0.2"
         },
         "jest-config": {
-            "glob": "^14.0.2",
-            "minimatch": "^11.0.1"
+            "glob": "^14.0.2"
         },
         "jest-runtime": {
-            "glob": "^14.0.2",
-            "minimatch": "^11.0.1"
+            "glob": "^14.0.2"
         },
         "test-exclude": {
             "glob": "^14.0.2",
-            "minimatch": "^11.0.1"
+            "minimatch": "^11.0.25"
+        },
+        "glob@14": {
+            "minimatch": "^11.0.25"
         }
     }
 }

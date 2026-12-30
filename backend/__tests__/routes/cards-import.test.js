@@ -110,6 +110,13 @@ describe('Cards Bulk Import & Template Routes', () => {
             expect(saved.country).toBe('TURKEY');
         });
 
+        test('rejects a workbook without a worksheet', async () => {
+            const buffer = await new ExcelJS.Workbook().xlsx.writeBuffer();
+            const res = await agent.post('/api/cards/import/bulk').attach('file', buffer, 'empty.xlsx');
+            expect(res.status).toBe(400);
+            expect(res.body.errorCode).toBe('IMPORT_EMPTY_WORKBOOK');
+        });
+
         test('imports Excel (.xlsx) workbook rows', async () => {
             const workbook = new ExcelJS.Workbook();
             const sheet = workbook.addWorksheet('Cards');
